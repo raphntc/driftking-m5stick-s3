@@ -132,6 +132,9 @@ um controle, então não trapaceiam.
 - Vibração no celular com intensidade pelo ângulo do drift.
 - Replay dos últimos 10 s depois de um combo grande, com câmeras de TV.
 
+> **Gráficos:** plano detalhado em [GRAFICOS.md](GRAFICOS.md) (medir no
+> aparelho, DMA, pontilhado, luzes à noite, partículas, câmeras, HUD).
+
 ## Fase 8 — Controle no celular e infraestrutura
 
 > **Plano detalhado em [CONTROLE.md](CONTROLE.md):** acelerador analógico,
