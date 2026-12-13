@@ -125,6 +125,7 @@ class Game {
 
   void drawWorld3D(Canvas& g);       // game3d.cpp
   void drawSky(Canvas& g, const Cam3D& c, int horizon);
+  void renderOverlay(Canvas& g, const NetStatus& net);
   void drawHud(Canvas& g);
   void drawMinimap(Canvas& g, int x, int y, int w, int h);
   void drawTitle(Canvas& g, const NetStatus& net);

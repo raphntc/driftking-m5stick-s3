@@ -31,7 +31,16 @@ static WebServer http(80);
 static WebSocketsServer ws(81);
 static Preferences prefs;
 
-static M5Canvas canvas(&M5.Display);
+// Envio da tela por DMA, sem travar o processador:
+//  - buffer duplo: desenha num sprite enquanto o DMA envia o outro;
+//  - buffer unico (se faltar RAM): o DMA envia enquanto a rede e a fisica
+//    rodam, e o jogo so espera antes de comecar a desenhar de novo.
+static M5Canvas canvasBuf[2] = {M5Canvas(&M5.Display), M5Canvas(&M5.Display)};
+static int curBuf = 0;
+static bool dmaOn = false;    // DMA em uso (sempre que o barramento foi reservado)
+static bool dualBuf = false;  // segundo buffer alocado
+static const uint32_t MIN_FREE_HEAP = 48 * 1024;  // folga para Wi-Fi/servidor
+#define canvas (canvasBuf[curBuf])
 static Game game;
 static NetStatus net;
 static char ssid[24];
@@ -43,6 +52,95 @@ static volatile bool startRequested = false;
 static int controllers = 0;
 static bool soundOn = true;
 static bool showFps = false;  // segure o botao B para mostrar
+
+// ------------------------------------------------------------ profiler
+// Media de cada etapa do quadro numa janela de 500 ms (mostrada no M5Stick
+// com o botao B segurado e enviada ao celular como {"t":"p",...}).
+struct PerfWin {
+  uint32_t sum[PF_COUNT] = {};
+  uint32_t frames = 0, maxFrame = 0, t0 = 0;
+  // resultado da ultima janela
+  float avg[PF_COUNT] = {};
+  float fps = 0, frameMs = 0, maxMs = 0;
+} perf;
+static uint32_t psramBytes = 0;
+
+static void perfFrameEnd(uint32_t frameUs) {
+  for (int i = 0; i < PF_COUNT; i++) perf.sum[i] += dkProf.us[i];
+  dkProf.clear();
+  perf.frames++;
+  if (frameUs > perf.maxFrame) perf.maxFrame = frameUs;
+  uint32_t now = millis();
+  if (now - perf.t0 >= 500) {
+    float n = perf.frames ? perf.frames : 1;
+    for (int i = 0; i < PF_COUNT; i++) { perf.avg[i] = perf.sum[i] / n / 1000.0f; perf.sum[i] = 0; }
+    perf.fps = perf.frames * 1000.0f / (now - perf.t0);
+    perf.frameMs = perf.fps > 0 ? 1000.0f / perf.fps : 0;
+    perf.maxMs = perf.maxFrame / 1000.0f;
+    perf.frames = 0; perf.maxFrame = 0; perf.t0 = now;
+  }
+}
+
+// Envia o quadro pronto para a tela e troca de buffer.
+static void present() {
+  if (dmaOn) {
+    if (dualBuf) {
+      M5.Display.waitDMA();  // o quadro anterior terminou de sair?
+      dkProf.mark(PF_WAIT);
+    }
+    M5.Display.pushImageDMA(0, 0, canvas.width(), canvas.height(), (const lgfx::swap565_t*)canvas.getBuffer());
+    if (dualBuf) curBuf ^= 1;
+  } else {
+    canvas.pushSprite(0, 0);
+  }
+  dkProf.mark(PF_PUSH);
+}
+
+// Antes de desenhar: com buffer unico, espera o DMA soltar o sprite.
+static void beginDraw() {
+  if (dmaOn && !dualBuf) {
+    M5.Display.waitDMA();
+    dkProf.mark(PF_WAIT);
+  }
+}
+
+// Depois que o Wi-Fi subiu: tenta o segundo buffer se sobrar RAM.
+static void tryDualBuffer() {
+  const uint32_t need = (uint32_t)M5.Display.width() * M5.Display.height() * 2;
+  if (ESP.getMaxAllocHeap() >= need && ESP.getFreeHeap() >= need + MIN_FREE_HEAP) {
+    canvasBuf[1].setColorDepth(16);
+    canvasBuf[1].setPsram(false);
+    if (M5.Display.width() && canvasBuf[1].createSprite(M5.Display.width(), M5.Display.height())) {
+      M5.Display.waitDMA();
+      dualBuf = true;
+    }
+  }
+  Serial.printf("DriftKing: DMA %s, buffer %s, PSRAM %lu bytes, heap livre %lu\n", dmaOn ? "sim" : "nao",
+                dualBuf ? "duplo" : "unico", (unsigned long)psramBytes, (unsigned long)ESP.getFreeHeap());
+}
+
+static void drawPerfOverlay() {
+  static const char* const NAMES[PF_COUNT] = {"ceu", "chao", "obj", "fx", "hud", "fis", "rede", "esp", "env"};
+  canvas.fillRect(0, 0, 240, 42, TFT_BLACK);
+  canvas.setFont(&fonts::Font0);
+  canvas.setTextDatum(textdatum_t::top_left);
+  canvas.setTextColor(TFT_YELLOW);
+  char b[64];
+  snprintf(b, sizeof b, "%.1f fps  quadro %.1fms  pior %.1fms", perf.fps, perf.frameMs, perf.maxMs);
+  canvas.drawString(b, 2, 1);
+  canvas.setTextColor(TFT_WHITE);
+  for (int row = 0; row < 2; row++) {
+    int n = 0;
+    b[0] = 0;
+    for (int i = row * 5; i < (row + 1) * 5 && i < PF_COUNT; i++)
+      n += snprintf(b + n, sizeof b - n, "%s %.1f ", NAMES[i], perf.avg[i]);
+    canvas.drawString(b, 2, 11 + row * 10);
+  }
+  canvas.setTextColor(TFT_CYAN);
+  snprintf(b, sizeof b, "DMA %s %s PSRAM %luKB RAM %luKB", dmaOn ? "sim" : "nao", dualBuf ? "x2" : "x1",
+           (unsigned long)(psramBytes / 1024), (unsigned long)(ESP.getFreeHeap() / 1024));
+  canvas.drawString(b, 2, 31);
+}
 
 // ------------------------------------------------------------ sound
 static void beep(float freq, uint32_t ms) {
@@ -62,6 +160,20 @@ static void parseInput(const char* s) {
   }
 }
 
+// Pacote binario de 6 bytes: 'I', seq, volante (int8 -100..100),
+// acelerador (0..100), freio (0..100), bits (bit0 = freio de mao).
+static uint32_t pktCount = 0, pktRate = 0, pktWinMs = 0;
+static void parseBinary(const uint8_t* p, size_t n) {
+  if (n < 6 || p[0] != 'I') return;
+  int st = (int8_t)p[2];
+  input.steer = constrain(st, -100, 100) / 100.0f;
+  input.throttle = (p[3] > 100 ? 100 : p[3]) / 100.0f;
+  input.brake = (p[4] > 100 ? 100 : p[4]) / 100.0f;
+  input.handbrake = (p[5] & 1) != 0;
+  lastInputMs = millis();
+  pktCount++;
+}
+
 static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
     case WStype_CONNECTED:
@@ -76,10 +188,18 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
       size_t n = length < sizeof(buf) - 1 ? length : sizeof(buf) - 1;
       memcpy(buf, payload, n);
       buf[n] = 0;
-      if (buf[0] == 'i') parseInput(buf);
+      if (buf[0] == 'i') { parseInput(buf); pktCount++; }
+      else if (buf[0] == 'p' && buf[1] == ',') {  // ping -> pong com o mesmo id
+        char out[40];
+        int n2 = snprintf(out, sizeof out, "{\"t\":\"o\",\"v\":%s}", buf + 2);
+        ws.sendTXT(num, out, n2);
+      }
       else if (strcmp(buf, "start") == 0) startRequested = true;
       break;
     }
+    case WStype_BIN:
+      parseBinary(payload, length);
+      break;
     default:
       break;
   }
@@ -93,6 +213,19 @@ static void sendTelemetry() {
                    (int)game.state(), (unsigned long)game.score(), (unsigned long)game.pending(), game.mult(),
                    game.speedKmh(), game.lap(), Game::LAPS, (unsigned long)game.raceMs(),
                    (unsigned long)game.bestLapMs(), (unsigned long)game.highScore(), game.drifting() ? 1 : 0);
+  ws.broadcastTXT(buf, n);
+}
+
+static void sendPerf() {
+  char buf[200];
+  uint32_t now = millis();
+  if (now - pktWinMs >= 1000) { pktRate = pktCount * 1000 / (now - pktWinMs); pktCount = 0; pktWinMs = now; }
+  int n = snprintf(buf, sizeof(buf), "{\"t\":\"p\",\"fps\":%.1f,\"ft\":%.2f,\"mx\":%.2f,\"dma\":%d,\"ps\":%lu,\"pk\":%lu,\"s\":[",
+                   perf.fps, perf.frameMs, perf.maxMs, dmaOn ? (dualBuf ? 2 : 1) : 0, (unsigned long)(psramBytes / 1024),
+                   (unsigned long)pktRate);
+  for (int i = 0; i < PF_COUNT && n < (int)sizeof(buf) - 12; i++)
+    n += snprintf(buf + n, sizeof(buf) - n, "%s%.2f", i ? "," : "", perf.avg[i]);
+  n += snprintf(buf + n, sizeof(buf) - n, "]}");
   ws.broadcastTXT(buf, n);
 }
 
@@ -189,8 +322,10 @@ static void bootSequence() {
         beep(90 + (revStep % 12) * 28 + (revStep / 12) * 60, 80);
         revStep++;
       }
+      beginDraw();
       loading.render(canvas, (now - t0) * 0.001f, shown, msg);
-      canvas.pushSprite(0, 0);
+      present();
+      dkProf.clear();
       if ((skip || now - start >= minMs) && target - shown < 0.01f) break;
     }
   };
@@ -215,20 +350,31 @@ void setup() {
   M5.Display.setBrightness(160);
   M5.Speaker.setVolume(110);
 
-  canvas.setColorDepth(16);
-  canvas.setPsram(false);
-  if (!canvas.createSprite(M5.Display.width(), M5.Display.height())) {
+  psramBytes = ESP.getPsramSize();
+  canvasBuf[0].setColorDepth(16);
+  canvasBuf[0].setPsram(false);  // DMA precisa de RAM interna
+  if (!canvasBuf[0].createSprite(M5.Display.width(), M5.Display.height())) {
     M5.Display.println("sem memoria para o sprite");
   }
+  M5.Display.startWrite();  // reserva o barramento para o DMA rodar sozinho
+  dmaOn = true;
 
   bootSequence();
+  tryDualBuffer();
 }
 
 void loop() {
+  static uint32_t frameStart = micros();
+  uint32_t fNow = micros();
+  perfFrameEnd(fNow - frameStart);
+  frameStart = fNow;
+  dkProf.begin();
+
   M5.update();
   dns.processNextRequest();
   http.handleClient();
   ws.loop();
+  dkProf.mark(PF_NET);
 
   uint32_t now = millis();
   net.stations = WiFi.softAPgetStationNum();
@@ -270,27 +416,27 @@ void loop() {
     game.update(STEP, in);
     acc -= STEP;
   }
+  dkProf.mark(PF_PHYS);
   handleEvents();
 
   // ---- telemetria para o celular
-  static uint32_t lastTel = 0;
+  static uint32_t lastTel = 0, lastPerf = 0;
   if (now - lastTel >= TELEMETRY_MS) {
     lastTel = now;
     sendTelemetry();
   }
+  if (now - lastPerf >= 500) {
+    lastPerf = now;
+    sendPerf();
+  }
+  dkProf.mark(PF_NET);
 
   // ---- desenho
+  beginDraw();
   game.render(canvas, net);
   if (showFps) {
-    static uint32_t fpsT = 0, frames = 0, fps = 0;
-    frames++;
-    if (now - fpsT >= 1000) { fps = frames; frames = 0; fpsT = now; }
-    char b[12];
-    snprintf(b, sizeof b, "%lu fps", (unsigned long)fps);
-    canvas.setFont(&fonts::Font0);
-    canvas.setTextDatum(textdatum_t::bottom_center);
-    canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
-    canvas.drawString(b, canvas.width() / 2, canvas.height() - 1);
+    drawPerfOverlay();
+    dkProf.mark(PF_HUD);
   }
-  canvas.pushSprite(0, 0);
+  present();
 }

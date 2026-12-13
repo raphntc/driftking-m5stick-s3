@@ -48,6 +48,8 @@ uint16_t shadeFog(float r, float g, float b, float depth, const Fog& fog);
 
 // Clips a camera-space polygon against the near plane and fills it.
 // Returns false if it was completely clipped.
+// Fills a convex screen-space polygon (n <= 8) straight into the sprite buffer.
+void fillConvex(Canvas& g, const float* sx, const float* sy, int n, uint16_t col);
 bool fillPoly3D(Canvas& gfx, const Cam3D& cam, const Vec3* camPts, int n, uint16_t col);
 // Draws a camera-space line (clipped against the near plane).
 void line3D(Canvas& gfx, const Cam3D& cam, Vec3 a, Vec3 b, uint16_t col);

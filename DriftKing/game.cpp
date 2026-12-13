@@ -228,7 +228,11 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
   float slipNow = atan2f(fabsf(lat), fmaxf(fabsf(fwd), 1.0f));
   float grip;
   if (in.handbrake && fabsf(fwd) > 25) grip = 0.9f;
-  else if (c.drifting) grip = (in.throttle > 0.3f ? 1.6f : 3.0f) + (fabsf(in.steer) < 0.1f ? 0.8f : 0);
+  else if (c.drifting) {
+    // acelerador analogico: mais pe = menos aderencia traseira = mais angulo
+    float t = clampf((in.throttle - 0.15f) / 0.5f, 0, 1);
+    grip = 3.0f - 1.4f * t + (fabsf(in.steer) < 0.1f ? 0.8f : 0);
+  }
   else grip = 9.0f;
   if (slipNow > 1.2f) grip = fmaxf(grip, 5.0f);  // spinning: tyres scrub hard
   if (c.onGrass) grip *= 0.7f;
@@ -684,7 +688,11 @@ void Game::render(Canvas& g, const NetStatus& net) {
   scrW = g.width();
   scrH = g.height();
   drawWorld3D(g);
+  renderOverlay(g, net);
+  dkProf.mark(PF_HUD);
+}
 
+void Game::renderOverlay(Canvas& g, const NetStatus& net) {
   switch (st) {
     case ST_TITLE:
       drawTitle(g, net);

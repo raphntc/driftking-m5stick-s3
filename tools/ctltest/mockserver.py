@@ -1,0 +1,66 @@
+"""Servidor falso do M5Stick para testar o controle no PC.
+
+Serve web/controller.html na porta 8080 e um WebSocket na 81 que imita o
+jogo: manda telemetria, eventos e desempenho, responde ao ping e grava os
+comandos recebidos (pacotes binarios decodificados) num arquivo de log.
+
+    python3 tools/ctltest/mockserver.py web/controller.html /tmp/log.txt
+"""
+import asyncio, json, http.server, threading, sys, random
+import websockets
+
+html = open(sys.argv[1], 'rb').read()
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.end_headers()
+        self.wfile.write(html)
+
+    def log_message(self, *a):
+        pass
+
+
+threading.Thread(target=lambda: http.server.ThreadingHTTPServer(('127.0.0.1', 8080), H).serve_forever(),
+                 daemon=True).start()
+log = open(sys.argv[2], 'w')
+
+
+async def handler(ws):
+    async def tel():
+        i = 0
+        while True:
+            i += 1
+            await ws.send(json.dumps({"t": "s", "st": 2, "sc": 4321, "pd": 512, "m": 3, "sp": 137, "lap": 2,
+                                      "laps": 3, "tm": 1000, "bl": 0, "hi": 9000, "dr": 1}))
+            if i == 5:
+                await ws.send(json.dumps({"t": "e", "e": "bank", "v": 1234}))
+            if i % 5 == 0:
+                s = [1.1, 5.8, 7.2, 0.9, 1.0, 2.1, 0.6, random.uniform(0, 4), 0.1]
+                await ws.send(json.dumps({"t": "p", "fps": round(1000 / (sum(s) + 6), 1), "ft": sum(s) + 6,
+                                          "mx": sum(s) + 12, "dma": 2, "ps": 0, "pk": 61, "s": s}))
+            await asyncio.sleep(0.1)
+
+    t = asyncio.create_task(tel())
+    try:
+        async for m in ws:
+            if isinstance(m, bytes):
+                if len(m) >= 6 and m[0] == 73:
+                    st = m[2] - 256 if m[2] > 127 else m[2]
+                    log.write("I %d %d %d %d %d\n" % (m[1], st, m[3], m[4], m[5]))
+            else:
+                if m.startswith('p,'):
+                    await ws.send(json.dumps({"t": "o", "v": int(m[2:])}))
+                log.write(m + "\n")
+            log.flush()
+    finally:
+        t.cancel()
+
+
+async def main():
+    async with websockets.serve(handler, '127.0.0.1', 81):
+        await asyncio.Future()
+
+asyncio.run(main())

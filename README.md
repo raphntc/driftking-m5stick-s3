@@ -111,22 +111,26 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 | Área | Função |
 |---|---|
 | Volante (lado esquerdo) | arraste para os lados para virar; solte para centralizar |
-| **ACELERA** | acelerador |
-| **FREIO** | freio; parado, dá ré |
+| **ACELERA** | acelerador **analógico**: quanto mais alto o dedo no pedal, mais pé (o nível aparece no botão) |
+| **FREIO** | freio analógico; parado, dá ré |
 | **FREIO DE MÃO** | trava a traseira e inicia o drift |
 | TOQUE / INCLINAR | troca para direção por inclinação (giroscópio), quando o navegador permite |
+| ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; diagnóstico (ping, pacotes, sensores) |
 | ⛶ | tela cheia |
+| logo DRIFT KING | abre o painel de desempenho do M5Stick (FPS e tempo de cada etapa) |
 | START / REINICIAR | começa ou recomeça a corrida |
 
 O celular vibra (Android) ao fechar um combo, ao bater, ao perder o drift e a
-cada volta. Placar, combo, velocidade e volta aparecem no topo do controle.
+cada volta. Placar, combo, velocidade, volta e o **ping** aparecem no topo do
+controle. Os ajustes ficam salvos no celular. O controle envia os comandos
+60 vezes por segundo e tenta manter a tela acesa durante o jogo.
 
 ### Botões do M5Stick
 
 | Botão | Clique | Segurar |
 |---|---|---|
 | **A** (frente) | começa a corrida / pula o loading | volta à tela inicial |
-| **B** (lateral) | liga/desliga o som | mostra o FPS |
+| **B** (lateral) | liga/desliga o som | mostra o desempenho (FPS e ms por etapa) |
 
 ### Pontuação
 
@@ -200,6 +204,7 @@ docs/                  imagens e planos (PLANO, ROADMAP, MAPAS, TRILHA…)
 ```sh
 ./sim/run.sh                         # testes + capturas (g++, python3, Pillow; qrcode é opcional)
 python3 tools/embed_html.py          # depois de editar web/controller.html
+./tools/ctltest/run.sh               # testa o controle (Playwright + servidor falso)
 python3 tools/banner/make_banner.py  # regenera o banner do README
 ```
 
@@ -257,8 +262,10 @@ documentação da M5Stack.
 <details>
 <summary><b>O jogo parece lento</b></summary>
 
-Segure o botão **B** para ver o FPS. A otimização de desempenho (DMA, LOD) é a
-primeira etapa do roadmap.
+Segure o botão **B** (ou toque no logo do controle) para ver o FPS e quanto
+tempo cada etapa do quadro leva: céu, chão, objetos, efeitos, HUD, física, rede,
+espera do DMA e envio. A linha de baixo mostra se o buffer duplo com DMA está
+ligado e quanta RAM sobrou. Mande esses números para ajustarmos o desempenho.
 </details>
 
 ## Licença

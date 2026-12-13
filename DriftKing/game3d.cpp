@@ -143,6 +143,7 @@ void Game::drawWorld3D(Canvas& g) {
   int horizon = (int)c.horizonY();
 
   drawSky(g, c, horizon);
+  dkProf.mark(PF_SKY);
 
   // ---- transform track points
   const int n = track.n;
@@ -228,6 +229,8 @@ void Game::drawWorld3D(Canvas& g) {
     fillPoly3D(g, c, q, 4, RGB(28, 30, 34));
   }
 
+  dkProf.mark(PF_GROUND);
+
   // ---- pass 2: vertical things + car, sorted far -> near
   int ni = 0;
   for (int k = 0; k < ns && ni < MAX_ITEMS - 6; k++) {
@@ -291,6 +294,8 @@ void Game::drawWorld3D(Canvas& g) {
     }
   }
 
+  dkProf.mark(PF_ITEMS);
+
   // ---- tyre smoke (on top)
   for (int k = 0; k < MAX_SMOKE; k++) {
     const Smoke& s = smoke[k];
@@ -305,4 +310,5 @@ void Game::drawWorld3D(Canvas& g) {
     float v = 150 + 90 * s.life;
     g.fillCircle((int)sx, (int)sy, r, fogCol(Col{v, v, v + 6}, p.z));
   }
+  dkProf.mark(PF_FX);
 }
