@@ -4,6 +4,10 @@ Este plano é para ir fazendo aos poucos. Cada etapa é pequena o bastante para
 virar um commit ou PR, pode ser testada no simulador do PC (`./sim/run.sh`) e
 deixa o jogo jogável no fim.
 
+As melhorias de **mecânica** (física de dois eixos, acelerador analógico,
+pontuação 2.0, linha, juiz, tandem, nitro, desafios) estão detalhadas em
+[MECANICAS.md](MECANICAS.md).
+
 ## Onde estamos
 
 | Feito | Detalhe |

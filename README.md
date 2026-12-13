@@ -209,7 +209,9 @@ freio de mão, e salva as telas em `sim/out/` e `sim/out_loading/`.
 
 ## Roadmap
 
-O plano completo está em **[docs/ROADMAP.md](docs/ROADMAP.md)**. Resumo:
+O plano completo está em **[docs/ROADMAP.md](docs/ROADMAP.md)**, e o plano de
+mecânicas de jogo (física, pontuação, tandem, IA, desafios), baseado em pesquisa
+de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)**. Resumo:
 
 | Próximo | O que vem |
 |---|---|
