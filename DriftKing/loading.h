@@ -21,7 +21,7 @@ class LoadingScreen {
   int w = 240, h = 135;
   float lastT = 0;
   // camera / projection state for the current frame
-  float yaw = 0, roll = 0, camH = 1.55f, camD = 5.6f, pitchS = 0, pitchC = 1, focal = 150;
+  float yaw = 0, roll = 0, camH = 1.55f, camD = 5.6f, focal = 150;
   float cx = 132, cy = 76;
   int groundY = 50;
   // projected helpers filled by drawCar()

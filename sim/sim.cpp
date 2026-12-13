@@ -1,6 +1,6 @@
 // Host simulator: runs the game core headless, checks the track and the
 // physics, and dumps frames (PPM + text calls JSON) for sim/render.py.
-//   g++ -O2 -std=c++17 -DDK_HOST_SIM -I DriftKing sim/sim.cpp DriftKing/game.cpp -o sim/dksim
+//   g++ -O2 -std=c++17 -DDK_HOST_SIM -I DriftKing sim/sim.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp -o sim/dksim
 #include "game.h"
 #include <cstdio>
 #include <cmath>

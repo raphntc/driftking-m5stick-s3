@@ -42,6 +42,7 @@ static uint32_t lastInputMs = 0;
 static volatile bool startRequested = false;
 static int controllers = 0;
 static bool soundOn = true;
+static bool showFps = false;  // segure o botao B para mostrar
 
 // ------------------------------------------------------------ sound
 static void beep(float freq, uint32_t ms) {
@@ -236,6 +237,7 @@ void loop() {
   // ---- botoes do M5Stick
   if (M5.BtnA.wasClicked()) startRequested = true;
   if (M5.BtnA.wasHold()) game.toTitle();
+  if (M5.BtnB.wasHold()) showFps = !showFps;
   if (M5.BtnB.wasClicked()) {
     soundOn = !soundOn;
     prefs.putBool("sound", soundOn);
@@ -279,5 +281,16 @@ void loop() {
 
   // ---- desenho
   game.render(canvas, net);
+  if (showFps) {
+    static uint32_t fpsT = 0, frames = 0, fps = 0;
+    frames++;
+    if (now - fpsT >= 1000) { fps = frames; frames = 0; fpsT = now; }
+    char b[12];
+    snprintf(b, sizeof b, "%lu fps", (unsigned long)fps);
+    canvas.setFont(&fonts::Font0);
+    canvas.setTextDatum(textdatum_t::bottom_center);
+    canvas.setTextColor(TFT_YELLOW, TFT_BLACK);
+    canvas.drawString(b, canvas.width() / 2, canvas.height() - 1);
+  }
   canvas.pushSprite(0, 0);
 }

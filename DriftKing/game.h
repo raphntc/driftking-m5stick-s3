@@ -2,6 +2,7 @@
 #pragma once
 #include <stdint.h>
 #include "gfx.h"
+#include "render3d.h"
 
 // ---------------------------------------------------------------- input
 struct Input {
@@ -122,17 +123,18 @@ class Game {
   void emit(GameEvent e) { events |= (1u << e); }
   void banner(const char* txt, uint16_t col, float t);
 
-  void drawWorld(Canvas& g);
-  void drawCar(Canvas& g, const Car& c);
+  void drawWorld3D(Canvas& g);       // game3d.cpp
+  void drawSky(Canvas& g, const Cam3D& c, int horizon);
   void drawHud(Canvas& g);
   void drawMinimap(Canvas& g, int x, int y, int w, int h);
   void drawTitle(Canvas& g, const NetStatus& net);
   void drawFinish(Canvas& g);
-  V2 toScreen(const V2& w) const { return {w.x - cam.x + scrW * 0.5f, w.y - cam.y + scrH * 0.5f}; }
 
   GameState st = ST_TITLE;
   Car car;
-  V2 cam;
+  V2 cam;                // (unused by 3D view, kept for look-ahead smoothing)
+  float camYaw = 0;      // chase camera yaw (follows the direction of travel)
+  CarPaint paint;
   int scrW = 240, scrH = 135;
 
   // scoring

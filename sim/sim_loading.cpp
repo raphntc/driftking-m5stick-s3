@@ -1,5 +1,5 @@
 // Renders the 3D loading screen frames for preview (PPM + JSON, see render.py).
-//   g++ -O2 -std=c++17 -DDK_HOST_SIM -I DriftKing sim/sim_loading.cpp DriftKing/loading.cpp -o sim/dkload
+//   g++ -O2 -std=c++17 -DDK_HOST_SIM -I DriftKing sim/sim_loading.cpp DriftKing/loading.cpp DriftKing/render3d.cpp -o sim/dkload
 #include "loading.h"
 #include <cstdio>
 #include <string>

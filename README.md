@@ -1,6 +1,6 @@
-# DRIFT KING 🏁 — drift 2D no M5StickS3 com controle pelo celular
+# DRIFT KING 🏁 — drift 3D no M5StickS3 com controle pelo celular
 
-Jogo de drift top‑down que roda **na tela do M5StickS3**. O próprio M5Stick
+Jogo de drift **em 3D** (câmera atrás do carro) que roda **na tela do M5StickS3**. O próprio M5Stick
 cria uma rede Wi‑Fi e serve um **controle virtual** (página web): você conecta
 o celular na rede, abre a página e pilota pelo celular, com volante,
 acelerador, freio e freio de mão. Não precisa de internet nem de app.
@@ -51,7 +51,7 @@ do controle.
 ### Botões do M5Stick
 
 * **A (frente)**: clique para começar a corrida; segure para voltar à tela inicial.
-* **B (lateral)**: liga ou desliga o som (fica salvo).
+* **B (lateral)**: clique liga ou desliga o som (fica salvo); segure para mostrar o FPS.
 
 ### Pontuação
 
@@ -118,21 +118,36 @@ Para mudar a senha do Wi‑Fi, edite `AP_PASS` em `DriftKing/app.cpp` (mínimo d
   todos os comandos são soltos. O M5Stick responde com telemetria JSON a 10 Hz
   e com eventos (`bank`, `wipe`, `crash`, `lap`, `go`, `finish`...). Se o
   controle cair no meio da corrida, o jogo pausa.
-* **Física** (`DriftKing/game.cpp`): o carro tem velocidade no mundo e direção
+* **3D** (`DriftKing/render3d.cpp`, `DriftKing/game3d.cpp`): renderizador por
+  software feito para o ESP32‑S3. Câmera de perseguição que segue a direção do
+  movimento (no drift o carro aparece de lado), recorte no plano próximo,
+  algoritmo do pintor (chão primeiro, depois muros, postes e carro ordenados
+  pela distância), neblina de distância, céu e montanhas em parallax, grama
+  listrada presa ao mundo para dar sensação de velocidade.
+* **Física** (`DriftKing/game.cpp`): continua em 2D, vista de cima, a 120 Hz;
+  o 3D só desenha. o carro tem velocidade no mundo e direção
   separadas. A cada passo a velocidade é decomposta em longitudinal e lateral;
   a aderência lateral cai muito com o freio de mão ou quando o ângulo de
   deslizamento passa de ~13°, e é isso que gera o drift. O ângulo de
   deslizamento alimenta a pontuação.
 * **Pista**: 26 pontos de controle suavizados por Catmull‑Rom e reamostrados a
-  cada 12 px (cerca de 1,2 km na escala do carro), com zebras, muro de pneus, marcas de
-  pneu, fumaça, minimapa e câmera que olha à frente do carro.
+  cada 12 px (cerca de 1,2 km na escala do carro), com zebras, faixa central,
+  muro de pneus, postes de luz, linha de largada quadriculada, marcas de pneu,
+  fumaça e minimapa.
+
+## Próximos passos
+
+O plano de melhorias (mapas, modos Drift Solo e Carreira, adversários com IA,
+carros, som...) está em [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Estrutura
 
 ```
 DriftKing/DriftKing.ino     sketch (vazio; Arduino IDE precisa dele)
 DriftKing/app.cpp           setup/loop, Wi-Fi, servidor, WebSocket, som, botões
-DriftKing/game.h/.cpp       jogo: pista, física, pontuação, renderização
+DriftKing/game.h/.cpp       jogo: pista, física, pontuação, HUD
+DriftKing/game3d.cpp        desenho 3D da corrida (câmera, pista, cenário)
+DriftKing/render3d.h/.cpp   renderizador 3D: câmera, polígonos, neblina, carro
 DriftKing/loading.h/.cpp    tela de carregamento com o carro 3D
 DriftKing/gfx.h             camada gráfica (M5GFX no aparelho, mock no PC)
 DriftKing/controller_html.h página do controle embutida (gerada)

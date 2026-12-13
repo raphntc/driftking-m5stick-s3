@@ -21,15 +21,6 @@ static inline float frand() {  // 0..1
 }
 
 // Palette
-static const uint16_t COL_GRASS1 = RGB(56, 142, 60);
-static const uint16_t COL_GRASS2 = RGB(48, 128, 52);
-static const uint16_t COL_ASPHALT = RGB(70, 72, 78);
-static const uint16_t COL_SKID = RGB(34, 34, 38);
-static const uint16_t COL_SKID_G = RGB(92, 74, 40);
-static const uint16_t COL_CURB_R = RGB(220, 40, 40);
-static const uint16_t COL_CURB_W = RGB(240, 240, 240);
-static const uint16_t COL_WALL_A = RGB(30, 90, 200);
-static const uint16_t COL_WALL_B = RGB(235, 235, 235);
 static const uint16_t COL_WHITE = RGB(255, 255, 255);
 static const uint16_t COL_BLACK = RGB(0, 0, 0);
 static const uint16_t COL_YELLOW = RGB(255, 214, 0);
@@ -133,6 +124,7 @@ void Game::begin(uint32_t highScore) {
   track.build();
   resetCar();
   cam = car.pos;
+  camYaw = car.heading;
   st = ST_TITLE;
 }
 
@@ -152,6 +144,7 @@ void Game::resetCar() {
 void Game::start() {
   resetCar();
   cam = car.pos;
+  camYaw = car.heading;
   pendingScore = 0;
   totalScore = 0;
   multiplier = 1;
@@ -478,117 +471,27 @@ void Game::update(float dt, const Input& inRaw) {
   V2 target = car.pos + car.vel * 0.40f;
   float k = clampf(5.0f * dt, 0, 1);
   cam = cam + (target - cam) * k;
+
+  // chase camera: follows the direction of travel, so a drift shows the car
+  // sliding sideways in front of the camera
+  {
+    float ch = cosf(car.heading), sh = sinf(car.heading);
+    float fwd = car.vel.x * ch + car.vel.y * sh;
+    float want = car.heading;
+    if (car.speed > 20 && fwd > 0) {
+      float travel = atan2f(car.vel.y, car.vel.x);
+      want = car.heading + wrapAngle(travel - car.heading) * 0.7f;
+    }
+    camYaw = wrapAngle(camYaw + wrapAngle(want - camYaw) * clampf(4.0f * dt, 0, 1));
+  }
 }
 
 // ============================================================ render
-static inline void fillQuad(Canvas& g, const V2& a, const V2& b, const V2& c, const V2& d, uint16_t col) {
-  g.fillTriangle((int)a.x, (int)a.y, (int)b.x, (int)b.y, (int)c.x, (int)c.y, col);
-  g.fillTriangle((int)a.x, (int)a.y, (int)c.x, (int)c.y, (int)d.x, (int)d.y, col);
-}
-
-static void drawRotRect(Canvas& g, const V2& ctr, float ang, float hl, float hw, uint16_t col) {
-  float ch = cosf(ang), sh = sinf(ang);
-  V2 Fw(ch * hl, sh * hl), Rt(-sh * hw, ch * hw);
-  fillQuad(g, ctr + Fw - Rt, ctr + Fw + Rt, ctr - Fw + Rt, ctr - Fw - Rt, col);
-}
-
 static void shadowText(Canvas& g, const char* s, int x, int y, uint16_t col) {
   g.setTextColor(COL_BLACK);
   g.drawString(s, x + 1, y + 1);
   g.setTextColor(col);
   g.drawString(s, x, y);
-}
-
-void Game::drawWorld(Canvas& g) {
-  // grass checker
-  const int T = 32;
-  int ox = (int)floorf(cam.x - scrW * 0.5f), oy = (int)floorf(cam.y - scrH * 0.5f);
-  int tx0 = (int)floorf(ox / (float)T), ty0 = (int)floorf(oy / (float)T);
-  for (int ty = ty0; ty * T < oy + scrH; ty++)
-    for (int tx = tx0; tx * T < ox + scrW; tx++)
-      g.fillRect(tx * T - ox, ty * T - oy, T, T, ((tx + ty) & 1) ? COL_GRASS1 : COL_GRASS2);
-
-  const int n = track.n;
-  const float margin = track.wallOff + 20;
-  static uint8_t vis[Track::MAXP];
-  for (int i = 0; i < n; i++) {
-    V2 s = toScreen(track.c[i]);
-    vis[i] = (s.x > -margin && s.x < scrW + margin && s.y > -margin && s.y < scrH + margin);
-  }
-  // pass 1: barriers + curbs
-  for (int i = 0; i < n; i++) {
-    int j = (i + 1) % n;
-    if (!vis[i] && !vis[j]) continue;
-    V2 a = toScreen(track.c[i]), b = toScreen(track.c[j]);
-    const V2 &na = track.nrm[i], &nb = track.nrm[j];
-    float w0 = track.wallOff, w1 = track.wallOff + 4;
-    uint16_t wc = ((i / 2) & 1) ? COL_WALL_A : COL_WALL_B;
-    for (int side = -1; side <= 1; side += 2) {
-      fillQuad(g, a + na * (w0 * side), b + nb * (w0 * side), b + nb * (w1 * side), a + na * (w1 * side), wc);
-    }
-    float c0 = track.halfW - 1, c1 = track.halfW + track.curbW;
-    uint16_t cc = (i & 1) ? COL_CURB_R : COL_CURB_W;
-    for (int side = -1; side <= 1; side += 2) {
-      fillQuad(g, a + na * (c0 * side), b + nb * (c0 * side), b + nb * (c1 * side), a + na * (c1 * side), cc);
-    }
-  }
-  // pass 2: asphalt
-  for (int i = 0; i < n; i++) {
-    int j = (i + 1) % n;
-    if (!vis[i] && !vis[j]) continue;
-    V2 a = toScreen(track.c[i]), b = toScreen(track.c[j]);
-    const V2 &na = track.nrm[i], &nb = track.nrm[j];
-    float h = track.halfW;
-    fillQuad(g, a + na * h, b + nb * h, b - nb * h, a - na * h, COL_ASPHALT);
-  }
-  // start / finish line (checkered)
-  if (vis[0]) {
-    V2 a = toScreen(track.c[0]);
-    V2 nm = track.nrm[0];
-    V2 tg(-nm.y, nm.x);
-    const int cells = 8;
-    float cw = (track.halfW * 2) / cells;
-    for (int r = 0; r < 2; r++)
-      for (int k = 0; k < cells; k++) {
-        V2 p = a + nm * (-track.halfW + k * cw) + tg * (r * 4.0f - 4.0f);
-        uint16_t col = ((k + r) & 1) ? COL_BLACK : COL_WHITE;
-        fillQuad(g, p, p + nm * cw, p + nm * cw + tg * 4.0f, p + tg * 4.0f, col);
-      }
-  }
-  // skid marks
-  int start = (skidHead - skidCount + MAX_SKID) % MAX_SKID;
-  float offx = scrW * 0.5f - cam.x, offy = scrH * 0.5f - cam.y;
-  for (int k = 0; k < skidCount; k++) {
-    const Skid& s = skids[(start + k) % MAX_SKID];
-    int x1 = (int)(s.x1 + offx), y1 = (int)(s.y1 + offy);
-    if (x1 < -8 || x1 > scrW + 8 || y1 < -8 || y1 > scrH + 8) continue;
-    g.drawLine(x1, y1, (int)(s.x2 + offx), (int)(s.y2 + offy), s.grass ? COL_SKID_G : COL_SKID);
-  }
-}
-
-void Game::drawCar(Canvas& g, const Car& c) {
-  V2 p = toScreen(c.pos);
-  float h = c.heading;
-  float ch = cosf(h), sh = sinf(h);
-  V2 Fw(ch, sh), Rt(-sh, ch);
-  // shadow
-  drawRotRect(g, p + V2(1.5f, 2.0f), h, 8.5f, 4.5f, RGB(20, 30, 20));
-  // wheels
-  float fa = h + c.steerVis * 0.45f;
-  drawRotRect(g, p + Fw * 5.0f - Rt * 4.2f, fa, 2.2f, 1.2f, COL_BLACK);
-  drawRotRect(g, p + Fw * 5.0f + Rt * 4.2f, fa, 2.2f, 1.2f, COL_BLACK);
-  drawRotRect(g, p - Fw * 5.0f - Rt * 4.2f, h, 2.2f, 1.2f, COL_BLACK);
-  drawRotRect(g, p - Fw * 5.0f + Rt * 4.2f, h, 2.2f, 1.2f, COL_BLACK);
-  // body
-  drawRotRect(g, p, h, 8.0f, 4.0f, c.color);
-  // cabin / windshield
-  drawRotRect(g, p + Fw * 0.5f, h, 3.2f, 3.0f, RGB(30, 30, 50));
-  drawRotRect(g, p + Fw * 2.5f, h, 1.0f, 2.8f, RGB(120, 200, 255));
-  // stripe
-  drawRotRect(g, p - Fw * 5.5f, h, 1.6f, 0.8f, COL_WHITE);
-  // headlights
-  g.fillCircle((int)(p.x + Fw.x * 7.5f - Rt.x * 2.6f), (int)(p.y + Fw.y * 7.5f - Rt.y * 2.6f), 1, COL_YELLOW);
-  g.fillCircle((int)(p.x + Fw.x * 7.5f + Rt.x * 2.6f), (int)(p.y + Fw.y * 7.5f + Rt.y * 2.6f), 1, COL_YELLOW);
 }
 
 void Game::drawMinimap(Canvas& g, int x, int y, int w, int h) {
@@ -780,16 +683,7 @@ void Game::drawFinish(Canvas& g) {
 void Game::render(Canvas& g, const NetStatus& net) {
   scrW = g.width();
   scrH = g.height();
-  drawWorld(g);
-  drawCar(g, car);
-  // smoke on top of the car
-  for (int i = 0; i < MAX_SMOKE; i++) {
-    const Smoke& s = smoke[i];
-    if (s.life <= 0) continue;
-    V2 p = toScreen(V2(s.x, s.y));
-    uint8_t v = (uint8_t)(150 + 90 * s.life);
-    g.fillCircle((int)p.x, (int)p.y, (int)s.r, RGB(v, v, v));
-  }
+  drawWorld3D(g);
 
   switch (st) {
     case ST_TITLE:
