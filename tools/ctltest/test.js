@@ -101,9 +101,80 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('dk.cfg')).ret);
   check(saved === 'hold', 'ajuste salvo no celular');
 
+  // fundo animado ligado (padrao): screenshot e pixels mudando entre quadros
+  const bgOn = await p.evaluate(() => document.body.classList.contains('wp'));
+  check(bgOn, 'fundo animado ligado por padrao (Estrada Infinita)');
+  const px1 = await p.evaluate(() => document.getElementById('bg').toDataURL());
+  await p.waitForTimeout(300);
+  const px2 = await p.evaluate(() => document.getElementById('bg').toDataURL());
+  check(px1 !== px2, 'fundo anima (quadros diferentes)');
+  await p.screenshot({ path: out + '/ctl_wallpaper.png' });
+  check(await p.evaluate(() => !!document.querySelector('#score canvas')), 'placar na fonte pixel');
+
+  // menus: inicio -> modo -> mapa -> carro -> correr
+  const log = () => fs.readFileSync(logf, 'utf8');
+  await p.locator('#menub').click();
+  await p.waitForTimeout(300);
+  check(await p.locator('#s_home').isVisible(), 'menu inicial abre pelo botao MENU');
+  await p.screenshot({ path: out + '/ctl_menu.png' });
+  await p.locator('#s_home button[data-go=modes]').click();
+  await p.waitForTimeout(200);
+  check(await p.locator('#l_md button').count() === 2, 'lista de modos vinda do M5Stick');
+  await p.locator('#l_md button').nth(1).click();
+  await p.locator('#l_tr button').nth(1).click();
+  await p.waitForTimeout(150);
+  check(await p.locator('#s_cars').isVisible(), 'modo -> mapa -> carro');
+  await p.screenshot({ path: out + '/ctl_menu_cars.png' });
+  await p.locator('#race').click();
+  await p.waitForTimeout(400);
+  check(log().includes('sel,1,1,0') && /sel,1,1,0\nstart/.test(log().replace(/\nI [^\n]*/g, '')), 'CORRER envia a escolha e o start');
+  check(!(await p.locator('#menu').isVisible()), 'menu fecha ao correr');
+
+  // recordes
+  await p.locator('#menub').click();
+  await p.locator('#s_home button[data-go=recs]').click();
+  await p.waitForTimeout(400);
+  check((await p.locator('#rect').innerText()).includes('RAF'), 'TOP 10 vindo do M5Stick');
+  await p.screenshot({ path: out + '/ctl_top10.png' });
+
+  // fim de corrida no TOP 10 -> iniciais estilo fliperama
+  await p.evaluate(() => window.dkMenu.initials(2));
+  await p.waitForTimeout(150);
+  const ups = p.locator('#inis .col button:first-child');
+  await ups.nth(0).click(); await ups.nth(1).click(); await ups.nth(1).click();
+  await p.screenshot({ path: out + '/ctl_initials.png' });
+  await p.locator('#iniok').click();
+  await p.waitForTimeout(300);
+  check(log().includes('ini,BCA'), 'iniciais enviadas (ini,BCA)');
+  await p.evaluate(() => window.dkMenu.close());
+
+  // musica: a faixa carrega e o sequenciador anda
+  const song = await p.evaluate(async () => { const s = await window.dkMusic.load('horizonteroxo'); return s.name + ' ' + s.bars; });
+  check(song === 'Horizonte Roxo 16', 'faixa carregada: ' + song);
+  await p.evaluate(() => window.dkMusic.play('garagem2am'));
+  await p.waitForTimeout(1500);
+  const inf = await p.evaluate(() => window.dkMusic.info());
+  check(inf && inf.id === 'garagem2am' && (inf.bar > 0 || inf.st > 4), 'sequenciador tocando ' + JSON.stringify(inf));
+  check(log().includes('pm,1'), 'avisa o M5Stick que o celular toca a musica');
+
+  // tema Grade Synthwave + CRT
+  await p.locator('#cfgb').click();
+  await p.locator('#c_wp button[data-v=grid]').click();
+  await p.locator('#c_crt button[data-v="1"]').click();
+  await p.locator('#cfgok').click();
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: out + '/ctl_grid_crt.png' });
+  check(await p.evaluate(() => document.body.classList.contains('crt')), 'filtro CRT liga');
+
+  // latencia com o fundo animado ligado
+  await p.evaluate(() => { window.dkStats.lat.length = 0; });
+  for (let k = 0; k < 20; k++) {
+    await p.mouse.move(gas.x + gas.width / 2, gas.y + gas.height * 0.3); await p.mouse.down();
+    await p.waitForTimeout(30); await p.mouse.up(); await p.waitForTimeout(30);
+  }
   const lat = await p.evaluate(() => window.dkStats.lat);
   const avg = lat.reduce((a, b) => a + b, 0) / Math.max(1, lat.length);
-  check(lat.length > 5 && avg < 5, 'toque->envio media ' + avg.toFixed(2) + ' ms (' + lat.length + ' amostras)');
+  check(lat.length > 5 && avg < 5, 'toque->envio com fundo animado: media ' + avg.toFixed(2) + ' ms (' + lat.length + ' amostras)');
   check(errs.length === 0, 'sem erros no console ' + JSON.stringify(errs));
   await b.close();
   console.log(fails ? '\n' + fails + ' FALHAS' : '\nCONTROLE OK');

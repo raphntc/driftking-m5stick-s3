@@ -48,10 +48,20 @@
   transparente, poeira na grama, marcas que somem e faíscas no muro.
 - 📱 **Controle virtual no celular** pelo Wi‑Fi do M5Stick: volante (toque ou
   inclinação), acelerador, freio, freio de mão, placar ao vivo e vibração.
+  O celular também é o **menu**: modo, mapa, carro, recordes e ajustes.
+- 🕹️ **Visual oldschool**: fundo animado no controle (Estrada Infinita ou Grade
+  Synthwave) que acelera com o carro, filtro CRT, fonte pixel própria, céu
+  pontilhado no M5Stick e filtro de linhas opcional.
+- 🎵 **Trilha original**: sequenciador próprio no celular (Web Audio, sem
+  arquivos de áudio) com "Garagem 2AM" nos menus e "Horizonte Roxo" na corrida.
+  O M5Stick toca chiptune no modo atração e vinhetas na largada, na volta mais
+  rápida e no recorde.
 - 🔳 **QR codes na tela** para entrar no Wi‑Fi e abrir o controle sem digitar nada.
 - 🌆 **Tela de carregamento 3D**: carro em destaque, cidade neon, asfalto
   molhado com reflexo e ronco de motor.
-- 🏆 **Recorde salvo** na memória do M5Stick.
+- 🏆 **TOP 10 com iniciais** estilo fliperama, por mapa e modo, salvo no
+  M5Stick. Sem ninguém jogando, ele roda o **modo atração**: título,
+  demonstração, TOP 10 e "como jogar".
 - 🧪 **Simulador no PC** que roda o jogo sem o hardware, para testes e capturas de tela.
 
 <p align="center">
@@ -60,6 +70,7 @@
 
 <p align="center">
   <img src="docs/controle.png" alt="Controle virtual no celular" width="600">
+  <img src="docs/controle_menu.png" alt="Menu no celular" width="600">
 </p>
 
 ## Do que você precisa
@@ -118,7 +129,8 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 | **FREIO** | freio analógico; parado, dá ré |
 | **FREIO DE MÃO** | trava a traseira e inicia o drift |
 | TOQUE / INCLINAR | troca para direção por inclinação (giroscópio), quando o navegador permite |
-| ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; **ajudas** (Iniciante, Normal, Pro) e **física** (2.0 ou clássica), salvas no M5Stick; diagnóstico (ping, pacotes, sensores) |
+| MENU | início: jogar rápido, modos (modo → mapa → carro), recordes (TOP 10) e ajustes. Abre sozinho na tela inicial; depois de um recorde, pede as **3 iniciais** |
+| ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; **ajudas** (Iniciante, Normal, Pro) e **física** (2.0 ou clássica), salvas no M5Stick; fundo animado, filtro CRT, fonte pixel, volume da música, música e filtro de linhas no M5Stick; diagnóstico (ping, pacotes, sensores) |
 | ⛶ | tela cheia |
 | logo DRIFT KING | abre o painel de desempenho do M5Stick (FPS e tempo de cada etapa) |
 | START / REINICIAR | começa ou recomeça a corrida |
@@ -204,11 +216,13 @@ DriftKing/
   render3d.h / .cpp    renderizador 3D: câmera, polígonos (direto no buffer), neblina, carro
   content.h / .cpp     mapas, temas visuais e modos de jogo como dados
   cars.h / .cpp        fichas dos carros (seções da carroceria, rodas, luzes, aerofólio)
+  chip.h / .cpp        tocador chiptune de 2 vozes e as músicas do M5Stick
   loading.h / .cpp     tela de carregamento 3D
   gfx.h                camada gráfica (M5GFX no aparelho, mock no PC)
-  controller_html.h    página do controle embutida (gerada)
+  controller_html.h    página do controle e músicas embutidas com gzip (gerado)
 web/controller.html    fonte da página do controle
-tools/embed_html.py    gera controller_html.h a partir do HTML
+web/music/*.json       faixas da trilha (formato de tracker próprio, servidas em /m/)
+tools/embed_html.py    gera controller_html.h (gzip) a partir de web/; --check no CI
 tools/banner/          gera docs/banner.png com o próprio renderizador
 sim/                   simulador para PC: testes, capturas e showroom dos carros
 tools/ctltest/         teste automático do controle (servidor falso + Playwright)
@@ -220,7 +234,7 @@ docs/                  imagens e planos (PLANO, ROADMAP, MAPAS, TRILHA…)
 
 ```sh
 ./sim/run.sh                         # testes + capturas + showroom (g++, python3, Pillow; qrcode é opcional)
-python3 tools/embed_html.py          # depois de editar web/controller.html
+python3 tools/embed_html.py          # depois de editar web/controller.html ou web/music/
 ./tools/ctltest/run.sh               # testa o controle (Playwright + servidor falso)
 python3 tools/banner/make_banner.py  # regenera o banner do README
 ```

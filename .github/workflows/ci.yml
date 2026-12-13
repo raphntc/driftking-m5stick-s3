@@ -34,8 +34,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Controle confere com o HTML embutido
         run: |
-          python3 tools/embed_html.py
-          git diff --exit-code DriftKing/controller_html.h
+          python3 tools/embed_html.py --check
       - name: Teste do controle (Playwright + servidor falso)
         run: NODE_PATH=$PWD/node_modules ./tools/ctltest/run.sh
       - uses: actions/upload-artifact@v4

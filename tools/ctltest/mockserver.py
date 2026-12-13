@@ -8,14 +8,32 @@ comandos recebidos (pacotes binarios decodificados) num arquivo de log.
 
 O controle se conecta na porta do WebSocket passada em ?ws= (81 no aparelho).
 """
-import asyncio, json, http.server, threading, sys, random
+import asyncio, json, http.server, threading, sys, random, os
 import websockets
 
 html = open(sys.argv[1], 'rb').read()
+music_dir = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'music')
+
+CATALOG = {"t": "l", "tr": [["sol", "Por do Sol", "Entardecer"], ["porto", "Porto Brasa", "Noite"]],
+           "md": [["da", "Drift Attack", 3], ["tl", "Tempo de volta", 5]],
+           "car": [["proto", "Prototipo DK"]], "sel": [0, 0, 0]}
+TOP = {"t": "t", "tr": "Por do Sol", "md": "Drift Attack", "e": [["RAF", 9000], ["ACE", 7500], ["K1D", 6000]]}
 
 
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        path = self.path.split('?')[0]
+        if path.startswith('/m/'):
+            f = os.path.join(music_dir, os.path.basename(path))
+            if not os.path.exists(f):
+                self.send_response(404)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.end_headers()
+            self.wfile.write(open(f, 'rb').read())
+            return
         self.send_response(200)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.end_headers()
@@ -39,7 +57,8 @@ async def handler(ws):
             await ws.send(json.dumps({"t": "s", "st": 2, "sc": 4321, "pd": 512, "m": 3, "sp": 137, "lap": 2,
                                       "laps": 3, "tm": 1000, "bl": 0, "hi": 9000, "dr": 1}))
             if i == 1:
-                await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8}))
+                await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8, "sl": 0, "mu": 1}))
+                await ws.send(json.dumps(CATALOG))
             if i == 5:
                 await ws.send(json.dumps({"t": "e", "e": "bank", "v": 1234}))
                 await ws.send(json.dumps({"t": "b", "base": 2340, "len": 420, "lm": 52, "ang": 180, "ad": 52,
@@ -61,6 +80,10 @@ async def handler(ws):
             else:
                 if m.startswith('p,'):
                     await ws.send(json.dumps({"t": "o", "v": int(m[2:])}))
+                if m == 'top':
+                    await ws.send(json.dumps(TOP))
+                if m == 'cat':
+                    await ws.send(json.dumps(CATALOG))
                 if m.startswith('assist,'):
                     await ws.send(json.dumps({"t": "c", "as": int(m[7:]), "ph": 1, "pm": 1.0}))
                 log.write(m + "\n")

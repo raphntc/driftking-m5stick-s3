@@ -152,6 +152,16 @@ entregue em 2 metades (a e b) se ficar comprida.
 - **Pronto quando:** dá para escolher tudo sem tocar no M5Stick, e o fundo anima
   sem atrasar o controle.
 - **Depende de:** 3.
+- **Feito:** menus no celular (início, jogar rápido, modo → mapa → carro,
+  TOP 10, ajustes) com catálogo enviado pelo M5Stick; fundo animado Estrada
+  Infinita e Grade Synthwave (30 fps, para com a aba escondida e com "menos
+  movimento"), filtro CRT e fonte pixel 5×7 própria; modo atração (título,
+  demo, TOP 10, como jogar), TOP 10 com 3 iniciais por mapa e modo, chiptune
+  de 2 vozes no M5Stick ("Horizonte Roxo" e 4 vinhetas); céu com pontilhado de
+  Bayer, qualidade automática pela distância de visão e filtro de linhas;
+  sequenciador Web Audio com "Garagem 2AM" e "Horizonte Roxo"; página e músicas
+  servidas com gzip (51 KB → 18 KB). Toque→envio com o fundo ligado: 0,1 ms no
+  teste. Falta testar no celular real.
 
 ### Parte 6 · Primeiros mapas → v0.7
 - **Objetivo:** variedade.
@@ -300,7 +310,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 2 · Controle melhor *(falta testar no celular real)*
 - [x] Parte 3 · Jogo em dados
 - [x] Parte 4 · Física 2.0 (falta o teste cego no aparelho)
-- [ ] Parte 5 · Menus e oldschool
+- [x] Parte 5 · Menus e oldschool (falta testar no celular real)
 - [ ] Parte 6 · Primeiros mapas
 - [ ] Parte 7 · Montanhas e noite
 - [ ] Parte 8 · Garagem de carros

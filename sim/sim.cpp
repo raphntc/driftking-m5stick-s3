@@ -1,3 +1,4 @@
+#include <cstring>
 // Host simulator: runs the game core headless, checks the track and the
 // physics, and dumps frames (PPM + text calls JSON) for sim/render.py.
 //   g++ -O2 -std=c++17 -DDK_HOST_SIM -I DriftKing sim/sim.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp -o sim/dksim
@@ -69,6 +70,23 @@ int main(int argc, char** argv) {
   dump(out, "02_title_url", net);
   net.controller = true;
   dump(out, "03_title_ready", net);
+  // attract mode cycle (demo, TOP 10, how to play)
+  {
+    const char* ini[] = {"RAF", "ACE", "K1D", "ZZZ", "MAX"};
+    for (int i = 0; i < 5; i++) game.top.insert(9000 - i * 1500, ini[i]);
+    const char* names[] = {"", "03b_demo", "03c_top10", "03d_howto"};
+    int seen = 0;
+    for (int i = 0; i < 120 * 40 && seen < 3; i++) {
+      int ph = game.attractPhase();
+      game.update(dt, Input());
+      if (game.attractPhase() != ph && game.attractPhase() > 0) {
+        for (int k = 0; k < 240; k++) game.update(dt, Input());
+        dump(out, names[game.attractPhase()], net);
+        seen++;
+      }
+    }
+    if (seen < 3) { printf("FAIL: attract mode did not cycle\n"); fails++; }
+  }
 
   // ---- 3. race driven by the bot as "player"
   game.start();
@@ -103,6 +121,13 @@ int main(int argc, char** argv) {
   if (banks == 0) { printf("FAIL: no drift points banked\n"); fails++; }
   for (int i = 0; i < 120; i++) game.update(dt, Input());
   dump(out, "07_finish", net);
+  if (game.topRank() < 0) { printf("FAIL: race score did not enter the TOP 10\n"); fails++; }
+  else {
+    int r = game.topRank();
+    game.enterInitials("sim");
+    if (strcmp(game.top.e[r].ini, "SIM") != 0) { printf("FAIL: initials not stored\n"); fails++; }
+    else printf("top10: #%d SIM %u\n", r + 1, game.top.e[r].score);
+  }
 
   // ---- 4. pause/resume + manual handbrake drift from standstill
   game.start();

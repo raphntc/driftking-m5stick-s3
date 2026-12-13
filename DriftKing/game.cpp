@@ -1,5 +1,6 @@
 // DriftKing - 2D top-down drift game core.
 #include "game.h"
+#include "render3d.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
@@ -132,6 +133,12 @@ bool Game::setTrack(int idx) {
   return true;
 }
 
+bool Game::setCar(int idx) {
+  if (idx < 0 || idx >= NUM_CAR_MODELS) return false;
+  carIdx = idx;
+  return true;
+}
+
 bool Game::setMode(int idx) {
   if (idx < 0 || idx >= NUM_MODES) return false;
   modeIdx = idx;
@@ -154,6 +161,7 @@ void Game::resetCar() {
 }
 
 void Game::start() {
+  if (topPending >= 0) enterInitials("DK ");
   resetCar();
   cam = car.pos;
   camYaw = car.heading;
@@ -176,7 +184,18 @@ void Game::pause(bool p) {
   else if (!p && st == ST_PAUSED) { st = ST_COUNTDOWN; cdTime = 3.0f; lastCdShown = 4; }
 }
 
+bool Game::enterInitials(const char* ini) {
+  if (topPending < 0) return false;
+  top.insert(totalScore, ini);
+  topPending = -1;
+  topChanged = true;
+  return true;
+}
+
 void Game::toTitle() {
+  if (topPending >= 0) enterInitials("DK ");
+  attract = 0;
+  attractT = 0;
   resetCar();
   pendingScore = 0;
   bannerT = 0;
@@ -662,7 +681,13 @@ void Game::update(float dt, const Input& inRaw) {
   Input in = inRaw;
   bool player = true;
   switch (st) {
-    case ST_TITLE:
+    case ST_TITLE: {
+      // attract mode: title -> demo -> TOP 10 -> how to play -> title
+      static const float DUR[4] = {9.0f, 12.0f, 6.0f, 7.0f};
+      attractT += dt;
+      if (attractT > DUR[attract]) { attractT = 0; attract = (attract + 1) % 4; }
+    }
+    // fall through
     case ST_FINISH:
       autopilot(car, in);
       player = false;
@@ -699,12 +724,17 @@ void Game::update(float dt, const Input& inRaw) {
     if (halfway && prevSeg > n * 9 / 10 && car.seg < n / 10) {
       float lt = raceTime - lapStart;
       lastLap = lt;
-      if (bestLap == 0 || lt < bestLap) bestLap = lt;
+      if (bestLap == 0 || lt < bestLap) {
+        if (bestLap > 0) { emit(EV_BEST); banner("VOLTA MAIS RAPIDA!", COL_GREEN, 1.2f); }
+        bestLap = lt;
+      }
       lapStart = raceTime;
       halfway = false;
       if (lapNo >= laps()) {
         if (pendingScore > 0) { lastBanked = (uint32_t)pendingScore; totalScore += lastBanked; pendingScore = 0; }
         if (totalScore > hiScore) { hiScore = totalScore; gotNewHigh = true; }
+        topPending = top.rankOf(totalScore);
+        if (topPending >= 0) emit(EV_TOP);
         st = ST_FINISH;
         finishTimer = 0;
         emit(EV_FINISH);
@@ -861,8 +891,74 @@ static void centerPanel(Canvas& g, int cx, int cy, int w, int h, uint16_t border
   g.drawRect(cx - w / 2, cy - h / 2, w, h, border);
 }
 
+void Game::drawTop10(Canvas& g, int x, int y, int w, int h) {
+  char buf[40];
+  g.fillRect(x, y, w, h, COL_PANEL);
+  g.drawRect(x, y, w, h, COL_YELLOW);
+  int cx = x + w / 2;
+  dkFont(g, DK_FONT_MED);
+  g.setTextDatum(textdatum_t::top_center);
+  g.setTextColor(COL_YELLOW);
+  g.drawString("TOP 10", cx, y + 3);
+  dkFont(g, DK_FONT_SMALL);
+  g.setTextColor(COL_GREY);
+  g.drawString(trackDef->name, cx, y + 19);
+  g.setTextDatum(textdatum_t::top_left);
+  static const uint16_t RC[3] = {COL_YELLOW, COL_WHITE, COL_ORANGE};
+  for (int i = 0; i < 10; i++) {
+    int col = i / 5, row = i % 5;
+    int lx = x + 8 + col * (w / 2), ly = y + 34 + row * 15;
+    if (i < top.n) {
+      snprintf(buf, sizeof buf, "%2d %s %6lu", i + 1, top.e[i].ini, (unsigned long)top.e[i].score);
+      g.setTextColor(i < 3 ? RC[i] : COL_CYAN);
+    } else {
+      snprintf(buf, sizeof buf, "%2d ---      -", i + 1);
+      g.setTextColor(COL_GREY);
+    }
+    g.drawString(buf, lx, ly);
+  }
+}
+
+void Game::drawHowTo(Canvas& g) {
+  int x = 22, y = 8, w = scrW - 44, h = scrH - 16, cx = scrW / 2;
+  g.fillRect(x, y, w, h, COL_PANEL);
+  g.drawRect(x, y, w, h, COL_CYAN);
+  dkFont(g, DK_FONT_MED);
+  g.setTextDatum(textdatum_t::top_center);
+  g.setTextColor(COL_CYAN);
+  g.drawString("COMO JOGAR", cx, y + 3);
+  dkFont(g, DK_FONT_SMALL);
+  g.setTextDatum(textdatum_t::top_left);
+  static const char* const L[] = {"Entre rapido na curva", "Toque no FREIO DE MAO", "Contra-esterce e acelere",
+                                  "25-50 graus vale mais", "Emende drifts: x5!", "Muro ou grama: perde"};
+  for (int i = 0; i < 6; i++) {
+    g.setTextColor(i == 3 ? COL_GREEN : (i == 5 ? COL_RED : COL_WHITE));
+    g.drawString(L[i], x + 10, y + 22 + i * 13);
+  }
+}
+
 void Game::drawTitle(Canvas& g, const NetStatus& net) {
   char buf[64];
+  bool blink = ((int)(time * 2.5f)) & 1;
+  if (attract == 1) {  // demo: the autopilot drives, PRESS START blinks
+    dkFont(g, DK_FONT_MED);
+    g.setTextDatum(textdatum_t::top_left);
+    g.setTextColor(COL_CAR);
+    g.drawString("DRIFT", 4, 3);
+    g.setTextColor(COL_YELLOW);
+    g.drawString("KING", 52, 3);
+    g.setTextDatum(textdatum_t::top_right);
+    g.setTextColor(COL_GREY);
+    g.drawString("DEMO", scrW - 4, 3);
+    if (blink) {
+      g.setTextDatum(textdatum_t::bottom_center);
+      g.setTextColor(COL_WHITE);
+      g.drawString(net.controller ? "APERTE START" : "ENTRE NO WI-FI", scrW / 2, scrH - 4);
+    }
+    return;
+  }
+  if (attract == 2) { drawTop10(g, 20, 6, scrW - 40, scrH - 12); return; }
+  if (attract == 3) { drawHowTo(g); return; }
   // left: QR code card
   int qs = 74;
   int qx = 6, qy = (scrH - qs) / 2 + 4;
@@ -959,8 +1055,14 @@ void Game::drawFinish(Canvas& g) {
     snprintf(buf, sizeof(buf), "Recorde %lu", (unsigned long)hiScore);
     g.drawString(buf, cx, cy + 21);
   }
-  g.setTextColor(COL_GREEN);
-  g.drawString("START para correr de novo", cx, cy + 40);
+  if (topPending >= 0) {
+    g.setTextColor(((int)(time * 3)) & 1 ? COL_YELLOW : COL_WHITE);
+    snprintf(buf, sizeof(buf), "TOP 10 #%d! Iniciais no celular", topPending + 1);
+    g.drawString(buf, cx, cy + 40);
+  } else {
+    g.setTextColor(COL_GREEN);
+    g.drawString("START para correr de novo", cx, cy + 40);
+  }
 }
 
 void Game::render(Canvas& g, const NetStatus& net) {
@@ -968,6 +1070,7 @@ void Game::render(Canvas& g, const NetStatus& net) {
   scrH = g.height();
   drawWorld3D(g);
   renderOverlay(g, net);
+  if (scanlineFx) scanlines(g);
   dkProf.mark(PF_HUD);
 }
 

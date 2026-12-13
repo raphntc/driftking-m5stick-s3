@@ -71,7 +71,7 @@ enum GameState : uint8_t { ST_TITLE = 0, ST_COUNTDOWN, ST_RACE, ST_PAUSED, ST_FI
 
 // Events reported to the network layer (phone haptics / sounds).
 enum GameEvent : uint8_t {
-  EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT
+  EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP
 };
 
 struct NetStatus {            // filled by the main sketch, shown on screen
@@ -84,6 +84,34 @@ struct NetStatus {            // filled by the main sketch, shown on screen
 
 // Tunables of the two-axle model (physics 2.0). One set for now; per-car
 // values come with the car specs (CARROS.md K5).
+// arcade TOP 10 with 3 initials, per map and mode (CONTROLE.md 3.2)
+struct TopEntry { uint32_t score; char ini[4]; };
+struct TopTable {
+  TopEntry e[10];
+  uint8_t n = 0;
+  // position (0..9) this score would take, or -1
+  int rankOf(uint32_t score) const {
+    if (score == 0) return -1;
+    for (int i = 0; i < n; i++) if (score > e[i].score) return i;
+    return n < 10 ? n : -1;
+  }
+  int insert(uint32_t score, const char* ini) {
+    int r = rankOf(score);
+    if (r < 0) return -1;
+    for (int i = (n < 10 ? n : 9); i > r; i--) e[i] = e[i - 1];
+    e[r].score = score;
+    for (int k = 0; k < 3; k++) {
+      char c = ini && ini[k] ? ini[k] : ' ';
+      if (c >= 'a' && c <= 'z') c -= 32;
+      if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ' ' || c == '.' || c == '-')) c = '?';
+      e[r].ini[k] = c;
+    }
+    e[r].ini[3] = 0;
+    if (n < 10) n++;
+    return r;
+  }
+};
+
 // breakdown of a banked drift chain (MECANICAS.md P2)
 struct DriftBreak {
   float base = 0;          // distance x angle x speed points
@@ -114,6 +142,8 @@ class Game {
   void begin(uint32_t highScore);
   bool setTrack(int idx);     // index into TRACKS (only on the title screen)
   bool setMode(int idx);      // index into MODES
+  bool setCar(int idx);       // index into CAR_MODELS
+  int carIndex() const { return carIdx; }
   int trackIndex() const { return trackIdx; }
   int modeIndex() const { return modeIdx; }
   const TrackDef& trackInfo() const { return *trackDef; }
@@ -123,6 +153,16 @@ class Game {
   // physics model: 1 = fisica 2.0 (dois eixos), 0 = classica
   void setPhysics(int m) { physModel = m ? 1 : 0; }
   int physics() const { return physModel; }
+  // graphics: 0 low, 1 medium, 2 high (view distance); old-TV scanlines
+  void setQuality(int q) { quality = q < 0 ? 0 : (q > 2 ? 2 : q); }
+  int getQuality() const { return quality; }
+  bool scanlineFx = false;
+  // TOP 10 of the current map+mode (loaded/saved by the app)
+  TopTable top;
+  int topRank() const { return topPending; }  // place waiting for initials, or -1
+  bool enterInitials(const char* ini);        // returns true if it was stored
+  bool topChanged = false;                    // the app saves and clears it
+  int attractPhase() const { return attract; } // 0 title, 1 demo, 2 TOP 10, 3 how to play
   // assists: 0 = pro, 1 = normal, 2 = iniciante
   void setAssist(int a) { assistLvl = a < 0 ? 0 : (a > 2 ? 2 : a); }
   int assist() const { return assistLvl; }
@@ -190,7 +230,7 @@ class Game {
   const TrackDef* trackDef = nullptr;
   const ModeDef* modeDef = nullptr;
   int trackIdx = 0, modeIdx = 0;
-  uint8_t physModel = 1, assistLvl = 1;
+  uint8_t physModel = 1, assistLvl = 1, quality = 2;
   Car car;
   V2 cam;                // (unused by 3D view, kept for look-ahead smoothing)
   float camYaw = 0;      // chase camera yaw (follows the direction of travel)
@@ -220,6 +260,12 @@ class Game {
   int lastCdShown = 0;
   bool halfway = false;
   float finishTimer = 0;
+  int topPending = -1;
+  int carIdx = 0;
+  int attract = 0;
+  float attractT = 0;
+  void drawTop10(Canvas& g, int x, int y, int w, int h);
+  void drawHowTo(Canvas& g);
   float crashCooldown = 0;
 
   // fx

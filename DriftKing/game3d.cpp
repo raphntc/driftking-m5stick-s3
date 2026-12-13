@@ -12,7 +12,7 @@ namespace {
 const float CAM_DIST = 30.0f;
 const float CAM_H = 11.0f;
 const float LOOK_AHEAD = 26.0f;
-const float FAR = 430.0f;
+float FAR = 430.0f;  // view distance, set by the quality level
 const float WALL_H = 5.0f;
 const float CAR_SCALE = 3.85f;  // mesh (~4.2 long) -> 16 world units
 
@@ -27,9 +27,10 @@ using Col = TCol;
 
 // fog of the current map (set from the theme every frame)
 Fog FOG;
-void applyTheme(const Theme& th) {
-  FOG.start = th.fogStart;
-  FOG.end = th.fogEnd;
+void applyTheme(const Theme& th, float farK) {
+  FAR = 430.0f * farK;
+  FOG.start = th.fogStart * farK;
+  FOG.end = th.fogEnd * farK;
   FOG.r = (uint8_t)th.fog.r; FOG.g = (uint8_t)th.fog.g; FOG.b = (uint8_t)th.fog.b;
 }
 
@@ -75,7 +76,7 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
     float f = (float)y / (horizon > 1 ? horizon : 1);
     Col a = f < 0.55f ? SKY_TOP : SKY_MID, b = f < 0.55f ? SKY_MID : SKY_LOW;
     float k = f < 0.55f ? f / 0.55f : (f - 0.55f) / 0.45f;
-    g.drawFastHLine(0, y, scrW, RGB(c8(a.r + (b.r - a.r) * k), c8(a.g + (b.g - a.g) * k), c8(a.b + (b.b - a.b) * k)));
+    hlineDither(g, y, 0, scrW, a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k);
   }
   // setting sun at a fixed world direction
   const float SUN = th.sunAngle;
@@ -121,7 +122,8 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
 // ------------------------------------------------------------ world
 void Game::drawWorld3D(Canvas& g) {
   const Theme& th = *trackDef->theme;
-  applyTheme(th);
+  static const float FAR_K[3] = {0.62f, 0.8f, 1.0f};
+  applyTheme(th, FAR_K[quality > 2 ? 2 : quality]);
   const Col ASPH_A = th.asphA, ASPH_B = th.asphB, LINE_C = th.line;
   const Col CURB_R = th.curbA, CURB_W = th.curbB, WALL_A = th.wallA, WALL_B = th.wallB;
   const int lampEvery = trackDef->lampEvery ? trackDef->lampEvery : 8;
@@ -290,6 +292,7 @@ void Game::drawWorld3D(Canvas& g) {
         break;
       }
       case IT_CAR:
+        car3d::build(CAR_MODELS[carIdx]);
         car3d::draw(g, c, pose, paint, false, FOG);
         break;
     }

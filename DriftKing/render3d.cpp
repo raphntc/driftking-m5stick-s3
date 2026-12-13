@@ -57,6 +57,40 @@ void fillCircleDither(Canvas& g, int cx, int cy, int r, uint16_t col, float alph
   }
 }
 
+void hlineDither(Canvas& g, int y, int x0, int x1, float r, float gg, float b) {
+  const int W = g.width();
+  if (y < 0 || y >= g.height()) return;
+  if (x0 < 0) x0 = 0;
+  if (x1 > W) x1 = W;
+  // 5/6/5-bit levels with the fraction turned into a dither threshold
+  float fr = r * (31.0f / 255.0f), fg = gg * (63.0f / 255.0f), fb = b * (31.0f / 255.0f);
+  int ir = (int)fr, ig = (int)fg, ib = (int)fb;
+  int tr = (int)((fr - ir) * 16), tg = (int)((fg - ig) * 16), tb = (int)((fb - ib) * 16);
+  int ir1 = ir < 31 ? ir + 1 : 31, ig1 = ig < 63 ? ig + 1 : 63, ib1 = ib < 31 ? ib + 1 : 31;
+  const uint8_t* row = BAYER4[y & 3];
+  uint16_t pal[4];
+  for (int k = 0; k < 4; k++) {
+    int t = row[k];
+    uint16_t c = (uint16_t)(((t < tr ? ir1 : ir) << 11) | ((t < tg ? ig1 : ig) << 5) | (t < tb ? ib1 : ib));
+    pal[k] = dkPix(c);
+  }
+  uint16_t* line = dkBuf(g) + y * W;
+  for (int x = x0; x < x1; x++) line[x] = pal[x & 3];
+}
+
+void scanlines(Canvas& g) {
+  const int W = g.width(), H = g.height();
+  uint16_t* buf = dkBuf(g);
+  for (int y = 1; y < H; y += 2) {
+    uint16_t* line = buf + y * W;
+    for (int x = 0; x < W; x++) {
+      uint16_t c = dkPix(line[x]);
+      c = (uint16_t)(((c >> 1) & 0x7BEF) + ((c >> 2) & 0x39E7));  // ~75%
+      line[x] = dkPix(c);
+    }
+  }
+}
+
 void lineDither(Canvas& g, int x0, int y0, int x1, int y1, uint16_t col, float alpha) {
   int lvl = (int)(alpha * 16.0f + 0.5f);
   if (lvl <= 0) return;

@@ -17,6 +17,7 @@
 #include "game.h"
 #include "loading.h"
 #include "controller_html.h"
+#include "chip.h"
 
 // ------------------------------------------------------------ config
 static const char* AP_PASS = "drift1234";   // senha do Wi-Fi (min. 8 caracteres)
@@ -65,6 +66,19 @@ struct PerfWin {
 } perf;
 static uint32_t psramBytes = 0;
 
+// Qualidade automatica (G3): se o quadro passa de ~36 ms (menos de 28 fps)
+// por 1 s, encurta a distancia de visao; se sobra tempo por 4 s, aumenta.
+static bool autoQ = true;
+static void autoQuality() {
+  static int slow = 0, fast = 0;
+  if (!autoQ || game.state() != ST_RACE) { slow = fast = 0; return; }
+  if (perf.frameMs > 36.0f) { slow++; fast = 0; }
+  else if (perf.frameMs < 26.0f) { fast++; slow = 0; }
+  else { slow = fast = 0; }
+  if (slow >= 2 && game.getQuality() > 0) { game.setQuality(game.getQuality() - 1); slow = 0; }
+  if (fast >= 8 && game.getQuality() < 2) { game.setQuality(game.getQuality() + 1); fast = 0; }
+}
+
 static void perfFrameEnd(uint32_t frameUs) {
   for (int i = 0; i < PF_COUNT; i++) perf.sum[i] += dkProf.us[i];
   dkProf.clear();
@@ -78,6 +92,7 @@ static void perfFrameEnd(uint32_t frameUs) {
     perf.frameMs = perf.fps > 0 ? 1000.0f / perf.fps : 0;
     perf.maxMs = perf.maxFrame / 1000.0f;
     perf.frames = 0; perf.maxFrame = 0; perf.t0 = now;
+    autoQuality();
   }
 }
 
@@ -150,6 +165,7 @@ static uint32_t recordLapMs = 0;
 static void recKey(char* k, size_t n, const char* pre) {
   snprintf(k, n, "%s_%s_%s", pre, game.trackInfo().id, game.modeInfo().id);
 }
+static void loadTop();
 static void loadRecords() {
   char k[16];
   recKey(k, sizeof k, "hs");
@@ -159,6 +175,21 @@ static void loadRecords() {
   game.setHighScore(hs);
   recKey(k, sizeof k, "bl");
   recordLapMs = prefs.getUInt(k, 0);
+  loadTop();
+}
+// TOP 10 do mapa/modo: chave "t_<mapa>_<modo>" (bytes)
+static void loadTop() {
+  char k[16];
+  recKey(k, sizeof k, "t");
+  game.top = TopTable();
+  if (prefs.getBytesLength(k) == sizeof(TopTable)) prefs.getBytes(k, &game.top, sizeof(TopTable));
+  if (game.top.n > 10) game.top = TopTable();
+}
+static void saveTop() {
+  char k[16];
+  recKey(k, sizeof k, "t");
+  prefs.putBytes(k, &game.top, sizeof(TopTable));
+  game.topChanged = false;
 }
 static void saveLapRecord() {
   uint32_t b = game.bestLapMs();
@@ -170,8 +201,30 @@ static void saveLapRecord() {
 }
 
 // ------------------------------------------------------------ sound
+static bool musicM5 = true;     // chiptune no modo atracao e vinhetas
+static bool phoneMusic = false; // o celular ja esta tocando a trilha: o M5Stick nao toca a do menu
+static ChipPlayer chip;
 static void beep(float freq, uint32_t ms) {
-  if (soundOn) M5.Speaker.tone(freq, ms);
+  if (soundOn) M5.Speaker.tone(freq, ms, 0);
+}
+static void chipTone(float freq, uint32_t ms, int ch) {
+  if (soundOn && musicM5) M5.Speaker.tone(freq, ms, ch);
+}
+static void jingle(int id) {
+  if (soundOn && musicM5) chip.play(id, millis());
+}
+// musica do modo atracao: toca na tela inicial e para ao sair dela
+static void musicUpdate() {
+  uint32_t now = millis();
+  bool title = game.state() == ST_TITLE;
+  bool want = title && soundOn && musicM5 && !(phoneMusic && controllers > 0);
+  if (want && !chip.playing()) chip.play(SONG_ATTRACT, now);
+  if (chip.playing() && chip.current() == SONG_ATTRACT && !want) {
+    chip.stop();
+    M5.Speaker.stop(1);
+    M5.Speaker.stop(2);
+  }
+  chip.update(now);
 }
 
 // ------------------------------------------------------------ websocket
@@ -202,6 +255,8 @@ static void parseBinary(const uint8_t* p, size_t n) {
 }
 
 static void sendConfig();
+static void sendTop();
+static void sendCatalog();
 
 static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
@@ -209,6 +264,8 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
       controllers = ws.connectedClients();
       beep(1200, 60);
       sendConfig();
+      sendCatalog();
+      sendTop();
       break;
     case WStype_DISCONNECTED:
       controllers = ws.connectedClients();
@@ -230,6 +287,34 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         prefs.putUChar("assist", game.assist());
         sendConfig();
       }
+      else if (strncmp(buf, "ini,", 4) == 0) {  // iniciais do TOP 10
+        if (game.enterInitials(buf + 4)) { saveTop(); sendTop(); }
+      }
+      else if (strcmp(buf, "top") == 0) sendTop();
+      else if (strcmp(buf, "cat") == 0) sendCatalog();
+      else if (strncmp(buf, "sel,", 4) == 0) {  // sel,<mapa>,<modo>,<carro>
+        int t = 0, m = 0, c = 0;
+        if (sscanf(buf, "sel,%d,%d,%d", &t, &m, &c) == 3 && (game.state() == ST_TITLE || game.state() == ST_FINISH)) {
+          if (game.state() == ST_FINISH) game.toTitle();
+          if (game.topChanged) saveTop();
+          bool ok = game.setTrack(t) && game.setMode(m) && game.setCar(c);
+          if (ok) { prefs.putUChar("trk", t); prefs.putUChar("mod", m); prefs.putUChar("car", c); }
+          loadRecords();
+          sendCatalog();
+          sendTop();
+        }
+      }
+      else if (strncmp(buf, "scan,", 5) == 0) {  // filtro de linhas no M5Stick
+        game.scanlineFx = buf[5] == '1';
+        prefs.putBool("scan", game.scanlineFx);
+        sendConfig();
+      }
+      else if (strncmp(buf, "pm,", 3) == 0) phoneMusic = buf[3] == '1';  // celular tocando musica
+      else if (strncmp(buf, "mus,", 4) == 0) {  // musica no M5Stick
+        musicM5 = buf[4] == '1';
+        prefs.putBool("mus", musicM5);
+        sendConfig();
+      }
       else if (strncmp(buf, "phys,", 5) == 0) {  // fisica: 0 classica, 1 = 2.0 (teste A/B)
         game.setPhysics(atoi(buf + 5));
         prefs.putUChar("phys", game.physics());
@@ -246,14 +331,14 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
 }
 
 static void sendTelemetry() {
-  char buf[220];
+  char buf[256];
   int n = snprintf(buf, sizeof(buf),
                    "{\"t\":\"s\",\"st\":%d,\"sc\":%lu,\"pd\":%lu,\"m\":%.1f,\"sp\":%d,\"lap\":%d,\"laps\":%d,"
-                   "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d,\"rl\":%lu,\"tk\":%d,\"md\":%d}",
+                   "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d,\"rl\":%lu,\"tk\":%d,\"md\":%d,\"tp\":%d,\"q\":%d}",
                    (int)game.state(), (unsigned long)game.score(), (unsigned long)game.pending(), game.mult(),
                    game.speedKmh(), game.lap(), game.laps(), (unsigned long)game.raceMs(),
                    (unsigned long)game.bestLapMs(), (unsigned long)game.highScore(), game.drifting() ? 1 : 0,
-                   (unsigned long)recordLapMs, game.trackIndex(), game.modeIndex());
+                   (unsigned long)recordLapMs, game.trackIndex(), game.modeIndex(), game.topRank() + 1, game.getQuality());
   ws.broadcastTXT(buf, n);
 }
 
@@ -273,8 +358,37 @@ static void sendPerf() {
 // ajudas e fisica atuais (o celular mostra no menu)
 static void sendConfig() {
   char buf[64];
-  int n = snprintf(buf, sizeof(buf), "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f}", game.assist(), game.physics(),
-                   game.assistPointMul());
+  int n = snprintf(buf, sizeof(buf), "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f,\"sl\":%d,\"mu\":%d}", game.assist(),
+                   game.physics(), game.assistPointMul(), game.scanlineFx ? 1 : 0, musicM5 ? 1 : 0);
+  ws.broadcastTXT(buf, n);
+}
+
+// TOP 10 do mapa/modo atual
+static void sendTop() {
+  char buf[300];
+  int n = snprintf(buf, sizeof(buf), "{\"t\":\"t\",\"tr\":\"%s\",\"md\":\"%s\",\"e\":[", game.trackInfo().name,
+                   game.modeInfo().name);
+  for (int i = 0; i < game.top.n && n < (int)sizeof(buf) - 30; i++)
+    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",%lu]", i ? "," : "", game.top.e[i].ini,
+                  (unsigned long)game.top.e[i].score);
+  n += snprintf(buf + n, sizeof(buf) - n, "]}");
+  ws.broadcastTXT(buf, n);
+}
+
+// catalogo para os menus do celular: mapas, modos, carros e a escolha atual
+static void sendCatalog() {
+  static char buf[1024];
+  int n = snprintf(buf, sizeof(buf), "{\"t\":\"l\",\"tr\":[");
+  for (int i = 0; i < NUM_TRACKS && n < 900; i++)
+    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",\"%s\"]", i ? "," : "", TRACKS[i].id, TRACKS[i].name,
+                  TRACKS[i].theme->name);
+  n += snprintf(buf + n, sizeof(buf) - n, "],\"md\":[");
+  for (int i = 0; i < NUM_MODES && n < 950; i++)
+    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d]", i ? "," : "", MODES[i].id, MODES[i].name, MODES[i].laps);
+  n += snprintf(buf + n, sizeof(buf) - n, "],\"car\":[");
+  for (int i = 0; i < NUM_CAR_MODELS && n < 990; i++)
+    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\"]", i ? "," : "", CAR_MODELS[i].id, CAR_MODELS[i].name);
+  n += snprintf(buf + n, sizeof(buf) - n, "],\"sel\":[%d,%d,%d]}", game.trackIndex(), game.modeIndex(), game.carIndex());
   ws.broadcastTXT(buf, n);
 }
 
@@ -298,10 +412,13 @@ static void sendEvent(const char* name, uint32_t value) {
 }
 
 // ------------------------------------------------------------ http
-static void handleRoot() {
-  http.sendHeader("Cache-Control", "no-cache");
-  http.send_P(200, "text/html", CONTROLLER_HTML);
+// paginas e musicas embutidas, ja compactadas (gzip)
+static void serveWeb(const DkWebFile& f) {
+  http.sendHeader("Content-Encoding", "gzip");
+  http.sendHeader("Cache-Control", f.url[1] == 'm' ? "max-age=86400" : "no-cache");
+  http.send_P(200, f.mime, (const char*)f.gz, f.len);
 }
+static void handleRoot() { serveWeb(DK_WEB_FILES[0]); }
 
 static void handleRedirect() {
   // captive portal: qualquer URL leva ao controle
@@ -324,6 +441,10 @@ static void setupNetwork() {
 
   http.on("/", handleRoot);
   http.on("/index.html", handleRoot);
+  for (int i = 1; i < DK_WEB_COUNT; i++) {
+    const DkWebFile* f = &DK_WEB_FILES[i];
+    http.on(f->url, [f]() { serveWeb(*f); });
+  }
   http.onNotFound(handleRedirect);
   http.begin();
 
@@ -341,14 +462,17 @@ static void handleEvents() {
   uint16_t ev = game.takeEvents();
   if (!ev) return;
   if (ev & (1 << EV_COUNT)) { beep(880, 120); sendEvent("count", 0); }
-  if (ev & (1 << EV_GO)) { beep(1760, 300); sendEvent("go", 0); }
+  if (ev & (1 << EV_GO)) { if (soundOn && musicM5) jingle(SONG_GO); else beep(1760, 300); sendEvent("go", 0); }
+  if (ev & (1 << EV_BEST)) { jingle(SONG_BEST); sendEvent("best", game.bestLapMs()); }
+  if (ev & (1 << EV_TOP)) sendEvent("top", game.topRank() + 1);
   if (ev & (1 << EV_MULT)) { beep(1400 + (int)(game.mult() * 150), 40); sendEvent("mult", (uint32_t)(game.mult() * 10)); }
   if (ev & (1 << EV_BANK)) { beep(2093, 90); sendEvent("bank", game.lastBank()); sendBreakdown(); }
   if (ev & (1 << EV_WIPE)) { beep(160, 250); sendEvent("wipe", 0); }
   if (ev & (1 << EV_CRASH)) { beep(110, 120); sendEvent("crash", 0); }
   if (ev & (1 << EV_LAP)) { beep(1568, 150); sendEvent("lap", game.lap()); saveLapRecord(); }
   if (ev & (1 << EV_FINISH)) {
-    beep(2637, 400);
+    if (soundOn && musicM5) jingle(game.newHigh() || game.topRank() >= 0 ? SONG_RECORD : SONG_FINISH);
+    else beep(2637, 400);
     sendEvent("finish", game.score());
     saveLapRecord();
     if (game.newHigh()) {
@@ -403,6 +527,12 @@ static void bootSequence() {
   game.begin(0);
   game.setAssist(prefs.getUChar("assist", 1));
   game.setPhysics(prefs.getUChar("phys", 1));
+  game.setTrack(prefs.getUChar("trk", 0));
+  game.setMode(prefs.getUChar("mod", 0));
+  game.setCar(prefs.getUChar("car", 0));
+  game.scanlineFx = prefs.getBool("scan", false);
+  musicM5 = prefs.getBool("mus", true);
+  chip.begin(chipTone);
   loadRecords();
   animate(0.35f, "Montando a pista", 800, false);
   setupNetwork();
@@ -488,6 +618,8 @@ void loop() {
   }
   dkProf.mark(PF_PHYS);
   handleEvents();
+  if (game.topChanged) saveTop();
+  musicUpdate();
 
   // ---- telemetria para o celular
   static uint32_t lastTel = 0, lastPerf = 0;
