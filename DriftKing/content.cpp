@@ -72,7 +72,7 @@ const Theme THEMES[] = {
     {220, 50, 40}, {240, 240, 240},
     {236, 236, 236}, {200, 200, 204},                // guard-rail
     {70, 72, 80}, {255, 236, 180},
-    {170, 196, 220}, 150, 440,
+    {170, 196, 220}, 120, 360,
     SKY_MOUNTAIN, GROUND_GRASS, WALL_RAIL, 6, false,
     {110, 140, 170}, {250, 250, 252},
     0,
@@ -102,7 +102,7 @@ const Theme THEMES[] = {
     {236, 196, 40}, {30, 30, 30},
     {156, 156, 160}, {136, 136, 142},
     {80, 80, 90}, {220, 240, 255},                   // fluorescent tubes
-    {30, 26, 46}, 90, 320,
+    {30, 26, 46}, 80, 280,
     SKY_GARAGE, GROUND_CONCRETE, WALL_CONCRETE, 0, true,
     {0, 0, 0}, {0, 0, 0},
     2,
@@ -205,7 +205,7 @@ static const uint8_t ZIGUE_W[] = {
   105, 105, 105, 105, 105, 105, 105,
 };
 static const PropRule ZIGUE_PROPS[] = {
-  {PROP_CEDAR, 4, 0, 0, 10, 40},
+  {PROP_CEDAR, 5, 0, 0, 10, 40},
   {PROP_SIGN, 9, 3, 0, 2, 0},
 };
 static const ZoneDef ZIGUE_ZONES[] = {{212, 256, {70, 120, 185}}, {470, 512, {70, 125, 195}}, {845, 935, {235, 400, 640}}};

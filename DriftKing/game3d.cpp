@@ -338,7 +338,7 @@ void Game::drawWorld3D(Canvas& g) {
     float wo = track.wallAt(i);
     VIS[i] = p.z > -wo && p.z < VFAR && fabsf(p.x) < p.z * tanHalf + wo + 30;
     // stacked decks (garage, bridge): only the deck the car is on and its neighbours
-    if (th.sky == SKY_GARAGE && fabsf(track.h[i] - hRef) > 26 && fabsf(p.x) < 400) VIS[i] = VIS[i] && p.z > 160;
+    if (th.sky == SKY_GARAGE && fabsf(track.h[i] - hRef) > 15 && fabsf(p.x) < 400) VIS[i] = VIS[i] && p.z > 160;
   }
   auto P = [&](int i, float off, float y) {
     return Vec3{CC[i].x + CN[i].x * off + up.x * y, CC[i].y + CN[i].y * off + up.y * y,

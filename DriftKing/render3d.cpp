@@ -117,7 +117,9 @@ inline uint16_t addPix(uint16_t p) {
   int r = (c >> 11) + addR, g = ((c >> 5) & 63) + addG, b = (c & 31) + addB;
   return dkPix((uint16_t)((r > 31 ? 31 : r) << 11 | (g > 63 ? 63 : g) << 5 | (b > 31 ? 31 : b)));
 }
-void setAdd(uint16_t col) { addR = col >> 11; addG = (col >> 5) & 63; addB = col & 31; }
+void setAdd(uint16_t col) {
+  addR = (col >> 11) * 2; addG = ((col >> 5) & 63) * 2; addB = (col & 31) * 2;
+}
 }  // namespace
 
 static void span(uint16_t* line, int a, int b, int y, uint16_t pc) {
@@ -127,7 +129,9 @@ static void span(uint16_t* line, int a, int b, int y, uint16_t pc) {
     for (int x = a; x < b; x++) if (row[x & 3] < fillLvl) line[x] = pc;
     return;
   }
-  for (int x = a; x < b; x++) line[x] = addPix(line[x]);
+  // light is added on a checkerboard (half the pixels, twice the light): the
+  // dithered look of the game at half the cost
+  for (int x = a + ((a + y) & 1); x < b; x += 2) line[x] = addPix(line[x]);
 }
 
 bool fillPoly3DDither(Canvas& g, const Cam3D& cam, const Vec3* pts, int n, uint16_t col, float alpha) {
@@ -159,7 +163,7 @@ void fillCircleAdd(Canvas& g, int cx, int cy, int r, uint16_t light) {
     int hw = (int)sqrtf((float)(r * r - dy * dy) + 0.5f);
     int a = cx - hw < 0 ? 0 : cx - hw, b = cx + hw >= W ? W - 1 : cx + hw;
     uint16_t* line = buf + y * W;
-    for (int x = a; x <= b; x++) line[x] = addPix(line[x]);
+    for (int x = a + ((a + y) & 1); x <= b; x += 2) line[x] = addPix(line[x]);
   }
 }
 
