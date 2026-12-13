@@ -2,3 +2,5 @@
 build/
 sim/dksim
 sim/out/
+sim/dkload
+sim/out_loading/

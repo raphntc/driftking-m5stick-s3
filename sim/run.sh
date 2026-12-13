@@ -6,3 +6,9 @@ mkdir -p sim/out
 g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/sim.cpp DriftKing/game.cpp -o sim/dksim
 ./sim/dksim sim/out
 python3 sim/render.py sim/out
+
+# tela de carregamento 3D
+rm -rf sim/out_loading && mkdir -p sim/out_loading
+g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/sim_loading.cpp DriftKing/loading.cpp -o sim/dkload
+./sim/dkload sim/out_loading 90
+python3 sim/render.py sim/out_loading

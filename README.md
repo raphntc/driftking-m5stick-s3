@@ -5,8 +5,22 @@ cria uma rede Wi‑Fi e serve um **controle virtual** (página web): você conec
 o celular na rede, abre a página e pilota pelo celular, com volante,
 acelerador, freio e freio de mão. Não precisa de internet nem de app.
 
+![Tela de carregamento 3D](docs/loading.gif)
+
 ![Telas do jogo](docs/screens.png)
 ![Controle no celular](docs/controle.png)
+
+## Tela de carregamento 3D
+
+Ao ligar, o M5Stick mostra uma tela de carregamento com um carro de drift
+**3D em tempo real**: um modelo low‑poly próprio (carroceria, vidros, aerofólio,
+rodas com aros e as dianteiras contra‑esterçadas), desenhado por um
+rasterizador por software (sombreamento facetado, luz principal, luz neon
+magenta de contorno, brilho especular e algoritmo do pintor). O cenário é uma
+rua à noite com a cidade em parallax, letreiros de neon, asfalto molhado
+refletindo o carro, neon por baixo do carro, fumaça dos pneus traseiros e
+linhas de velocidade. A barra acompanha as etapas reais do boot (pista, rede
+Wi‑Fi...), com um ronco de motor no alto‑falante. O botão A pula a animação.
 
 ## Como jogar
 
@@ -119,6 +133,7 @@ Para mudar a senha do Wi‑Fi, edite `AP_PASS` em `DriftKing/app.cpp` (mínimo d
 DriftKing/DriftKing.ino     sketch (vazio; Arduino IDE precisa dele)
 DriftKing/app.cpp           setup/loop, Wi-Fi, servidor, WebSocket, som, botões
 DriftKing/game.h/.cpp       jogo: pista, física, pontuação, renderização
+DriftKing/loading.h/.cpp    tela de carregamento com o carro 3D
 DriftKing/gfx.h             camada gráfica (M5GFX no aparelho, mock no PC)
 DriftKing/controller_html.h página do controle embutida (gerada)
 web/controller.html         fonte da página do controle

@@ -15,6 +15,7 @@
 #include <Preferences.h>
 
 #include "game.h"
+#include "loading.h"
 #include "controller_html.h"
 
 // ------------------------------------------------------------ config
@@ -157,6 +158,55 @@ static void handleEvents() {
   }
 }
 
+// ------------------------------------------------------------ boot / loading
+// Tela de carregamento 3D que acompanha as etapas reais da inicializacao.
+// Botao A pula a animacao.
+static LoadingScreen loading;
+static bool netUp = false;
+
+static void bootSequence() {
+  loading.begin();
+  const uint32_t t0 = millis();
+  float shown = 0;
+  bool skip = false;
+  int revStep = 0;
+  uint32_t lastRev = 0;
+
+  // anima a barra ate `target` mostrando `msg` por pelo menos `minMs`
+  auto animate = [&](float target, const char* msg, uint32_t minMs, bool rev) {
+    uint32_t start = millis(), last = start;
+    for (;;) {
+      M5.update();
+      if (M5.BtnA.wasClicked()) skip = true;
+      if (netUp) { dns.processNextRequest(); http.handleClient(); ws.loop(); }
+      uint32_t now = millis();
+      float dt = (now - last) * 0.001f;
+      last = now;
+      shown += (target - shown) * (skip ? 1.0f : (dt * 4.0f > 1 ? 1 : dt * 4.0f));
+      if (rev && now - lastRev > 90) {  // motor acelerando
+        lastRev = now;
+        beep(90 + (revStep % 12) * 28 + (revStep / 12) * 60, 80);
+        revStep++;
+      }
+      loading.render(canvas, (now - t0) * 0.001f, shown, msg);
+      canvas.pushSprite(0, 0);
+      if ((skip || now - start >= minMs) && target - shown < 0.01f) break;
+    }
+  };
+
+  animate(0.10f, "Ligando o motor", 700, false);
+  prefs.begin("driftking", false);
+  soundOn = prefs.getBool("sound", true);
+  game.begin(prefs.getUInt("hiscore", 0));
+  animate(0.35f, "Montando a pista", 800, false);
+  setupNetwork();
+  netUp = true;
+  animate(0.65f, "Criando rede Wi-Fi", 900, false);
+  animate(0.92f, "Aquecendo os pneus", 1300, true);
+  beep(1760, 120);
+  animate(1.00f, "Pronto!", 600, false);
+}
+
 void setup() {
   auto cfg = M5.config();
   M5.begin(cfg);
@@ -170,11 +220,7 @@ void setup() {
     M5.Display.println("sem memoria para o sprite");
   }
 
-  prefs.begin("driftking", false);
-  soundOn = prefs.getBool("sound", true);
-  game.begin(prefs.getUInt("hiscore", 0));
-
-  setupNetwork();
+  bootSequence();
 }
 
 void loop() {
