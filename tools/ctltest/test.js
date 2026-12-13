@@ -11,7 +11,7 @@ const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!o
 const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l => l.startsWith('I ')).pop().split(' ').map(Number);
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext({ ...devices['Pixel 7 landscape'] });
   const p = await ctx.newPage();
   const errs = [];
@@ -156,6 +156,49 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   const inf = await p.evaluate(() => window.dkMusic.info());
   check(inf && inf.id === 'garagem2am' && (inf.bar > 0 || inf.st > 4), 'sequenciador tocando ' + JSON.stringify(inf));
   check(log().includes('pm,1'), 'avisa o M5Stick que o celular toca a musica');
+
+  // Parte 6: faixas de phonk, musica do mapa, camadas pelo combo, fita parando
+  for (const id of ['orlaproibida', 'conteiner808']) {
+    const r = await p.evaluate(async id => { const s = await window.dkMusic.load(id); return s.bars + ' ' + s.ch.length; }, id);
+    check(r.startsWith('16 '), 'faixa de phonk ' + id + ': ' + r);
+  }
+  await p.evaluate(() => window.dkMusic.stop());
+  await p.evaluate(() => window.dkMusic.state(-1, ''));
+  await p.waitForTimeout(400);  // a telemetria (corrida, mapa Orla) escolhe a faixa do mapa
+  await p.waitForTimeout(2600);
+  const rx = await p.evaluate(() => window.dkMusic.info());
+  check(rx && rx.id === 'orlaproibida', 'corrida na Orla toca a faixa do mapa ' + JSON.stringify(rx));
+  check(rx && rx.layer === 4, 'drift x3 liga a camada 4 no compasso seguinte (' + (rx && rx.layer) + ')');
+  check(rx && rx.semi === 0, 'sem subir o tom fora da ultima volta');
+  await p.evaluate(() => window.dkMusic.tape());
+  const tp = await p.evaluate(() => window.dkMusic.info());
+  check(tp && tp.tape >= 0 && tp.layer === 0, 'fita parando: proximo compasso so bateria ' + JSON.stringify(tp));
+  // estrelas do Drift Solo na lista de mapas
+  await p.locator('#menub').click();
+  await p.locator('#s_home button[data-go=modes]').click();
+  await p.waitForTimeout(300);
+  await p.locator('#l_md button').nth(1).click();
+  await p.waitForTimeout(200);
+  const ltr = await p.locator('#l_tr').innerText();
+  check(ltr.includes('★★★') && ltr.includes('★☆☆') && ltr.includes('☆☆☆'), 'estrelas do Drift Solo por mapa');
+  await p.screenshot({ path: out + '/ctl_maps_stars.png' });
+  await p.evaluate(() => window.dkMenu.close());
+  // sua trilha: arquivo do celular
+  const wav = (() => { const n = 8000, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8);
+    b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28);
+    b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+    for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 8) * 8000), 44 + i * 2); return b; })();
+  await p.locator('#cfgb').click();
+  await p.locator('#c_own').setInputFiles({ name: 'minha.wav', mimeType: 'audio/wav', buffer: wav });
+  await p.waitForTimeout(200);
+  check((await p.evaluate(() => window.dkMusic.own())) === 'minha.wav', 'sua trilha escolhida');
+  await p.screenshot({ path: out + '/ctl_own.png' });
+  await p.locator('#cfgok').click();
+  await p.evaluate(() => window.dkMusic.state(-1, ''));
+  await p.waitForTimeout(600);
+  const ow = await p.evaluate(() => window.dkMusic.info());
+  check(ow && ow.id === 'own', 'corrida toca sua trilha ' + JSON.stringify(ow));
+  await p.evaluate(() => { window.dkMusic.setOwn(null); window.dkMusic.state(-1, ''); });
 
   // tema Grade Synthwave + CRT
   await p.locator('#cfgb').click();

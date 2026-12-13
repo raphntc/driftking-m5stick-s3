@@ -175,6 +175,18 @@ entregue em 2 metades (a e b) se ficar comprida.
     da Orla e do Porto (S5).
 - **Pronto quando:** 4 mapas jogáveis com FPS ≥ 25, e o fantasma corre junto.
 - **Depende de:** 4 e 5.
+- **Feito:** Orla (coqueiros, quiosques, prédios, mar), Porto (contêineres,
+  guindastes, navio) e Grade Neon (grade no chão, montanhas de arame, muro de
+  luz), com objetos gerados por regras e sprites escalados; céu com nuvens
+  pontilhadas, estrelas, sol listrado e silhuetas por tema. Zonas de drift com 3
+  estrelas e pontos de clipping (pista, minimapa e HUD; o bot mira o clipping).
+  Drift Solo (2 voltas) com fantasma do melhor percurso a cada 100 ms (4–9 KB,
+  salvo em LittleFS) e estrelas por mapa no celular. Música reativa no celular
+  (filtro, camadas pelo multiplicador no compasso seguinte, fita parando,
+  arpejo no banco, +2 semitons na última volta), "sua trilha" com arquivo do
+  celular e os phonks "Orla Proibida" e "Contêiner 808" (cowbell e 808). No
+  simulador, os 4 mapas custam de 0,8× a 1,1× o Pôr do Sol para desenhar.
+  Falta medir o FPS no aparelho.
 
 ### Parte 7 · Montanhas e noite → v0.8
 - **Objetivo:** subidas, descidas e a noite.
@@ -311,7 +323,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 3 · Jogo em dados
 - [x] Parte 4 · Física 2.0 (falta o teste cego no aparelho)
 - [x] Parte 5 · Menus e oldschool (falta testar no celular real)
-- [ ] Parte 6 · Primeiros mapas
+- [x] Parte 6 · Primeiros mapas (falta medir o FPS no aparelho)
 - [ ] Parte 7 · Montanhas e noite
 - [ ] Parte 8 · Garagem de carros
 - [ ] Parte 9 · Adversários

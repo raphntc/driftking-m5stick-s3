@@ -13,6 +13,7 @@
 #include <DNSServer.h>
 #include <WebSocketsServer.h>
 #include <Preferences.h>
+#include <LittleFS.h>
 
 #include "game.h"
 #include "loading.h"
@@ -166,6 +167,7 @@ static void recKey(char* k, size_t n, const char* pre) {
   snprintf(k, n, "%s_%s_%s", pre, game.trackInfo().id, game.modeInfo().id);
 }
 static void loadTop();
+static void loadGhost();
 static void loadRecords() {
   char k[16];
   recKey(k, sizeof k, "hs");
@@ -176,6 +178,7 @@ static void loadRecords() {
   recKey(k, sizeof k, "bl");
   recordLapMs = prefs.getUInt(k, 0);
   loadTop();
+  loadGhost();
 }
 // TOP 10 do mapa/modo: chave "t_<mapa>_<modo>" (bytes)
 static void loadTop() {
@@ -191,6 +194,51 @@ static void saveTop() {
   prefs.putBytes(k, &game.top, sizeof(TopTable));
   game.topChanged = false;
 }
+// Fantasma do Drift Solo (M7): melhor corrida por mapa/modo em LittleFS,
+// arquivo "/g_<mapa>_<modo>.bin" = pontos (4 bytes) + amostras de 6 bytes.
+static bool fsOk = false;
+static void ghostPath(char* p, size_t n) { snprintf(p, n, "/g_%s_%s.bin", game.trackInfo().id, game.modeInfo().id); }
+static void loadGhost() {
+  game.setGhost(nullptr, 0, 0);
+  if (!fsOk || !game.modeInfo().ghost) return;
+  char p[32];
+  ghostPath(p, sizeof p);
+  File f = LittleFS.open(p, "r");
+  if (!f) return;
+  uint32_t score = 0;
+  static GhostSample tmp[GHOST_MAX];
+  int n = 0;
+  if (f.read((uint8_t*)&score, 4) == 4) n = f.read((uint8_t*)tmp, sizeof(tmp)) / sizeof(GhostSample);
+  f.close();
+  game.setGhost(tmp, n, score);
+}
+static void saveGhost() {
+  if (!fsOk) return;
+  int n;
+  uint32_t score;
+  const GhostSample* s = game.ghostData(n, score);
+  char p[32];
+  ghostPath(p, sizeof p);
+  File f = LittleFS.open(p, "w");
+  if (!f) return;
+  f.write((const uint8_t*)&score, 4);
+  f.write((const uint8_t*)s, n * sizeof(GhostSample));
+  f.close();
+}
+// estrelas do Drift Solo: "s_<mapa>" = melhor numero de estrelas (0..3)
+static int starsOf(int track) {
+  char k[16];
+  snprintf(k, sizeof k, "s_%s", TRACKS[track].id);
+  return prefs.getUChar(k, 0);
+}
+static void saveStars() {
+  int st = game.runStars();
+  if (st <= starsOf(game.trackIndex())) return;
+  char k[16];
+  snprintf(k, sizeof k, "s_%s", game.trackInfo().id);
+  prefs.putUChar(k, st);
+}
+
 static void saveLapRecord() {
   uint32_t b = game.bestLapMs();
   if (b == 0 || (recordLapMs && b >= recordLapMs)) return;
@@ -377,11 +425,11 @@ static void sendTop() {
 
 // catalogo para os menus do celular: mapas, modos, carros e a escolha atual
 static void sendCatalog() {
-  static char buf[1024];
+  static char buf[1280];
   int n = snprintf(buf, sizeof(buf), "{\"t\":\"l\",\"tr\":[");
   for (int i = 0; i < NUM_TRACKS && n < 900; i++)
-    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",\"%s\"]", i ? "," : "", TRACKS[i].id, TRACKS[i].name,
-                  TRACKS[i].theme->name);
+    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",\"%s\",\"%s\",%d]", i ? "," : "", TRACKS[i].id,
+                  TRACKS[i].name, TRACKS[i].theme->name, TRACKS[i].music, starsOf(i));
   n += snprintf(buf + n, sizeof(buf) - n, "],\"md\":[");
   for (int i = 0; i < NUM_MODES && n < 950; i++)
     n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d]", i ? "," : "", MODES[i].id, MODES[i].name, MODES[i].laps);
@@ -469,12 +517,25 @@ static void handleEvents() {
   if (ev & (1 << EV_BANK)) { beep(2093, 90); sendEvent("bank", game.lastBank()); sendBreakdown(); }
   if (ev & (1 << EV_WIPE)) { beep(160, 250); sendEvent("wipe", 0); }
   if (ev & (1 << EV_CRASH)) { beep(110, 120); sendEvent("crash", 0); }
+  if (ev & (1 << EV_CLIP)) { beep(2349, 60); sendEvent("clip", game.clipsCount()); }
+  if (ev & (1 << EV_ZONE)) {
+    int z = game.lastZoneStars();
+    if (z < 0) beep(220, 200);
+    else beep(1047 + z * 262, 120);
+    sendEvent("zone", (uint32_t)(z + 1));  // 0 = falhou, 1..4 = 0..3 estrelas
+  }
+  if (ev & (1 << EV_STAR)) {
+    sendEvent("star", game.runStars());
+    saveStars();
+  }
   if (ev & (1 << EV_LAP)) { beep(1568, 150); sendEvent("lap", game.lap()); saveLapRecord(); }
   if (ev & (1 << EV_FINISH)) {
     if (soundOn && musicM5) jingle(game.newHigh() || game.topRank() >= 0 ? SONG_RECORD : SONG_FINISH);
     else beep(2637, 400);
     sendEvent("finish", game.score());
     saveLapRecord();
+    if (game.takeGhostSaved()) saveGhost();
+    if (game.modeInfo().stars) sendCatalog();  // estrelas novas na lista de mapas
     if (game.newHigh()) {
       char k[16];
       recKey(k, sizeof k, "hs");
@@ -523,6 +584,7 @@ static void bootSequence() {
 
   animate(0.10f, "Ligando o motor", 700, false);
   prefs.begin("driftking", false);
+  fsOk = LittleFS.begin(true);
   soundOn = prefs.getBool("sound", true);
   game.begin(0);
   game.setAssist(prefs.getUChar("assist", 1));

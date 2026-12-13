@@ -26,8 +26,26 @@ struct V2 {
 };
 
 // ---------------------------------------------------------------- track
+// scenery object placed from the track's PropRules
+struct PropInst {
+  float x, z;        // world position
+  float tx, tz;      // track direction there (objects line up with the road)
+  uint8_t kind, var; // PropKind, variation (colour, height...)
+  int16_t seg;
+};
+// a clipping point: on the inside of a curve
+struct ClipInst { int16_t seg; int8_t side; float x, z; };
+struct ZoneInst { int16_t from, to; const ZoneDef* def; };
+
 struct Track {
   static const int MAXP = 420;
+  static const int MAXPROPS = 300;
+  PropInst props[MAXPROPS];
+  int nprops = 0;
+  ClipInst clips[8];
+  int nclips = 0;
+  ZoneInst zones[4];
+  int nzones = 0;
   int n = 0;                  // number of centerline points (closed loop)
   V2 c[MAXP];                 // centerline
   V2 nrm[MAXP];               // left normal at each point
@@ -71,7 +89,7 @@ enum GameState : uint8_t { ST_TITLE = 0, ST_COUNTDOWN, ST_RACE, ST_PAUSED, ST_FI
 
 // Events reported to the network layer (phone haptics / sounds).
 enum GameEvent : uint8_t {
-  EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP
+  EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP, EV_ZONE, EV_CLIP, EV_STAR
 };
 
 struct NetStatus {            // filled by the main sketch, shown on screen
@@ -137,6 +155,11 @@ struct Phys2Params {
 };
 extern Phys2Params phys2;
 
+// ghost run (M7): one pose every 100 ms, played back with interpolation
+struct GhostSample { int16_t x, z; int16_t head; };  // head in 1/4000 rad
+static const int GHOST_MAX = 1600;                    // 160 s
+static const float GHOST_DT = 0.1f;
+
 class Game {
  public:
   void begin(uint32_t highScore);
@@ -196,6 +219,17 @@ class Game {
   // autopilot input for the current car (attract mode / tests)
   Input demoInput() { Input i; autopilot(car, i); return i; }
   float carSlip() const { return car.slip; }
+  // drift zones / clips: stars of the last zone (0..3, -1 failed)
+  int lastZoneStars() const { return zoneLastStars; }
+  int zonesCount() const { return zonesHit; }
+  int clipsCount() const { return clipsHit; }
+  // ghost (Drift Solo): the best run of this map+mode, kept by the app
+  const GhostSample* ghostData(int& n, uint32_t& score) const { n = ghostN; score = ghostScore; return ghost; }
+  void setGhost(const GhostSample* s, int n, uint32_t score);
+  bool takeGhostSaved() { bool b = ghostSaved; ghostSaved = false; return b; }
+  bool ghostVisible() const { return ghostOn; }
+  // stars of the last Drift Solo run (0..3) or -1 when the mode has none
+  int runStars() const { return soloStars; }
   bool carOnGrass() const { return car.onGrass; }
 
   Track track;
@@ -261,6 +295,23 @@ class Game {
   bool halfway = false;
   float finishTimer = 0;
   int topPending = -1;
+  // drift zones / clipping points (M5) and ghost (M7)
+  int zoneActive = -1;
+  float zonePts = 0, zoneCalm = 0;
+  uint8_t zoneDone = 0, clipDone = 0;   // per lap, bit per zone / clip
+  int8_t zoneStarsBest[4] = {};         // best stars of each zone this run
+  void lineMarkers(float dt, bool drifting, float pts);
+  bool ghostOn = false;
+  CarPose ghostPose;
+  GhostSample rec[GHOST_MAX];
+  int recN = 0;
+  float recT = 0;
+  GhostSample ghost[GHOST_MAX];
+  int ghostN = 0;
+  bool ghostSaved = false;              // the app stores it and clears this
+  int soloStars = -1;
+  uint32_t ghostScore = 0;
+  int zoneLastStars = 0, zonesHit = 0, clipsHit = 0;
   int carIdx = 0;
   int attract = 0;
   float attractT = 0;

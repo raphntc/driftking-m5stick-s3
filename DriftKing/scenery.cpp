@@ -1,0 +1,232 @@
+#include "scenery.h"
+#include "game.h"
+
+// ---------------------------------------------------------------- sprites
+static const TCol PALM_COLS[] = {{46, 140, 70}, {96, 190, 90}, {120, 84, 50}, {84, 58, 36}, {150, 110, 60}};
+const Sprite SPR_PALM = {13, 24,
+  "...GG....GG.."
+  "..GggG..GggG."
+  ".Gg..GGGG..gG"
+  "Gg..GggbgG..g"
+  "g..Gg.bB.gG.."
+  "..Gg..bB..gG."
+  ".g....bB...g."
+  "......bB....."
+  "......bB....."
+  ".....bB......"
+  ".....bB......"
+  ".....bB......"
+  ".....bB......"
+  "....bB......."
+  "....bB......."
+  "....bB......."
+  "....bB......."
+  "....bB......."
+  "....bB......."
+  "....bB......."
+  "...bBB......."
+  "...bBB......."
+  "..ccccc......"
+  "..ccccc......",
+  "gGbBc", PALM_COLS};
+
+static const TCol CONE_COLS[] = {{255, 120, 20}, {245, 245, 245}, {40, 40, 44}};
+const Sprite SPR_CONE = {7, 9,
+  "...o..."
+  "...o..."
+  "..ooo.."
+  "..WWW.."
+  "..ooo.."
+  ".ooooo."
+  ".WWWWW."
+  "ooooooo"
+  "KKKKKKK",
+  "oWK", CONE_COLS};
+
+void drawSprite(Canvas& g, const Cam3D& c, const Sprite& spr, const Vec3& base, float worldH, const Fog& fog) {
+  if (base.z < c.nearZ + 1) return;
+  float sx, sy;
+  c.project(base, sx, sy);
+  float k = c.focal / base.z * worldH / spr.h;  // screen pixels per sprite pixel
+  float W = spr.w * k, H = spr.h * k;
+  int x0 = (int)(sx - W * 0.5f), y0 = (int)(sy - H), x1 = (int)(sx + W * 0.5f), y1 = (int)sy;
+  const int SW = g.width(), SH = g.height();
+  if (x1 < 0 || x0 >= SW || y1 < 0 || y0 >= SH || H < 1) return;
+  uint16_t pal[8];
+  int np = 0;
+  for (const char* q = spr.keys; *q && np < 8; q++, np++) {
+    const TCol& t = spr.cols[np];
+    pal[np] = dkPix(shadeFog(t.r, t.g, t.b, base.z, fog));
+  }
+  uint8_t map[128];
+  for (int i = 0; i < 128; i++) map[i] = 255;
+  for (int i = 0; i < np; i++) map[(uint8_t)spr.keys[i]] = (uint8_t)i;
+  uint16_t* buf = dkBuf(g);
+  float inv = 1.0f / k;
+  int ya = y0 < 0 ? 0 : y0, yb = y1 > SH ? SH : y1;
+  int xa = x0 < 0 ? 0 : x0, xb = x1 > SW ? SW : x1;
+  for (int y = ya; y < yb; y++) {
+    int ry = (int)((y - y0) * inv);
+    if (ry >= spr.h) ry = spr.h - 1;
+    const char* row = spr.px + ry * spr.w;
+    uint16_t* line = buf + y * SW;
+    for (int x = xa; x < xb; x++) {
+      int rx = (int)((x - x0) * inv);
+      if (rx >= spr.w) rx = spr.w - 1;
+      uint8_t m = map[(uint8_t)row[rx] & 127];
+      if (m != 255) line[x] = pal[m];
+    }
+  }
+}
+
+// ---------------------------------------------------------------- boxes
+void drawBox(Canvas& g, const Cam3D& c, const Fog& fog, float x, float z, float tx, float tz, float len, float wid,
+             float y0, float h, const TCol& col, float sunAngle, bool top) {
+  const float nx = -tz, nz = tx;  // across the road
+  const float hl = len * 0.5f, hw = wid * 0.5f;
+  // corners (bottom), counter-clockwise seen from above
+  float cxs[4] = {x + tx * hl + nx * hw, x - tx * hl + nx * hw, x - tx * hl - nx * hw, x + tx * hl - nx * hw};
+  float czs[4] = {z + tz * hl + nz * hw, z - tz * hl + nz * hw, z - tz * hl - nz * hw, z + tz * hl - nz * hw};
+  Vec3 B[4], T[4];
+  for (int i = 0; i < 4; i++) {
+    B[i] = c.toCam(Vec3{cxs[i], y0, czs[i]});
+    T[i] = c.toCam(Vec3{cxs[i], y0 + h, czs[i]});
+  }
+  const float sx = cosf(sunAngle), sz = sinf(sunAngle);
+  // side faces: between corner i and i+1; outward normal
+  for (int i = 0; i < 4; i++) {
+    int j = (i + 1) & 3;
+    float mx = (cxs[i] + cxs[j]) * 0.5f, mz = (czs[i] + czs[j]) * 0.5f;
+    float ox = mx - x, oz = mz - z;  // outward
+    float vx = c.pos.x - mx, vz = c.pos.z - mz;
+    if (ox * vx + oz * vz <= 0) continue;  // facing away
+    float ol = sqrtf(ox * ox + oz * oz);
+    float lit = ol > 0 ? (ox * sx + oz * sz) / ol : 0;
+    float k = 0.62f + 0.3f * (lit > 0 ? lit : 0) + (i & 1 ? 0.06f : 0);
+    Vec3 q[4] = {B[i], B[j], T[j], T[i]};
+    float d = (B[i].z + B[j].z) * 0.5f;
+    fillPoly3D(g, c, q, 4, shadeFog(col.r * k, col.g * k, col.b * k, d, fog));
+  }
+  if (top && c.pos.y > y0 + h) {
+    Vec3 q[4] = {T[0], T[1], T[2], T[3]};
+    float d = (T[0].z + T[2].z) * 0.5f;
+    fillPoly3D(g, c, q, 4, shadeFog(col.r * 1.05f, col.g * 1.05f, col.b * 1.05f, d, fog));
+  }
+}
+
+float propRadius(uint8_t kind) {
+  switch (kind) {
+    case PROP_SHIP: return 110;
+    case PROP_CRANE: return 40;
+    case PROP_BUILDING: return 30;
+    case PROP_CONTAINERS: return 18;
+    case PROP_TOWER: return 20;
+    default: return 10;
+  }
+}
+
+// ---------------------------------------------------------------- objects
+static const TCol CONTAINER_COLS[] = {{200, 50, 40}, {40, 90, 170}, {40, 140, 80}, {230, 140, 40}, {150, 150, 160}, {120, 40, 120}};
+static const TCol BUILDING_COLS[] = {{200, 190, 170}, {170, 180, 196}, {226, 210, 186}, {140, 150, 170}, {210, 170, 150}};
+
+void drawProp(Canvas& g, const Cam3D& c, const Fog& fog, const PropInst& p, const Theme& th, float depth, float time) {
+  const float sun = th.sunAngle;
+  switch (p.kind) {
+    case PROP_PALM: {
+      Vec3 b = c.toCam(Vec3{p.x, 0, p.z});
+      drawSprite(g, c, SPR_PALM, b, 30.0f + (p.var & 7), fog);
+      break;
+    }
+    case PROP_CONE: {
+      Vec3 b = c.toCam(Vec3{p.x, 0, p.z});
+      drawSprite(g, c, SPR_CONE, b, 4.5f, fog);
+      break;
+    }
+    case PROP_KIOSK: {
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 14, 10, 0, 7, TCol{236, 230, 210}, sun);
+      TCol roof = (p.var & 1) ? TCol{220, 60, 50} : TCol{40, 150, 200};
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 18, 14, 7, 2, roof, sun);
+      break;
+    }
+    case PROP_BUILDING: {
+      const TCol& col = BUILDING_COLS[p.var % 5];
+      float h = 40 + (p.var % 7) * 14, w = 26 + (p.var >> 5) * 3;
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, w, 22, 0, h, col, sun, false);
+      if (depth < 240) {  // window rows on the faces towards the camera
+        TCol wc = th.cityLight;
+        float nx = -p.tz, nz = p.tx;
+        float side = ((c.pos.x - p.x) * nx + (c.pos.z - p.z) * nz) > 0 ? 1.0f : -1.0f;
+        float fx = p.x + nx * 11.2f * side, fz = p.z + nz * 11.2f * side;
+        for (float y = 8; y < h - 4; y += 9) {
+          Vec3 a = c.toCam(Vec3{fx - p.tx * w * 0.4f, y, fz - p.tz * w * 0.4f});
+          Vec3 b2 = c.toCam(Vec3{fx + p.tx * w * 0.4f, y, fz + p.tz * w * 0.4f});
+          line3D(g, c, a, b2, shadeFog(wc.r * 0.8f, wc.g * 0.8f, wc.b * 0.8f, depth, fog));
+        }
+      }
+      break;
+    }
+    case PROP_CONTAINERS: {
+      int levels = 1 + (p.var % 3);
+      for (int l = 0; l < levels; l++)
+        drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 24, 10, l * 10.0f, 10, CONTAINER_COLS[(p.var + l * 3) % 6], sun,
+                l == levels - 1);
+      break;
+    }
+    case PROP_CRANE: {
+      const TCol Y{236, 190, 40};
+      float nx = -p.tz, nz = p.tx;
+      // four legs, a portal beam and the jib reaching over the road
+      for (int a = -1; a <= 1; a += 2)
+        for (int b = -1; b <= 1; b += 2)
+          drawBox(g, c, fog, p.x + p.tx * 12 * a + nx * 10 * b, p.z + p.tz * 12 * a + nz * 10 * b, p.tx, p.tz, 3, 3, 0, 56,
+                  Y, sun, false);
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 30, 24, 56, 6, Y, sun);
+      float sw = sinf(time * 0.3f + p.var) * 0.25f;  // the jib slowly swings
+      float jx = nx * cosf(sw) - p.tx * sinf(sw), jz = nz * cosf(sw) - p.tz * sinf(sw);
+      drawBox(g, c, fog, p.x - jx * 40, p.z - jz * 40, jx, jz, 90, 4, 62, 4, Y, sun);
+      break;
+    }
+    case PROP_SHIP: {
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 210, 34, 0, 20, TCol{40, 60, 90}, sun);
+      drawBox(g, c, fog, p.x - p.tx * 70, p.z - p.tz * 70, p.tx, p.tz, 34, 26, 20, 22, TCol{236, 236, 230}, sun);
+      for (int k = 0; k < 4; k++)
+        drawBox(g, c, fog, p.x + p.tx * (k * 28 - 20), p.z + p.tz * (k * 28 - 20), p.tx, p.tz, 24, 30, 20, 10,
+                CONTAINER_COLS[(p.var + k) % 6], sun);
+      break;
+    }
+    case PROP_NEON: {
+      TCol col = (p.var & 1) ? th.extra : th.lamp;
+      Vec3 a = c.toCam(Vec3{p.x, 0, p.z}), b = c.toCam(Vec3{p.x, 16, p.z});
+      uint16_t k = shadeFog(col.r, col.g, col.b, depth, fog);
+      line3D(g, c, a, b, k);
+      if (b.z > c.nearZ) {
+        float sx, sy;
+        c.project(b, sx, sy);
+        int r = (int)(1.4f * c.focal / b.z);
+        if (r < 1) r = 1;
+        if (r > 4) r = 4;
+        g.fillCircle((int)sx, (int)sy, r, k);
+      }
+      break;
+    }
+    case PROP_TOWER: {
+      // wireframe pyramid of light
+      TCol col = th.mountains;
+      uint16_t k = shadeFog(col.r, col.g, col.b, depth, fog);
+      float h = 70 + (p.var % 5) * 20, r = 22;
+      Vec3 top = c.toCam(Vec3{p.x, h, p.z});
+      Vec3 b[4];
+      for (int i = 0; i < 4; i++) {
+        float a = i * 1.5708f + 0.785f;
+        b[i] = c.toCam(Vec3{p.x + cosf(a) * r, 0, p.z + sinf(a) * r});
+      }
+      for (int i = 0; i < 4; i++) {
+        line3D(g, c, b[i], top, k);
+        line3D(g, c, b[i], b[(i + 1) & 3], k);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}

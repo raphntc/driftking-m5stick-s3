@@ -1,0 +1,36 @@
+{
+  "id": "conteiner808",
+  "name": "Contêiner 808",
+  "style": "drift phonk (corrida, Porto)",
+  "bpm": 140,
+  "swing": 0.05,
+  "ch": [
+    {"i": "kick", "v": 0.95, "p": {"a": "x . . . . . . . x . x . . . . .", "f": "x . . . . . . . x . x . x . x x"}, "o": "a a a f a a a f a a a f a a a f"},
+    {"i": "clap", "v": 0.6, "p": {"a": ". . . . . . . . x . . . . . . ."}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "hat", "L": 2, "v": 0.12, "p": {"a": "x . x . x . x x x . x . x . x x", "r": "x . x . x . x x x x x x x x x x"}, "o": "a a a r a a a r a a a r a a a r"},
+    {"i": "b808", "v": 0.55, "p": {
+      "e": "E1 - - - - - - - E1 - E2 - - - - -",
+      "c": "C2 - - - - - - - C2 - C1 - - - - -",
+      "a": "A1 - - - - - - - A1 - A2 - - - - -",
+      "b": "B1 - - - - - - - B1 - - - D#2 - B1 -"},
+      "o": "e c a b e c a b e c a b e c a b"},
+    {"i": "cowbell", "L": 2, "v": 0.3, "p": {
+      "e": "E5 . E5 G5 . E5 . B5 . A5 . G5 . E5 . .",
+      "c": "E5 . E5 G5 . E5 . C6 . B5 . G5 . E5 . .",
+      "a": "E5 . E5 A5 . E5 . C6 . B5 . A5 . E5 . .",
+      "b": "D#5 . D#5 F#5 . D#5 . B5 . A5 . F#5 . D#5 . ."},
+      "o": "e c a b e c a b e c a b e c a b"},
+    {"i": "lead", "L": 4, "w": "sawtooth", "v": 0.1, "p": {
+      "1": "B4 - - - . . G4 - - - . . E4 - - -",
+      "2": "C5 - - - . . G4 - - - . . E4 - - -",
+      "3": "A4 - - - . . C5 - - - . . E5 - - -",
+      "4": "D#5 - - - - - - - B4 - - - F#4 - - -"},
+      "o": "_ _ _ _ 1 2 3 4 _ _ _ _ 1 2 3 4"},
+    {"i": "arp", "L": 5, "v": 0.08, "p": {
+      "e": "E5 G5 B5 E6 B5 G5 E5 G5 B5 E6 B5 G5 E5 G5 B5 G5",
+      "c": "C5 E5 G5 C6 G5 E5 C5 E5 G5 C6 G5 E5 C5 E5 G5 E5",
+      "a": "A4 C5 E5 A5 E5 C5 A4 C5 E5 A5 E5 C5 A4 C5 E5 C5",
+      "b": "B4 D#5 F#5 B5 F#5 D#5 B4 D#5 F#5 B5 F#5 D#5 B4 D#5 F#5 D#5"},
+      "o": "e c a b e c a b e c a b e c a b"}
+  ]
+}

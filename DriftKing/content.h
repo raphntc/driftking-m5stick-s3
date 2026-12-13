@@ -20,7 +20,38 @@ struct Theme {
   TCol pole, lamp;
   TCol fog;
   float fogStart, fogEnd;
+  // G7: sky, ground and barrier style (0 = the original look)
+  uint8_t sky;                  // SKY_*
+  uint8_t ground;               // GROUND_*
+  uint8_t wallStyle;            // WALL_*
+  uint8_t clouds;               // number of clouds (2 parallax layers)
+  bool stars;
+  TCol extra;                   // sea / grid lines / neon edge colour
+  TCol cloud;
 };
+enum SkyStyle : uint8_t { SKY_HILLS = 0, SKY_COAST, SKY_PORT, SKY_NEON };
+enum GroundStyle : uint8_t { GROUND_GRASS = 0, GROUND_SAND, GROUND_CONCRETE, GROUND_GRID };
+enum WallStyle : uint8_t { WALL_TYRES = 0, WALL_CONCRETE, WALL_NEON };
+
+// Scenery placed along the track by rules (MAPAS.md 5: props).
+enum PropKind : uint8_t {
+  PROP_PALM = 0, PROP_KIOSK, PROP_BUILDING, PROP_CONTAINERS, PROP_CRANE, PROP_SHIP,
+  PROP_NEON, PROP_CONE, PROP_TOWER, PROP_COUNT
+};
+struct PropRule {
+  uint8_t kind;
+  uint8_t every;                // one every N track points
+  uint8_t phase;
+  int8_t side;                  // +1 left, -1 right, 0 both sides
+  uint8_t off;                  // extra distance beyond the barrier
+  uint8_t jitter;               // random extra distance
+};
+// Drift zone (M5 / MECANICAS.md 7.1): a stretch of the lap, in 1/1000 of
+// the lap length, with the points needed for 1, 2 and 3 stars.
+struct ZoneDef { uint16_t from, to; uint16_t star[3]; };
+// Clipping point at a place of the lap (1/1000); the inside of the curve
+// is found automatically.
+struct ClipDef { uint16_t at; };
 
 // A circuit: Catmull-Rom control points (world units, closed loop,
 // clockwise) plus widths, scenery spacing and theme.
@@ -30,8 +61,16 @@ struct TrackDef {
   const int16_t (*ctrl)[2];
   uint8_t nctrl;
   float halfW, curbW, wallOff;  // half asphalt width, curb width, barrier distance
-  uint8_t lampEvery;            // lamp post every N track points
+  uint8_t lampEvery;            // lamp post every N track points (0 = none)
   const Theme* theme;
+  const PropRule* props;
+  uint8_t nprops;
+  const ZoneDef* zones;
+  uint8_t nzones;
+  const ClipDef* clips;
+  uint8_t nclips;
+  const char* music;            // phone soundtrack for the race (web/music/<id>.json)
+  uint16_t soloStars[3];        // Drift Solo points for 1, 2 and 3 stars (M7)
 };
 
 // How a race is played and won.
@@ -42,6 +81,8 @@ struct ModeDef {
   uint8_t laps;
   bool driftScoring;            // drift points are counted
   ModeRank rank;                // what the record is
+  bool ghost;                   // races against the ghost of the best run (M7)
+  bool stars;                   // gives stars by the track's soloStars
 };
 
 extern const Theme THEMES[];

@@ -7,26 +7,26 @@
   "ch": [
     {"i": "kick", "v": 0.9, "p": {"a": "x . . . x . . . x . . . x . . ."}, "o": "_ _ _ _ a a a a a a a a a a a a"},
     {"i": "snare", "v": 0.5, "p": {"a": ". . . . x . . . . . . . x . . .", "f": ". . . . x . . . . . . . x . x x"}, "o": "_ _ _ _ a a a f a a a f a a a f"},
-    {"i": "hat", "v": 0.18, "p": {"a": ". . x . . . x . . . x . . . x ."}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "hat", "L": 2, "v": 0.18, "p": {"a": ". . x . . . x . . . x . . . x ."}, "o": "a a a a a a a a a a a a a a a a"},
     {"i": "bass", "w": "sawtooth", "v": 0.45, "p": {
       "a": "A2 - A3 - A2 - A3 - A2 - A3 - A2 - A3 -",
       "f": "F2 - F3 - F2 - F3 - F2 - F3 - F2 - F3 -",
       "c": "C3 - C4 - C3 - C4 - C3 - C4 - C3 - C4 -",
       "g": "G2 - G3 - G2 - G3 - G2 - G3 - G2 - G3 -"},
       "o": "a f c g a f c g a f c g a f c g"},
-    {"i": "pad", "v": 0.22, "p": {
+    {"i": "pad", "L": 3, "v": 0.22, "p": {
       "a": "A3+C4+E4 - - - - - - - - - - - - - - -",
       "f": "F3+A3+C4 - - - - - - - - - - - - - - -",
       "c": "C4+E4+G4 - - - - - - - - - - - - - - -",
       "g": "G3+B3+D4 - - - - - - - - - - - - - - -"},
       "o": "a f c g a f c g a f c g a f c g"},
-    {"i": "arp", "v": 0.1, "p": {
+    {"i": "arp", "L": 5, "v": 0.1, "p": {
       "a": "A4 C5 E5 A5 E5 C5 A4 C5 E5 A5 E5 C5 A4 C5 E5 C5",
       "f": "F4 A4 C5 F5 C5 A4 F4 A4 C5 F5 C5 A4 F4 A4 C5 A4",
       "c": "C5 E5 G5 C6 G5 E5 C5 E5 G5 C6 G5 E5 C5 E5 G5 E5",
       "g": "G4 B4 D5 G5 D5 B4 G4 B4 D5 G5 D5 B4 G4 B4 D5 B4"},
       "o": "a f c g _ _ _ _ a f c g _ _ _ _"},
-    {"i": "lead", "w": "ssaw", "v": 0.16, "p": {
+    {"i": "lead", "L": 4, "w": "ssaw", "v": 0.16, "p": {
       "1": "A4 - - - C5 - E5 - D5 - - - C5 - - -",
       "2": "A4 - - - F4 - A4 - C5 - - - - - . .",
       "3": "G4 - - - C5 - E5 - G5 - - - E5 - - -",

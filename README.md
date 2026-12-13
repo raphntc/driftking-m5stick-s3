@@ -52,10 +52,21 @@
 - 🕹️ **Visual oldschool**: fundo animado no controle (Estrada Infinita ou Grade
   Synthwave) que acelera com o carro, filtro CRT, fonte pixel própria, céu
   pontilhado no M5Stick e filtro de linhas opcional.
-- 🎵 **Trilha original**: sequenciador próprio no celular (Web Audio, sem
-  arquivos de áudio) com "Garagem 2AM" nos menus e "Horizonte Roxo" na corrida.
+- 🎵 **Trilha original e reativa**: sequenciador próprio no celular (Web Audio,
+  sem arquivos de áudio) com "Garagem 2AM" nos menus e uma faixa por mapa na
+  corrida ("Horizonte Roxo" e os phonks "Orla Proibida" e "Contêiner 808"). A
+  música segue o combo: abafada andando reto, abre no drift, ganha camadas
+  até o ×5, sobe 2 tons na última volta e "para a fita" quando você perde o
+  drift. Dá para usar **sua trilha** (um arquivo do celular) com o mesmo filtro.
   O M5Stick toca chiptune no modo atração e vinhetas na largada, na volta mais
   rápida e no recorde.
+- 🗺️ **4 mapas**: Pôr do Sol, **Orla** (praia, coqueiros, quiosques e prédios),
+  **Porto** (contêineres, guindastes e navio) e **Grade Neon** (synthwave com
+  grade no chão). Céu com nuvens, estrelas e silhuetas que acompanham a curva.
+- 🎯 **Linha de drift**: **zonas de drift** com 3 estrelas (portais na pista e
+  no minimapa) e **pontos de clipping** (cones) que valem +0,5 no multiplicador.
+- 👻 **Drift Solo com fantasma**: o melhor percurso do mapa corre junto com você
+  (salvo no M5Stick) e cada mapa tem um desafio de 3 estrelas.
 - 🔳 **QR codes na tela** para entrar no Wi‑Fi e abrir o controle sem digitar nada.
 - 🌆 **Tela de carregamento 3D**: carro em destaque, cidade neon, asfalto
   molhado com reflexo e ronco de motor.
@@ -66,6 +77,10 @@
 
 <p align="center">
   <img src="docs/screens.png" alt="Telas do jogo: título com QR code, largada, drift, HUD e fim de corrida" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/mapas.png" alt="Os 4 mapas: Por do Sol, Orla, Porto e Grade Neon" width="720">
 </p>
 
 <p align="center">
@@ -167,6 +182,15 @@ controle. Os ajustes ficam salvos no celular. O controle envia os comandos
   ×0,8** (contra‑esterço automático leve e limite de ângulo) e **Iniciante
   ×0,6** (contra‑esterço forte).
 
+- **Zona de drift** (portal amarelo na pista, traço amarelo no minimapa):
+  conta os pontos feitos entre os portais. Sair da pista, rodar ou ficar 1,2 s
+  sem drift dentro dela **falha a zona**. Cada estrela dá +0,5 no multiplicador.
+- **Ponto de clipping** (cone com bandeira na parte de dentro da curva): passe
+  com a **frente** do carro perto dele, de lado, para ganhar +0,5. A bandeira
+  fica verde até a próxima volta.
+- **Drift Solo** (2 voltas): o fantasma azul é o seu melhor percurso no mapa.
+  No fim, 0 a 3 estrelas pelos pontos; as estrelas aparecem na lista de mapas.
+
 > **Dica:** entre na curva rápido, dê um toque no freio de mão, contra‑esterce e
 > segure o acelerador para manter o carro de lado.
 
@@ -213,6 +237,7 @@ DriftKing/
   app.cpp              setup/loop, Wi-Fi, servidor, WebSocket, som, botões, boot
   game.h / game.cpp    jogo: pista, física, pontuação, IA de demonstração, HUD
   game3d.cpp           desenho 3D da corrida (câmera, céu, pista, cenário)
+  scenery.h / .cpp     objetos de cenário (sprites escalados e caixas 3D)
   render3d.h / .cpp    renderizador 3D: câmera, polígonos (direto no buffer), neblina, carro
   content.h / .cpp     mapas, temas visuais e modos de jogo como dados
   cars.h / .cpp        fichas dos carros (seções da carroceria, rodas, luzes, aerofólio)
@@ -245,7 +270,9 @@ freio de mão, e salva as telas em `sim/out/` e `sim/out_loading/`. Ele também
 roda os testes da física 2.0 (`sim/phys_test.cpp`): entrar em drift sem freio de
 mão, rodar sem contra‑esterço, segurar o ângulo com contra‑esterço, endireitar
 ao soltar tudo, curva suave sem derrapar, ajuda de iniciante e a fórmula de
-pontos.
+pontos. Em cada mapa, o bot corre a prova inteira e o teste confere zonas,
+clipping e o custo de desenho (no máximo 1,6× o do Pôr do Sol); no Drift Solo,
+confere as estrelas e se o fantasma gravado corre junto na segunda corrida.
 
 
 ### Adicionar um mapa, modo ou carro
@@ -254,8 +281,12 @@ Tudo é dado, não código:
 
 - **Mapa:** em `DriftKing/content.cpp`, crie os pontos de controle (circuito
   fechado, sentido horário) e uma entrada em `TRACKS` com largura, distância do
-  muro e um `Theme` (cores do céu, chão, pista e neblina). O simulador acusa se a
-  pista encostar nela mesma.
+  muro e um `Theme` (cores do céu, chão, pista e neblina; estilo do céu, do chão
+  e do muro; nuvens e estrelas). Objetos de cenário entram como regras
+  (`PropRule`: tipo, a cada quantos pontos, lado, distância), zonas e clipping
+  como frações da volta (`ZoneDef`, `ClipDef`), mais a faixa de música e as
+  metas de estrelas do Drift Solo. O simulador acusa se a pista encostar nela
+  mesma.
 - **Modo:** uma entrada em `MODES` (voltas, se o drift pontua, se o recorde é de
   pontos ou de tempo).
 - **Carro:** uma ficha em `DriftKing/cars.cpp` (seções da carroceria, eixos,

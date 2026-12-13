@@ -196,8 +196,26 @@ void line3D(Canvas& gfx, const Cam3D& cam, Vec3 a, Vec3 b, uint16_t col) {
   float x0, y0, x1, y1;
   cam.project(a, x0, y0);
   cam.project(b, x1, y1);
-  if ((x0 < -400 && x1 < -400) || (x0 > 640 && x1 > 640)) return;
-  gfx.drawLine((int)x0, (int)y0, (int)x1, (int)y1, col);
+  // Liang-Barsky clip to the screen: lines crossing the near plane project far
+  // outside it, and walking those pixels is what made long floor lines costly
+  float W = gfx.width() - 1, H = gfx.height() - 1;
+  float dx = x1 - x0, dy = y1 - y0, t0 = 0, t1 = 1;
+  const float pp[4] = {-dx, dx, -dy, dy}, qq[4] = {x0, W - x0, y0, H - y0};
+  for (int k = 0; k < 4; k++) {
+    if (pp[k] == 0) {
+      if (qq[k] < 0) return;
+      continue;
+    }
+    float r = qq[k] / pp[k];
+    if (pp[k] < 0) {
+      if (r > t1) return;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return;
+      if (r < t1) t1 = r;
+    }
+  }
+  gfx.drawLine((int)(x0 + dx * t0), (int)(y0 + dy * t0), (int)(x0 + dx * t1), (int)(y0 + dy * t1), col);
 }
 
 // ============================================================ car mesh

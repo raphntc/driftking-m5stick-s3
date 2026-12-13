@@ -87,6 +87,57 @@ void Track::build(const TrackDef& def) {
     if (c[i].x > maxX) maxX = c[i].x;
     if (c[i].y > maxY) maxY = c[i].y;
   }
+  // ---- scenery from the rules: one object every N points, beyond the
+  // barrier, never closer than the barrier to any part of the track
+  nprops = 0;
+  for (int r = 0; r < def.nprops; r++) {
+    const PropRule& R = def.props[r];
+    if (!R.every) continue;
+    for (int i = 0; i < n && nprops < MAXPROPS; i++) {
+      if ((i + R.phase) % R.every) continue;
+      for (int sd = 1; sd >= -1; sd -= 2) {
+        if (R.side && R.side != sd) continue;
+        if (nprops >= MAXPROPS) break;
+        uint32_t h = (uint32_t)(i * 2654435761u) ^ (uint32_t)(r * 40503u + (sd > 0 ? 7 : 0));
+        h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+        float off = wallOff + R.off + (R.jitter ? (float)(h % (R.jitter + 1)) : 0.0f);
+        V2 p = c[i] + nrm[i] * (off * sd);
+        bool clear = true;
+        for (int k = 0; k < n; k += 3)  // keep away from every part of the road
+          if (len2(c[k] - p) < (wallOff + 8) * (wallOff + 8)) { clear = false; break; }
+        if (!clear) continue;
+        PropInst& P = props[nprops++];
+        V2 tg = c[(i + 1) % n] - c[i];
+        float tl = lenv(tg);
+        P.x = p.x; P.z = p.y;
+        P.tx = tl > 0 ? tg.x / tl : 1; P.tz = tl > 0 ? tg.y / tl : 0;
+        P.kind = R.kind;
+        P.var = (uint8_t)(h >> 8);
+        P.seg = (int16_t)i;
+      }
+    }
+  }
+  // ---- drift zones and clipping points (1/1000 of the lap -> points)
+  nzones = 0;
+  for (int k = 0; k < def.nzones && k < 4; k++) {
+    zones[nzones].from = (int16_t)(def.zones[k].from * n / 1000);
+    zones[nzones].to = (int16_t)(def.zones[k].to * n / 1000);
+    zones[nzones].def = &def.zones[k];
+    nzones++;
+  }
+  nclips = 0;
+  for (int k = 0; k < def.nclips && k < 8; k++) {
+    int i = def.clips[k].at * n / 1000 % n;
+    // inside of the curve: where the road bends to (second difference)
+    V2 a = c[(i - 5 + n) % n], b = c[i], d = c[(i + 5) % n];
+    V2 bend = (d - b) - (b - a);
+    int8_t side = dot(bend, nrm[i]) > 0 ? 1 : -1;
+    ClipInst& C = clips[nclips++];
+    C.seg = (int16_t)i;
+    C.side = side;
+    V2 p = c[i] + nrm[i] * ((halfW + curbW + 3) * side);
+    C.x = p.x; C.z = p.y;
+  }
 }
 
 int Track::nearest(const V2& p, int hint, float& latOut, float& tOut, int window) const {
@@ -176,6 +227,14 @@ void Game::start() {
   cdTime = 3.0f;
   lastCdShown = 4;
   bannerT = 0;
+  zoneActive = -1;
+  zoneDone = clipDone = 0;
+  memset(zoneStarsBest, 0, sizeof(zoneStarsBest));
+  zonesHit = clipsHit = zoneLastStars = 0;
+  recN = 0;
+  recT = 0;
+  soloStars = -1;
+  ghostOn = false;
   st = ST_COUNTDOWN;
 }
 
@@ -501,11 +560,20 @@ void Game::spawnSmoke(const V2& p, const V2& v, bool dirt) {
 
 // ------------------------------------------------------------ autopilot
 // Used for the attract-mode demo on the title screen and for tests.
-static const float AP_K1 = 1.0f, AP_K2 = 1.5f, AP_K3 = 1.5f, AP_K4 = 0.15f, AP_K5 = 2.0f, AP_BEND = 0.9f, AP_SPD = 150;
+static const float AP_K1 = 1.0f, AP_K2 = 1.5f, AP_K3 = 1.5f, AP_K4 = 0.15f, AP_K5 = 2.0f, AP_BEND = 0.9f, AP_SPD = 150, AP_CLIP = 0.6f;
 void Game::autopilot(const Car& c, Input& out) {
   int n = track.n;
   int look = 3 + (int)(c.speed / 28.0f);
   V2 target = track.c[(c.seg + look) % n];
+  // racing line: aim at the next clipping point when it is near
+  for (int k = 0; k < track.nclips; k++) {
+    int ahead = (track.clips[k].seg - c.seg + n) % n;
+    if (ahead > 0 && ahead <= look + 4) {
+      V2 cp(track.clips[k].x, track.clips[k].z);
+      target = target + (cp - target) * AP_CLIP;
+      break;
+    }
+  }
   V2 d = target - c.pos;
   float want = atan2f(d.y, d.x);
   float diff = wrapAngle(want - c.heading);
@@ -587,6 +655,10 @@ void Game::scoring(float dt) {
   const Car& c = car;
   bool scoringDrift = c.drifting && c.speed > 50 && !c.onGrass && c.slip > 0.18f && c.slip < 1.4f;
   if (breakShow > 0) breakShow -= dt;
+  if (modeDef->driftScoring) {
+    float pts = scoringDrift ? c.speed * dt * pointsPerPx(c.slip * 57.3f, c.speed * 0.94f) * multiplier : 0;
+    lineMarkers(dt, scoringDrift, pts);
+  }
   if (scoringDrift) {
     float deg = c.slip * 57.3f, kmh = c.speed * 0.94f;
     float dist = c.speed * dt;
@@ -672,6 +744,73 @@ void Game::scoring(float dt) {
   }
 }
 
+// Line markers (MECANICAS.md P4 / 7.1): clipping points reward the car's nose
+// passing close to them while drifting; a drift zone counts the points made
+// between its gates and fails if the drift stops or the car leaves the road.
+static bool segIn(int s, int from, int to) { return from <= to ? (s >= from && s < to) : (s >= from || s < to); }
+
+void Game::lineMarkers(float dt, bool drifting, float pts) {
+  const Car& c = car;
+  for (int k = 0; k < track.nclips; k++) {
+    if (clipDone & (1u << k)) continue;
+    const ClipInst& q = track.clips[k];
+    float fx = c.pos.x + cosf(c.heading) * 9.0f, fz = c.pos.y + sinf(c.heading) * 9.0f;
+    float dx = fx - q.x, dz = fz - q.z;
+    if (drifting && dx * dx + dz * dz < 22.0f * 22.0f) {
+      clipDone |= 1u << k;
+      clipsHit++;
+      addMult(0.5f);
+      emit(EV_CLIP);
+      banner("CLIP!", COL_GREEN, 0.7f);
+    }
+  }
+  // zones
+  if (zoneActive < 0) {
+    for (int z = 0; z < track.nzones; z++) {
+      const ZoneInst& zi = track.zones[z];
+      if ((zoneDone & (1u << z)) || !segIn(c.seg, zi.from, zi.to)) continue;
+      // only entered through the first gate (not when respawned inside)
+      if (!segIn(c.seg, zi.from, (zi.from + 6) % track.n)) { zoneDone |= 1u << z; continue; }
+      zoneActive = z;
+      zonePts = 0;
+      zoneCalm = -0.8f;  // grace to start the slide after the gate
+      banner("ZONA DE DRIFT", COL_YELLOW, 0.8f);
+      break;
+    }
+    return;
+  }
+  const ZoneInst& zi = track.zones[zoneActive];
+  zonePts += pts;
+  zoneCalm = drifting ? 0 : zoneCalm + dt;
+  bool fail = c.onGrass || zoneCalm > 1.2f || (c.slip >= 1.4f && c.speed > 20);
+  if (!fail && segIn(c.seg, zi.from, zi.to)) return;
+  int stars = -1;
+  if (!fail) {
+    stars = 0;
+    while (stars < 3 && zonePts >= zi.def->star[stars]) stars++;
+  }
+  zoneDone |= 1u << zoneActive;
+  if (stars > zoneStarsBest[zoneActive]) zoneStarsBest[zoneActive] = stars;
+  zoneLastStars = stars;
+  zoneActive = -1;
+  zonesHit++;
+  emit(EV_ZONE);
+  static const char* TXT[4] = {"ZONA: 0 *", "ZONA: *", "ZONA: * *", "ZONA: * * *"};
+  if (stars < 0) banner("ZONA FALHOU", COL_RED, 1.0f);
+  else {
+    banner(TXT[stars], stars ? COL_YELLOW : COL_GREY, 1.2f);
+    if (stars > 0) addMult(0.5f * stars);
+  }
+}
+
+void Game::setGhost(const GhostSample* s, int n, uint32_t score) {
+  if (n > GHOST_MAX) n = GHOST_MAX;
+  if (n < 0) n = 0;
+  if (s && n) memcpy(ghost, s, n * sizeof(GhostSample));
+  ghostN = n;
+  ghostScore = score;
+}
+
 // ------------------------------------------------------------ update
 void Game::update(float dt, const Input& inRaw) {
   time += dt;
@@ -717,6 +856,29 @@ void Game::update(float dt, const Input& inRaw) {
   int prevSeg = car.seg;
   physics(car, in, dt, player);
 
+  // ghost (M7): record this run, play back the best one alongside
+  ghostOn = false;
+  if (modeDef->ghost && st == ST_RACE) {
+    while (recN < GHOST_MAX && raceTime >= recN * GHOST_DT) {
+      GhostSample& g = rec[recN++];
+      g.x = (int16_t)car.pos.x;
+      g.z = (int16_t)car.pos.y;
+      g.head = (int16_t)(wrapAngle(car.heading) * 4000.0f);
+    }
+    float gt = raceTime / GHOST_DT;
+    int i = (int)gt;
+    if (ghostN > 1 && i < ghostN - 1) {
+      const GhostSample &a = ghost[i], &b = ghost[i + 1];
+      float f = gt - i;
+      ghostPose = CarPose();
+      ghostPose.x = a.x + (b.x - a.x) * f;
+      ghostPose.z = a.z + (b.z - a.z) * f;
+      float ha = a.head / 4000.0f, hb = b.head / 4000.0f;
+      ghostPose.heading = ha + wrapAngle(hb - ha) * f;
+      ghostOn = true;
+    }
+  }
+
   if (st == ST_RACE) {
     scoring(dt);
     int n = track.n;
@@ -735,11 +897,23 @@ void Game::update(float dt, const Input& inRaw) {
         if (totalScore > hiScore) { hiScore = totalScore; gotNewHigh = true; }
         topPending = top.rankOf(totalScore);
         if (topPending >= 0) emit(EV_TOP);
+        if (modeDef->stars) {
+          soloStars = 0;
+          while (soloStars < 3 && totalScore >= trackDef->soloStars[soloStars]) soloStars++;
+          emit(EV_STAR);
+        }
+        if (modeDef->ghost && recN > 1 && (ghostN == 0 || totalScore > ghostScore)) {
+          memcpy(ghost, rec, recN * sizeof(GhostSample));
+          ghostN = recN;
+          ghostScore = totalScore;
+          ghostSaved = true;
+        }
         st = ST_FINISH;
         finishTimer = 0;
         emit(EV_FINISH);
       } else {
         lapNo++;
+        zoneDone = clipDone = 0;
         emit(EV_LAP);
         banner(lapNo == laps() ? "ULTIMA VOLTA" : "VOLTA!", COL_CYAN, 1.2f);
       }
@@ -805,12 +979,42 @@ void Game::drawMinimap(Canvas& g, int x, int y, int w, int h) {
     g.drawLine((int)(ox + (track.c[i].x - track.minX) * s), (int)(oy + (track.c[i].y - track.minY) * s),
                (int)(ox + (track.c[j].x - track.minX) * s), (int)(oy + (track.c[j].y - track.minY) * s), COL_GREY);
   }
+  // drift zones (yellow, green while inside) and clipping points
+  for (int z = 0; z < track.nzones; z++) {
+    const ZoneInst& zi = track.zones[z];
+    uint16_t zc = zoneActive == z ? COL_GREEN : ((zoneDone >> z) & 1 ? COL_GREY : COL_YELLOW);
+    for (int i = zi.from; i != zi.to; i = (i + 2) % track.n) {
+      int j = (i + 2) % track.n;
+      g.drawLine((int)(ox + (track.c[i].x - track.minX) * s), (int)(oy + (track.c[i].y - track.minY) * s),
+                 (int)(ox + (track.c[j].x - track.minX) * s), (int)(oy + (track.c[j].y - track.minY) * s), zc);
+      if (j == zi.to || (i + 1) % track.n == zi.to) break;
+    }
+  }
+  for (int k = 0; k < track.nclips; k++)
+    g.drawPixel((int)(ox + (track.clips[k].x - track.minX) * s), (int)(oy + (track.clips[k].z - track.minY) * s),
+                (clipDone >> k) & 1 ? COL_GREEN : COL_ORANGE);
+  if (ghostOn)
+    g.fillRect((int)(ox + (ghostPose.x - track.minX) * s) - 1, (int)(oy + (ghostPose.z - track.minY) * s) - 1, 2, 2, COL_CYAN);
   g.fillCircle((int)(ox + (car.pos.x - track.minX) * s), (int)(oy + (car.pos.y - track.minY) * s), 2, COL_CAR);
 }
 
 static void fmtTime(char* buf, size_t n, float t) {
   int ms = (int)(t * 1000);
   snprintf(buf, n, "%d:%02d.%d", ms / 60000, (ms / 1000) % 60, (ms / 100) % 10);
+}
+
+// filled 5-point star (Drift Solo challenges)
+static void drawStar(Canvas& g, int x, int y, int r, uint16_t col) {
+  float px[10], py[10];
+  for (int k = 0; k < 10; k++) {
+    float a = -1.5708f + k * 0.62832f, rr = k & 1 ? r * 0.45f : r;
+    px[k] = x + cosf(a) * rr;
+    py[k] = y + sinf(a) * rr;
+  }
+  for (int k = 0; k < 10; k++) {
+    int j = (k + 1) % 10;
+    g.fillTriangle(x, y, (int)px[k], (int)py[k], (int)px[j], (int)py[j], col);
+  }
 }
 
 void Game::drawHud(Canvas& g) {
@@ -881,6 +1085,24 @@ void Game::drawHud(Canvas& g) {
     uint16_t ac = deg < 10 ? COL_GREY : deg < 25 ? COL_YELLOW : deg <= 50 ? COL_GREEN : deg < 65 ? COL_ORANGE : COL_RED;
     snprintf(buf, sizeof(buf), "ANG %d", deg);
     shadowText(g, buf, scrW - 2, scrH - 20, ac);
+  }
+
+  // drift zone: points made inside it and the stars reached so far
+  if (zoneActive >= 0) {
+    const ZoneDef& zd = *track.zones[zoneActive].def;
+    int st3 = 0;
+    while (st3 < 3 && zonePts >= zd.star[st3]) st3++;
+    dkFont(g, DK_FONT_SMALL);
+    g.setTextDatum(textdatum_t::top_left);
+    snprintf(buf, sizeof(buf), "ZONA %lu", (unsigned long)zonePts);
+    shadowText(g, buf, 3, 27, COL_YELLOW);
+    for (int k = 0; k < 3; k++) drawStar(g, 7 + k * 10, 41, 4, k < st3 ? COL_YELLOW : RGB(60, 60, 70));
+    // bar towards the next star
+    if (st3 < 3) {
+      float lo = st3 ? zd.star[st3 - 1] : 0, f = (zonePts - lo) / (zd.star[st3] - lo);
+      g.fillRect(3, 47, 30, 2, COL_PANEL);
+      g.fillRect(3, 47, (int)(30 * clampf(f, 0, 1)), 2, COL_YELLOW);
+    }
   }
 
   drawMinimap(g, 3, scrH - 31, 44, 28);
@@ -1038,6 +1260,12 @@ void Game::drawFinish(Canvas& g) {
   snprintf(buf, sizeof(buf), "%lu", (unsigned long)(totalScore * f));
   g.setTextColor(COL_YELLOW);
   g.drawString(buf, cx, cy - 34);
+  if (soloStars >= 0 && finishTimer > 1.5f) {  // challenge stars pop in one by one
+    for (int k = 0; k < 3; k++) {
+      bool on = k < soloStars && finishTimer > 1.7f + k * 0.35f;
+      drawStar(g, cx + 80, cy - 40 + k * 11, 5, on ? COL_YELLOW : RGB(60, 60, 70));
+    }
+  }
   dkFont(g, DK_FONT_SMALL);
   g.setTextColor(COL_WHITE);
   char t[16];

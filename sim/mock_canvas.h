@@ -41,6 +41,7 @@ class Canvas {
     int x0 = std::max(0, x), x1 = std::min(w - 1, x + len - 1);
     for (int i = x0; i <= x1; i++) fb[y * w + i] = c;
   }
+  void drawFastVLine(int x, int y, int len, uint16_t c) { for (int i = 0; i < len; i++) drawPixel(x, y + i, c); }
   void fillScreen(uint16_t c) { std::fill(fb.begin(), fb.end(), c); }
   void fillRect(int x, int y, int rw, int rh, uint16_t c) {
     for (int j = 0; j < rh; j++) drawFastHLine(x, y + j, rw, c);
