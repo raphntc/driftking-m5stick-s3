@@ -200,6 +200,44 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   check(ow && ow.id === 'own', 'corrida toca sua trilha ' + JSON.stringify(ow));
   await p.evaluate(() => { window.dkMusic.setOwn(null); window.dkMusic.state(-1, ''); });
 
+  // Parte 7: eurobeat do touge e synthwave da noite
+  for (const id of ['descidadekiri', 'valetaturbo', 'neonnachuva']) {
+    const r = await p.evaluate(async id => { const s = await window.dkMusic.load(id); return s.bars + ' ' + s.bpm + ' ' + s.ch.map(c => c.i).join('/'); }, id);
+    check(r.startsWith('16 ') && r.includes('brass'), 'faixa ' + id + ': ' + r);
+  }
+  // hora do dia e clima na escolha do carro (Mp5)
+  await p.locator('#menub').click();
+  await p.locator('#s_home button[data-go=modes]').click();
+  await p.waitForTimeout(300);
+  await p.locator('#l_md button').nth(0).click();
+  await p.waitForTimeout(200);
+  await p.locator('#l_tr button').nth(5).click();
+  await p.waitForTimeout(200);
+  await p.locator('#g_hr button[data-v="3"]').click();
+  await p.locator('#g_wx button[data-v="1"]').click();
+  await p.waitForTimeout(300);
+  check(log().includes('amb,3,0') && log().includes('amb,3,1'), 'hora (noite) e clima (chuva) enviados');
+  check(await p.locator('#g_wx button[data-v="1"]').evaluate(b => b.classList.contains('act')), 'chuva marcada pelo M5Stick');
+  await p.screenshot({ path: out + '/ctl_ambient.png' });
+  await p.evaluate(() => window.dkMenu.close());
+  // camera (G8): botao troca, segurar olha para tras, ajustes escolhem
+  await p.locator('#camb').dispatchEvent('pointerdown');
+  await p.waitForTimeout(150);
+  check(log().includes('cam,1'), 'botao CAM troca a camera (cam,1)');
+  const lbb = await p.locator('#lbk').boundingBox();
+  await p.mouse.move(lbb.x + lbb.width / 2, lbb.y + lbb.height / 2); await p.mouse.down();
+  await p.waitForTimeout(150);
+  check(log().includes('lb,1'), 'segurar TRAS olha para tras (lb,1)');
+  await p.mouse.up();
+  await p.waitForTimeout(150);
+  check(log().includes('lb,0'), 'soltar TRAS volta (lb,0)');
+  await p.locator('#cfgb').click();
+  await p.locator('#g_cm button[data-v="2"]').click();
+  await p.waitForTimeout(200);
+  check(log().includes('cam,2'), 'ajustes: camera de cima (cam,2)');
+  await p.screenshot({ path: out + '/ctl_camera_cfg.png' });
+  await p.locator('#cfgok').click();
+
   // tema Grade Synthwave + CRT
   await p.locator('#cfgb').click();
   await p.locator('#c_wp button[data-v=grid]').click();

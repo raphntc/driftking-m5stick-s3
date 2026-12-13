@@ -28,15 +28,16 @@ struct Theme {
   bool stars;
   TCol extra;                   // sea / grid lines / neon edge colour
   TCol cloud;
+  uint8_t light;                // 0 day, 1 dusk, 2 night (headlights, glow)
 };
-enum SkyStyle : uint8_t { SKY_HILLS = 0, SKY_COAST, SKY_PORT, SKY_NEON };
-enum GroundStyle : uint8_t { GROUND_GRASS = 0, GROUND_SAND, GROUND_CONCRETE, GROUND_GRID };
-enum WallStyle : uint8_t { WALL_TYRES = 0, WALL_CONCRETE, WALL_NEON };
+enum SkyStyle : uint8_t { SKY_HILLS = 0, SKY_COAST, SKY_PORT, SKY_NEON, SKY_MOUNTAIN, SKY_GARAGE };
+enum GroundStyle : uint8_t { GROUND_GRASS = 0, GROUND_SAND, GROUND_CONCRETE, GROUND_GRID, GROUND_FOREST };
+enum WallStyle : uint8_t { WALL_TYRES = 0, WALL_CONCRETE, WALL_NEON, WALL_RAIL };
 
 // Scenery placed along the track by rules (MAPAS.md 5: props).
 enum PropKind : uint8_t {
   PROP_PALM = 0, PROP_KIOSK, PROP_BUILDING, PROP_CONTAINERS, PROP_CRANE, PROP_SHIP,
-  PROP_NEON, PROP_CONE, PROP_TOWER, PROP_COUNT
+  PROP_NEON, PROP_CONE, PROP_TOWER, PROP_CEDAR, PROP_PILLAR, PROP_VENDING, PROP_SIGN, PROP_COUNT
 };
 struct PropRule {
   uint8_t kind;
@@ -52,6 +53,9 @@ struct ZoneDef { uint16_t from, to; uint16_t star[3]; };
 // Clipping point at a place of the lap (1/1000); the inside of the curve
 // is found automatically.
 struct ClipDef { uint16_t at; };
+// Hairpin with a medal (MAPAS.md touge): where it is (1/1000 of the lap) and
+// the drift angle (degrees) and speed (km/h) for gold.
+struct HairpinDef { uint16_t at; uint8_t deg; uint8_t kmh; };
 
 // A circuit: Catmull-Rom control points (world units, closed loop,
 // clockwise) plus widths, scenery spacing and theme.
@@ -71,6 +75,13 @@ struct TrackDef {
   uint8_t nclips;
   const char* music;            // phone soundtrack for the race (web/music/<id>.json)
   uint16_t soloStars[3];        // Drift Solo points for 1, 2 and 3 stars (M7)
+  // Mp3: height (world units) and width (% of the base widths) at each
+  // control point; nullptr = flat / constant width
+  const int16_t* height;
+  const uint8_t* width;
+  const HairpinDef* hairpins;   // touge hairpins with medals (Mp3b)
+  uint8_t nhairpins;
+  bool gutter;                  // concrete gutter on the inside of the curves
 };
 
 // How a race is played and won.

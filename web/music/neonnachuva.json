@@ -1,0 +1,46 @@
+{
+  "id": "neonnachuva",
+  "name": "Neon na Chuva",
+  "style": "synthwave (corrida, noite)",
+  "bpm": 104,
+  "swing": 0,
+  "ch": [
+    {"i": "kick", "v": 0.85, "p": {"a": "x . . . . . . . x . . . . . . .", "f": "x . . . . . . . x . . . x . . ."}, "o": "a a a f a a a f a a a f a a a f"},
+    {"i": "snare", "v": 0.5, "p": {"a": ". . . . x . . . . . . . x . . ."}, "o": "_ _ a a a a a a a a a a a a a a"},
+    {"i": "hat", "L": 2, "v": 0.14, "p": {"a": "x . x . x . x . x . x . x . x ."}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "bass", "w": "sawtooth", "v": 0.5, "p": {
+      "a": "A1 . A1 . A1 . A1 . A1 . A1 . A1 . A2 .",
+      "f": "F1 . F1 . F1 . F1 . F1 . F1 . F1 . F2 .",
+      "c": "C2 . C2 . C2 . C2 . C2 . C2 . C2 . C3 .",
+      "g": "G1 . G1 . G1 . G1 . G1 . G1 . B1 . D2 ."},
+      "o": "a f c g a f c g a f c g a f c g"},
+    {"i": "pad", "v": 0.2, "p": {
+      "a": "A3+C4+E4 - - - - - - - - - - - - - - -",
+      "f": "F3+A3+C4 - - - - - - - - - - - - - - -",
+      "c": "G3+C4+E4 - - - - - - - - - - - - - - -",
+      "g": "G3+B3+D4 - - - - - - - - - - - - - - -"},
+      "o": "a f c g a f c g a f c g a f c g"},
+    {"i": "arp", "L": 2, "v": 0.1, "p": {
+      "a": "A4 C5 E5 A5 E5 C5 A4 C5 E5 A5 E5 C5 A4 C5 E5 C5",
+      "f": "F4 A4 C5 F5 C5 A4 F4 A4 C5 F5 C5 A4 F4 A4 C5 A4",
+      "c": "G4 C5 E5 G5 E5 C5 G4 C5 E5 G5 E5 C5 G4 C5 E5 C5",
+      "g": "G4 B4 D5 G5 D5 B4 G4 B4 D5 G5 D5 B4 G4 B4 D5 B4"},
+      "o": "_ _ _ _ a f c g a f c g a f c g"},
+    {"i": "lead", "L": 3, "w": "square", "v": 0.13, "p": {
+      "1": "E5 - - - - - D5 - C5 - - - D5 - E5 -",
+      "2": "C5 - - - - - A4 - - - - - . . . .",
+      "3": "G5 - - - E5 - - - D5 - C5 - D5 - E5 -",
+      "4": "D5 - - - - - - - B4 - - - . . . .",
+      "5": "A5 - - - G5 - E5 - - - D5 - E5 - G5 -",
+      "6": "A5 - - - C6 - - - A5 - G5 - F5 - - -",
+      "7": "E5 - - - G5 - - - C6 - - - B5 - G5 -",
+      "8": "D5 - - - - - - - - - - - . . . ."},
+      "o": "_ _ _ _ 1 2 3 4 5 6 7 8 1 2 3 4"},
+    {"i": "brass", "L": 4, "v": 0.12, "p": {
+      "a": ". . . . . . . . . . . . . . A4+C5+E5 -",
+      "f": ". . . . . . . . . . . . . . A4+C5+F5 -",
+      "c": ". . . . . . . . . . . . . . G4+C5+E5 -",
+      "g": ". . . . . . . . . . . . G4+B4+D5 - - -"},
+      "o": "_ _ _ _ a f c g a f c g a f c g"}
+  ]
+}

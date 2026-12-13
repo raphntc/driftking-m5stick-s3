@@ -61,6 +61,11 @@ void scanlines(Canvas& g);
 // screen-space line drawn with the dither (speed lines)
 void lineDither(Canvas& g, int x0, int y0, int x1, int y1, uint16_t col, float alpha);
 bool fillPoly3D(Canvas& gfx, const Cam3D& cam, const Vec3* camPts, int n, uint16_t col);
+// G6: the same, see-through (ordered dither, alpha 0..1)
+bool fillPoly3DDither(Canvas& g, const Cam3D& cam, const Vec3* pts, int n, uint16_t col, float alpha);
+// G6: light added to what is already drawn (headlights, light pools)
+bool fillPoly3DAdd(Canvas& g, const Cam3D& cam, const Vec3* pts, int n, uint16_t light);
+void fillCircleAdd(Canvas& g, int cx, int cy, int r, uint16_t light);
 // Draws a camera-space line (clipped against the near plane).
 void line3D(Canvas& gfx, const Cam3D& cam, Vec3 a, Vec3 b, uint16_t col);
 

@@ -17,7 +17,10 @@ music_dir = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'music')
 CATALOG = {"t": "l", "tr": [["sol", "Por do Sol", "Entardecer", "horizonteroxo", 2],
                             ["orla", "Orla", "Amanhecer na praia", "orlaproibida", 0],
                             ["porto", "Porto Brasa", "Porto ao anoitecer", "conteiner808", 3],
-                            ["neon", "Grade Neon", "Grade Neon", "horizonteroxo", 1]],
+                            ["neon", "Grade Neon", "Grade Neon", "horizonteroxo", 1],
+                            ["zigue", "Zigue-Zague", "Tarde na serra", "valetaturbo", 0],
+                            ["kiri", "Monte Kiri", "Noite no Monte Kiri", "descidadekiri", 0],
+                            ["garagem", "Garagem Espiral", "Garagem a noite", "neonnachuva", 0]],
            "md": [["da", "Drift Attack", 3], ["solo", "Drift Solo", 2]],
            "car": [["proto", "Prototipo DK"]], "sel": [1, 0, 0]}
 TOP = {"t": "t", "tr": "Por do Sol", "md": "Drift Attack", "e": [["RAF", 9000], ["ACE", 7500], ["K1D", 6000]]}
@@ -66,6 +69,8 @@ async def handler(ws):
                 await ws.send(json.dumps({"t": "e", "e": "bank", "v": 1234}))
                 await ws.send(json.dumps({"t": "e", "e": "clip", "v": 1}))
                 await ws.send(json.dumps({"t": "e", "e": "zone", "v": 3}))
+                await ws.send(json.dumps({"t": "e", "e": "gutter", "v": 0}))
+                await ws.send(json.dumps({"t": "e", "e": "medal", "v": 2 * 4 + 3}))
                 await ws.send(json.dumps({"t": "b", "base": 2340, "len": 420, "lm": 52, "ang": 180, "ad": 52,
                                           "spd": 150, "sk": 138, "tr": 300, "tn": 3, "w": 1, "sv": 0,
                                           "m": 3.5, "as": 0.8, "tot": 9492}))
@@ -91,6 +96,14 @@ async def handler(ws):
                     await ws.send(json.dumps(CATALOG))
                 if m.startswith('assist,'):
                     await ws.send(json.dumps({"t": "c", "as": int(m[7:]), "ph": 1, "pm": 1.0}))
+                if m.startswith('amb,') or m.startswith('cam,'):
+                    a = m.split(',')
+                    cfg = {"t": "c", "as": 1, "ph": 1, "pm": 0.8, "sl": 0, "mu": 1, "hr": 0, "wx": 0, "cm": 0}
+                    if a[0] == 'amb':
+                        cfg["hr"], cfg["wx"] = int(a[1]), int(a[2])
+                    else:
+                        cfg["cm"] = int(a[1])
+                    await ws.send(json.dumps(cfg))
                 log.write(m + "\n")
             log.flush()
     finally:

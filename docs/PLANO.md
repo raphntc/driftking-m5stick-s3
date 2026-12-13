@@ -204,6 +204,25 @@ entregue em 2 metades (a e b) se ficar comprida.
   - faixas de **eurobeat** do touge e synthwave da noite (S5).
 - **Pronto quando:** descer o Monte Kiri à noite com chuva a ≥ 25 fps.
 - **Depende de:** 6.
+- **Feito:** altura e largura em cada ponto da pista (interpoladas como o
+  traçado), com gravidade na ladeira (14% no trecho mais íngreme do Kiri) e a
+  câmera inclinando com o morro. Três mapas novos: **Zigue‑Zague** (serra de
+  dia, grampos em cascata, guard‑rail, cedros e placas), **Monte Kiri** (touge
+  noturno de mão dupla estreita, com **valeta** no lado de dentro das curvas e
+  **medalhas** de bronze/prata/ouro em 5 grampos pelo ângulo e pela velocidade)
+  e **Garagem Espiral** (duas rampas em hélice de 2,5 voltas, pilares e a
+  cidade à noite). **Hora do dia** (do mapa, dia, tarde, noite) e **clima**
+  (seco, chuva com aderência −25% e spray, neblina), escolhidos no celular antes
+  de correr. À noite: **faróis** que somam luz ao asfalto, **poças de luz** dos
+  postes, **brilho** nas lâmpadas e nas lanternas; na chuva: riscos na tela,
+  reflexo do carro e das luzes no asfalto molhado. **Câmeras**: atrás (campo de
+  visão que abre com a velocidade e balanço para fora no drift), para‑choque e
+  de cima; botão **TRÁS** no celular olha para trás enquanto segura. Faixas
+  originais: os eurobeats **"Descida de Kiri"** e **"Valeta Turbo"** (baixo em
+  oitavas, metais e supersaw) e o synthwave **"Neon na Chuva"**. No simulador,
+  o Kiri à noite com chuva custa 1,3× o Pôr do Sol (limite 1,6×; a medida
+  agora compara cada quadro com um quadro de referência, sem ruído da máquina).
+  Falta medir o FPS no aparelho.
 
 ### Parte 8 · Garagem de carros → v0.9
 - **Objetivo:** escolher entre vários carros que dirigem diferente.
@@ -327,7 +346,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 4 · Física 2.0 (falta o teste cego no aparelho)
 - [x] Parte 5 · Menus e oldschool (falta testar no celular real)
 - [x] Parte 6 · Primeiros mapas (falta medir o FPS no aparelho)
-- [ ] Parte 7 · Montanhas e noite
+- [x] Parte 7 · Montanhas e noite (falta medir o FPS no aparelho)
 - [ ] Parte 8 · Garagem de carros
 - [ ] Parte 9 · Adversários
 - [ ] Parte 10 · Carreira v1

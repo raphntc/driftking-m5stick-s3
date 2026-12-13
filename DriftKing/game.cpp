@@ -60,12 +60,24 @@ void Track::build(const TrackDef& def) {
     V2 p1(CTRL[i][0], CTRL[i][1]);
     V2 p2(CTRL[(i + 1) % NCTRL][0], CTRL[(i + 1) % NCTRL][1]);
     V2 p3(CTRL[(i + 2) % NCTRL][0], CTRL[(i + 2) % NCTRL][1]);
+    // height and width ride on the same curve parameter (Mp3)
+    auto ctl = [&](int k, int which) -> float {
+      k = (k + NCTRL) % NCTRL;
+      if (which == 0) return def.height ? def.height[k] : 0.0f;
+      return def.width ? def.width[k] / 100.0f : 1.0f;
+    };
     for (int k = 0; k < 64 && n < MAXP; k++) {
-      V2 p = catmull(p0, p1, p2, p3, k / 64.0f);
-      if (first) { c[n++] = p; last = p; first = false; continue; }
-      float d = lenv(p - last);
-      acc += d;
-      if (acc >= SPACING) { c[n++] = p; acc = 0; }
+      float t = k / 64.0f;
+      V2 p = catmull(p0, p1, p2, p3, t);
+      V2 hw = catmull(V2(ctl(i - 1, 0), ctl(i - 1, 1)), V2(ctl(i, 0), ctl(i, 1)), V2(ctl(i + 1, 0), ctl(i + 1, 1)),
+                      V2(ctl(i + 2, 0), ctl(i + 2, 1)), t);
+      bool take = first;
+      if (!first) {
+        acc += lenv(p - last);
+        if (acc >= SPACING) { take = true; acc = 0; }
+      }
+      first = false;
+      if (take) { h[n] = hw.x; ws[n] = hw.y; c[n++] = p; }
       last = p;
     }
   }
@@ -87,6 +99,20 @@ void Track::build(const TrackDef& def) {
     if (c[i].x > maxX) maxX = c[i].x;
     if (c[i].y > maxY) maxY = c[i].y;
   }
+  hilly = def.height != nullptr;
+  gutter = def.gutter;
+  for (int i = 0; i < n; i++) {
+    V2 a = c[(i - 4 + n) % n], b = c[i], d = c[(i + 4) % n];
+    V2 bd = (d - b) - (b - a);
+    float k = dot(bd, nrm[i]);
+    bend[i] = k > 2.0f ? 1 : (k < -2.0f ? -1 : 0);
+  }
+  nhair = 0;
+  for (int k = 0; k < def.nhairpins && k < 12; k++) {
+    hairpins[nhair].seg = (int16_t)(def.hairpins[k].at * n / 1000 % n);
+    hairpins[nhair].def = &def.hairpins[k];
+    nhair++;
+  }
   // ---- scenery from the rules: one object every N points, beyond the
   // barrier, never closer than the barrier to any part of the track
   nprops = 0;
@@ -100,11 +126,11 @@ void Track::build(const TrackDef& def) {
         if (nprops >= MAXPROPS) break;
         uint32_t h = (uint32_t)(i * 2654435761u) ^ (uint32_t)(r * 40503u + (sd > 0 ? 7 : 0));
         h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
-        float off = wallOff + R.off + (R.jitter ? (float)(h % (R.jitter + 1)) : 0.0f);
+        float off = wallAt(i) + R.off + (R.jitter ? (float)(h % (R.jitter + 1)) : 0.0f);
         V2 p = c[i] + nrm[i] * (off * sd);
         bool clear = true;
         for (int k = 0; k < n; k += 3)  // keep away from every part of the road
-          if (len2(c[k] - p) < (wallOff + 8) * (wallOff + 8)) { clear = false; break; }
+          if (len2(c[k] - p) < (wallAt(k) + 8) * (wallAt(k) + 8)) { clear = false; break; }
         if (!clear) continue;
         PropInst& P = props[nprops++];
         V2 tg = c[(i + 1) % n] - c[i];
@@ -135,7 +161,7 @@ void Track::build(const TrackDef& def) {
     ClipInst& C = clips[nclips++];
     C.seg = (int16_t)i;
     C.side = side;
-    V2 p = c[i] + nrm[i] * ((halfW + curbW + 3) * side);
+    V2 p = c[i] + nrm[i] * ((halfWAt(i) + curbW + 3) * side);
     C.x = p.x; C.z = p.y;
   }
 }
@@ -177,11 +203,72 @@ bool Game::setTrack(int idx) {
   trackIdx = idx;
   trackDef = &TRACKS[idx];
   track.build(*trackDef);
+  buildAmbient();
   resetCar();
   cam = car.pos;
   camYaw = car.heading;
   skidCount = 0;
   return true;
+}
+
+// ------------------------------------------------------------ ambient (Mp5)
+void Game::setAmbient(int tod, int weather) {
+  todSel = (uint8_t)(tod < 0 || tod > 3 ? 0 : tod);
+  weatherSel = (uint8_t)(weather < 0 || weather > 2 ? 0 : weather);
+  if (trackDef) buildAmbient();
+}
+
+void Game::buildAmbient() {
+  const Theme& b = *trackDef->theme;
+  live = b;
+  gripMul = weatherSel == 1 ? 0.75f : 1.0f;
+  auto mix = [](TCol a, TCol c, float k) { return TCol{a.r + (c.r - a.r) * k, a.g + (c.g - a.g) * k, a.b + (c.b - a.b) * k}; };
+  auto mul = [](TCol a, TCol k) {
+    auto cl = [](float v) { return v > 255 ? 255.0f : v; };
+    return TCol{cl(a.r * k.r), cl(a.g * k.g), cl(a.b * k.b)};
+  };
+  int light = todSel ? todSel - 1 : b.light;
+  if (todSel && light != b.light) {
+    // sky from the hour's palette, the rest of the colours re-lit
+    struct Sky { TCol top, mid, low, sunO, sunI, fog, cloud, tint; };
+    static const Sky SK[3] = {
+      {{60, 120, 210}, {130, 180, 235}, {220, 230, 240}, {255, 244, 200}, {255, 255, 240}, {190, 210, 230}, {250, 250, 252}, {1, 1, 1}},
+      {{40, 30, 90}, {200, 90, 100}, {255, 170, 90}, {255, 120, 60}, {255, 220, 140}, {200, 120, 110}, {255, 170, 150}, {0.95f, 0.78f, 0.7f}},
+      {{4, 6, 20}, {14, 20, 46}, {36, 44, 76}, {190, 200, 225}, {240, 240, 232}, {16, 20, 38}, {50, 56, 80}, {0.38f, 0.42f, 0.6f}},
+    };
+    const Sky& to = SK[light];
+    const TCol from = SK[b.light].tint;
+    TCol k{to.tint.r / from.r, to.tint.g / from.g, to.tint.b / from.b};
+    if (b.sky != SKY_NEON) {
+      live.skyTop = to.top; live.skyMid = to.mid; live.skyLow = to.low;
+      live.sunOuter = to.sunO; live.sunInner = to.sunI;
+    }
+    live.fog = to.fog; live.cloud = to.cloud;
+    live.stars = light == 2;
+    if (light == 0 && live.clouds < 4) live.clouds = 4;
+    for (TCol* t : {&live.mountains, &live.city, &live.grassA, &live.grassB, &live.asphA, &live.asphB, &live.line,
+                    &live.curbA, &live.curbB, &live.wallA, &live.wallB, &live.pole})
+      *t = mul(*t, k);
+    if (b.sky != SKY_NEON) live.extra = mul(live.extra, k);
+    live.light = (uint8_t)light;
+  }
+  if (weatherSel == 1) {  // rain: grey sky, low clouds, dark wet asphalt, shorter view
+    for (TCol* t : {&live.skyTop, &live.skyMid, &live.skyLow, &live.fog, &live.cloud}) {
+      float g = (t->r + t->g + t->b) / 3 * 0.8f;
+      *t = mix(*t, TCol{g, g, g * 1.05f}, 0.6f);
+    }
+    live.clouds = 10;
+    live.asphA = mul(live.asphA, TCol{0.78f, 0.8f, 0.86f});
+    live.asphB = mul(live.asphB, TCol{0.78f, 0.8f, 0.86f});
+    live.fogStart *= 0.6f; live.fogEnd *= 0.75f;
+  } else if (weatherSel == 2) {  // fog: a milky wall close to the car
+    TCol f = live.light == 2 ? TCol{40, 44, 56} : mix(live.skyLow, TCol{200, 204, 210}, 0.6f);
+    live.fog = f;
+    live.skyLow = f; live.skyMid = mix(live.skyMid, f, 0.7f); live.skyTop = mix(live.skyTop, f, 0.4f);
+    live.mountains = mix(live.mountains, f, 0.8f); live.city = mix(live.city, f, 0.6f);
+    live.fogStart = 20; live.fogEnd = 170;
+    live.clouds = 0;
+  }
 }
 
 bool Game::setCar(int idx) {
@@ -216,6 +303,8 @@ void Game::start() {
   resetCar();
   cam = car.pos;
   camYaw = car.heading;
+  camSway = 0;
+  lookBack = false;
   resetChain();
   totalScore = 0;
   breakShow = 0;
@@ -229,12 +318,16 @@ void Game::start() {
   bannerT = 0;
   zoneActive = -1;
   zoneDone = clipDone = 0;
+  hairDone = 0;
+  hairActive = -1;
+  memset(medalsBest, 0, sizeof(medalsBest));
   memset(zoneStarsBest, 0, sizeof(zoneStarsBest));
   zonesHit = clipsHit = zoneLastStars = 0;
   recN = 0;
   recT = 0;
   soloStars = -1;
   ghostOn = false;
+  ghostSeg = 2;
   st = ST_COUNTDOWN;
 }
 
@@ -271,7 +364,52 @@ void Game::banner(const char* txt, uint16_t col, float t) {
 }
 
 // ------------------------------------------------------------ physics
+float Game::groundAt(const V2& p, int seg) const {
+  if (!track.hilly) return 0;
+  int j = (seg + 1) % track.n;
+  V2 d = track.c[j] - track.c[seg];
+  float l2 = len2(d);
+  float t = l2 > 0 ? clampf(dot(p - track.c[seg], d) / l2, 0, 1) : 0;
+  return track.heightAt(seg, t);
+}
+
+// off the road: past the curb (a touge gutter counts as road)
+bool Game::offRoad(const Car& c) const {
+  return fabsf(c.lat) > track.halfWAt(c.seg) + track.curbW * (track.gutter ? 1.1f : 0.6f);
+}
+
+// Mp3 slope and Mp3b gutter, applied around both physics models
 void Game::physics(Car& c, const Input& in, float dt, bool player) {
+  if (track.hilly && !noWalls) {
+    // gravity along the road: 1 m = 3.84 units, g = 9.8 m/s^2
+    int i = c.seg, j = (c.seg + 1) % track.n;
+    V2 d = track.c[j] - track.c[i];
+    float l = lenv(d);
+    if (l > 1e-3f) {
+      float grad = (track.h[j] - track.h[i]) / l;
+      c.vel -= d * (37.6f * grad / l * dt);
+    }
+  }
+  physicsModel(c, in, dt, player);
+  c.inGutter = false;
+  if (track.gutter && !noWalls) {
+    int b = track.bend[c.seg];
+    float hw = track.halfWAt(c.seg);
+    float a = c.lat * b;  // > 0 on the inside of the curve
+    if (b != 0 && a > hw - 3 && a < hw + track.curbW + 3) {
+      // the inside wheels drop into the gutter: it holds the car in the
+      // curve (less sideways slide) and shakes the body
+      c.inGutter = true;
+      float ch = cosf(c.heading), sh = sinf(c.heading);
+      V2 Rt(-sh, ch);
+      float lat = dot(c.vel, Rt);
+      c.vel -= Rt * (lat * clampf(3.0f * dt, 0, 1));
+      c.speed = lenv(c.vel);
+    }
+  }
+}
+
+void Game::physicsModel(Car& c, const Input& in, float dt, bool player) {
   if (physModel == 1) { physics2(c, in, dt, player); return; }
   const float MAXV = 215.0f;   // px/s  (~200 km/h)
   const float ACC = 210.0f;
@@ -281,7 +419,7 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
   // surface under the car
   float tt;
   c.seg = track.nearest(c.pos, c.seg, c.lat, tt);
-  c.onGrass = fabsf(c.lat) > track.halfW + track.curbW * 0.6f;
+  c.onGrass = offRoad(c);
 
   // ---- steering (rotates heading, velocity stays in world frame)
   float ch = cosf(c.heading), sh = sinf(c.heading);
@@ -327,6 +465,7 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
   else grip = 9.0f;
   if (slipNow > 1.2f) grip = fmaxf(grip, 5.0f);  // spinning: tyres scrub hard
   if (c.onGrass) grip *= 0.7f;
+  grip *= gripMul;  // wet road
   float newLat = lat * expf(-grip * dt);
   // energy lost to sideways scrubbing
   fwd -= (fwd > 0 ? 1 : -1) * fabsf(lat - newLat) * 0.12f;
@@ -356,7 +495,7 @@ void Game::wallsAndFx(Car& c, const Input& in, float dt, bool player) {
   // ---- barriers
   if (noWalls) return;
   c.seg = track.nearest(c.pos, c.seg, c.lat, tt);
-  float limit = track.wallOff - 5.0f;
+  float limit = track.wallAt(c.seg) - 5.0f;
   if (fabsf(c.lat) > limit) {
     c.yawRate *= 0.5f;
     float s = c.lat > 0 ? 1.0f : -1.0f;
@@ -393,6 +532,16 @@ void Game::wallsAndFx(Car& c, const Input& in, float dt, bool player) {
       spawnSmoke(rr, c.vel * 0.15f, dust);
     }
   }
+  // rain: a mist of spray behind the rear wheels
+  if (weatherSel == 1 && !c.onGrass && c.speed > 50) {
+    sprayAcc += dt * c.speed * 0.03f;
+    while (sprayAcc > 1) {
+      sprayAcc -= 1;
+      V2 rr = c.pos - Fw * 7.0f + Rt * ((frand() - 0.5f) * 9.0f);
+      spawnSmoke(rr, c.vel * 0.35f, false);
+      smoke[(smokeHead + MAX_SMOKE - 1) % MAX_SMOKE].dirt = 2;
+    }
+  }
 }
 
 // ------------------------------------------------------------ physics 2.0
@@ -425,7 +574,7 @@ void Game::physics2(Car& c, const Input& in, float dt, bool player) {
   float tt;
   if (!noWalls) {
     c.seg = track.nearest(c.pos, c.seg, c.lat, tt);
-    c.onGrass = fabsf(c.lat) > track.halfW + track.curbW * 0.6f;
+    c.onGrass = offRoad(c);
   }
   const float astK[3] = {0.0f, 0.55f, 1.0f};
   const float ast = astK[assistLvl > 2 ? 2 : assistLvl];
@@ -493,6 +642,7 @@ void Game::physics2(Car& c, const Input& in, float dt, bool player) {
   if (in.handbrake && fabsf(fwd) > 25) grip = fminf(grip, P.hbGrip);
   if (slipNow > 1.2f) grip = fmaxf(grip, 5.0f);  // spinning: tyres scrub hard
   if (c.onGrass) grip *= 0.7f;
+  grip *= gripMul;  // wet road
   float newLat = lat * expf(-grip * dt);
   fwd -= (fwd > 0 ? 1 : -1) * fabsf(lat - newLat) * P.scrub;
   lat = newLat;
@@ -531,6 +681,7 @@ void Game::addSkid(Car& c) {
     s.x1 = (int16_t)last[w]->x; s.y1 = (int16_t)last[w]->y;
     s.x2 = (int16_t)now[w].x;   s.y2 = (int16_t)now[w].y;
     s.grass = c.onGrass;
+    s.h = (int16_t)groundAt(c.pos, c.seg);
     skidHead = (skidHead + 1) % MAX_SKID;
     if (skidCount < MAX_SKID) skidCount++;
     *last[w] = now[w];
@@ -542,6 +693,7 @@ void Game::spawnSparks(const V2& p, const V2& v, int n) {
     Spark& k = sparks[sparkHead];
     sparkHead = (sparkHead + 1) % MAX_SPARK;
     k.x = p.x; k.y = p.y; k.h = 1.5f + frand() * 2.0f;
+    k.g = groundAt(car.pos, car.seg);
     k.vx = v.x * 0.6f + (frand() - 0.5f) * 70; k.vy = v.y * 0.6f + (frand() - 0.5f) * 70;
     k.vh = 8 + frand() * 18;
     k.life = 0.35f + frand() * 0.25f;
@@ -553,6 +705,7 @@ void Game::spawnSmoke(const V2& p, const V2& v, bool dirt) {
   s.dirt = dirt;
   smokeHead = (smokeHead + 1) % MAX_SMOKE;
   s.x = p.x; s.y = p.y;
+  s.g = groundAt(car.pos, car.seg);
   s.vx = v.x + (frand() - 0.5f) * 20; s.vy = v.y + (frand() - 0.5f) * 20;
   s.life = 1.0f;
   s.r = 1.5f + frand();
@@ -560,7 +713,7 @@ void Game::spawnSmoke(const V2& p, const V2& v, bool dirt) {
 
 // ------------------------------------------------------------ autopilot
 // Used for the attract-mode demo on the title screen and for tests.
-static const float AP_K1 = 1.0f, AP_K2 = 1.5f, AP_K3 = 1.5f, AP_K4 = 0.15f, AP_K5 = 2.0f, AP_BEND = 0.9f, AP_SPD = 150, AP_CLIP = 0.6f;
+static const float AP_K1 = 1.0f, AP_K2 = 1.5f, AP_K3 = 1.5f, AP_K4 = 0.15f, AP_K5 = 2.0f, AP_BEND = 0.9f, AP_SPD = 150, AP_CLIP = 0.6f, AP_GUT = 0.85f;
 void Game::autopilot(const Car& c, Input& out) {
   int n = track.n;
   int look = 3 + (int)(c.speed / 28.0f);
@@ -573,6 +726,11 @@ void Game::autopilot(const Car& c, Input& out) {
       target = target + (cp - target) * AP_CLIP;
       break;
     }
+  }
+  // touge: cut to the inside of the curve, wheels in the gutter
+  if (track.gutter && zoneActive < 0) {
+    int ti = (c.seg + look) % n;
+    if (track.bend[ti]) target = target + track.nrm[ti] * (track.bend[ti] * track.halfWAt(ti) * AP_GUT);
   }
   V2 d = target - c.pos;
   float want = atan2f(d.y, d.x);
@@ -639,6 +797,7 @@ void Game::resetChain() {
 }
 
 void Game::addMult(float v) {
+  if (car.inGutter) return;  // the gutter is technique, not style: no combo
   float m = fminf(5.0f, multiplier + v);
   if (m > multiplier) {
     multiplier = m;
@@ -687,7 +846,7 @@ void Game::scoring(float dt) {
     }
     lastSide = side;
     // near the wall, sideways
-    float gap = (track.wallOff - 5.0f) - fabsf(c.lat);
+    float gap = (track.wallAt(c.seg) - 5.0f) - fabsf(c.lat);
     if (!noWalls && gap < 6.0f && !nearWall) {
       nearWall = true;
       cur.walls++;
@@ -764,6 +923,30 @@ void Game::lineMarkers(float dt, bool drifting, float pts) {
       banner("CLIP!", COL_GREEN, 0.7f);
     }
   }
+  // touge hairpins (Mp3b): medal by the best angle and speed through it
+  for (int k = 0; k < track.nhair; k++) {
+    if (hairDone & (1u << k)) continue;
+    int a = track.hairpins[k].seg;
+    int rel = (c.seg - a + track.n) % track.n;
+    if (rel > track.n / 2) rel -= track.n;  // -n/2 .. n/2
+    if (rel >= -10 && rel <= 4) {
+      if (hairActive != k) { hairActive = k; hairDeg = 0; hairKmh = 0; }
+      if (drifting && c.slip * 57.3f > hairDeg) { hairDeg = c.slip * 57.3f; hairKmh = c.speed * 0.94f; }
+    } else if (hairActive == k && rel > 4) {
+      hairActive = -1;
+      hairDone |= 1u << k;
+      const HairpinDef& hd = *track.hairpins[k].def;
+      int medal = hairDeg < 15 ? 0 : (hairDeg >= hd.deg && hairKmh >= hd.kmh ? 3 : (hairDeg >= hd.deg * 0.7f ? 2 : 1));
+      lastMedal = medal;
+      lastMedalNo = k + 1;
+      if (medal > medalsBest[k]) medalsBest[k] = medal;
+      emit(EV_MEDAL);
+      static const char* MED[4] = {"GRAMPO: SEM MEDALHA", "GRAMPO: BRONZE", "GRAMPO: PRATA", "GRAMPO: OURO"};
+      static const uint16_t MC[4] = {COL_GREY, RGB(205, 127, 50), RGB(200, 210, 220), COL_YELLOW};
+      banner(MED[medal], MC[medal], 1.0f);
+      if (medal == 3) addMult(0.5f);
+    }
+  }
   // zones
   if (zoneActive < 0) {
     for (int z = 0; z < track.nzones; z++) {
@@ -792,6 +975,7 @@ void Game::lineMarkers(float dt, bool drifting, float pts) {
   zoneDone |= 1u << zoneActive;
   if (stars > zoneStarsBest[zoneActive]) zoneStarsBest[zoneActive] = stars;
   zoneLastStars = stars;
+  zoneLastPts = fail ? 0 : zonePts;
   zoneActive = -1;
   zonesHit++;
   emit(EV_ZONE);
@@ -855,6 +1039,11 @@ void Game::update(float dt, const Input& inRaw) {
 
   int prevSeg = car.seg;
   physics(car, in, dt, player);
+  if (gutterCool > 0) gutterCool -= dt;
+  if (car.inGutter && player && st == ST_RACE && gutterCool <= 0 && car.speed > 30) {
+    emit(EV_GUTTER);  // the phone buzzes with the gutter
+    gutterCool = 0.25f;
+  }
 
   // ghost (M7): record this run, play back the best one alongside
   ghostOn = false;
@@ -876,6 +1065,10 @@ void Game::update(float dt, const Input& inRaw) {
       float ha = a.head / 4000.0f, hb = b.head / 4000.0f;
       ghostPose.heading = ha + wrapAngle(hb - ha) * f;
       ghostOn = true;
+      if (track.hilly) {
+        float lt, tt;
+        ghostSeg = track.nearest(V2(ghostPose.x, ghostPose.z), ghostSeg, lt, tt, 20);
+      }
     }
   }
 
@@ -914,6 +1107,7 @@ void Game::update(float dt, const Input& inRaw) {
       } else {
         lapNo++;
         zoneDone = clipDone = 0;
+        hairDone = 0;
         emit(EV_LAP);
         banner(lapNo == laps() ? "ULTIMA VOLTA" : "VOLTA!", COL_CYAN, 1.2f);
       }
@@ -957,6 +1151,10 @@ void Game::update(float dt, const Input& inRaw) {
       want = car.heading + wrapAngle(travel - car.heading) * 0.7f;
     }
     camYaw = wrapAngle(camYaw + wrapAngle(want - camYaw) * clampf(4.0f * dt, 0, 1));
+    // G8: the camera swings out with the slide
+    float lat = -car.vel.x * sh + car.vel.y * ch;
+    float slip = car.speed > 20 ? atan2f(lat, fmaxf(fabsf(fwd), 1.0f)) : 0;
+    camSway += (clampf(slip, -0.9f, 0.9f) - camSway) * clampf(3.0f * dt, 0, 1);
   }
 }
 

@@ -69,7 +69,7 @@ inline Vec3 dirToCam(const Cam3D& c, float x, float y, float z) {
 
 // ------------------------------------------------------------ sky + ground
 void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
-  const Theme& th = *trackDef->theme;
+  const Theme& th = live;
   const Col SKY_TOP = th.skyTop, SKY_MID = th.skyMid, SKY_LOW = th.skyLow;
   const Col GRASS_A = th.grassA, GRASS_B = th.grassB;
   auto rgb = [](const Col& k) { return RGB(c8(k.r), c8(k.g), c8(k.b)); };
@@ -100,8 +100,8 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
       g.drawPixel((int)x, y, tw ? RGB(120, 120, 160) : RGB(230, 230, 255));
     }
   }
-  // sun at a fixed world direction
-  {
+  // sun at a fixed world direction (hidden by rain clouds and fog)
+  if (weatherSel == 0) {
     float sx = dirX(th.sunAngle);
     if (sx > -40 && sx < scrW + 40) {
       bool big = th.sky == SKY_NEON;
@@ -164,6 +164,30 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
       }
       break;
     }
+    case SKY_MOUNTAIN: {  // two ranges of peaks (far pale, near dark) with cedar tips
+      const uint16_t farC = rgb(th.mountains), nearC = rgb(th.city);
+      for (int x = 0; x < scrW; x += 2) {
+        float a = c.yaw + atanf((x + 1.0f - c.cx) / c.focal);
+        int hf = (int)(22 + 14 * fabsf(sinf(a * 2.0f + 0.4f)) + 7 * sinf(a * 5.0f + 1.0f));
+        int hn = (int)(9 + 6 * sinf(a * 4.0f + 2.0f) + 3 * fabsf(sinf(a * 11.0f)));
+        if ((hash32((uint32_t)floorf(a * 120.0f)) & 3) == 0) hn += 3;  // tree tops
+        if (hf > hn) g.fillRect(x, horizon - hf, 2, hf - hn, farC);  // far range only where it shows
+        g.fillRect(x, horizon - hn, 2, hn, nearC);
+      }
+      break;
+    }
+    case SKY_GARAGE: {  // the city at night seen from the parking decks
+      for (int x = 0; x < scrW; x += 2) {
+        float a = c.yaw + atanf((x + 1.0f - c.cx) / c.focal);
+        int bucket = (int)floorf(a * 28.0f);
+        uint32_t h = hash32((uint32_t)bucket * 2654435761u + 77);
+        int hb = 8 + (int)(h >> 8) % 34;
+        g.fillRect(x, horizon - hb, 2, hb, rgb(th.city));
+        for (int yy = horizon - hb + 3; yy < horizon - 2; yy += 4)
+          if (((h >> ((yy & 15) + 4)) & 3) == 0) g.drawPixel(x, yy, rgb(th.cityLight));
+      }
+      break;
+    }
     case SKY_COAST:  // low hills and a skyline of tall buildings
     case SKY_HILLS:
     default: {
@@ -220,6 +244,11 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
         g.drawFastHLine(0, y, scrW, fogCol(k, dist));
         break;
       }
+      case GROUND_FOREST: {  // dark forest floor with a little texture
+        uint32_t hh = hash32((uint32_t)floorf((dist + s0) / 9.0f));
+        g.drawFastHLine(0, y, scrW, fogCol((hh & 3) ? GRASS_A : GRASS_B, dist));
+        break;
+      }
       case GROUND_GRID: {  // dark floor, light lines drawn below
         g.drawFastHLine(0, y, scrW, fogCol(GRASS_A, dist));
         break;
@@ -248,7 +277,7 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
 
 // ------------------------------------------------------------ world
 void Game::drawWorld3D(Canvas& g) {
-  const Theme& th = *trackDef->theme;
+  const Theme& th = live;
   static const float FAR_K[3] = {0.62f, 0.8f, 1.0f};
   applyTheme(th, FAR_K[quality > 2 ? 2 : quality]);
   const Col ASPH_A = th.asphA, ASPH_B = th.asphB, LINE_C = th.line;
@@ -256,11 +285,38 @@ void Game::drawWorld3D(Canvas& g) {
   const int lampEvery = trackDef->lampEvery;  // 0 = no lamp posts
   // ---- camera rig behind the car
   Cam3D c;
-  c.yaw = camYaw;
-  float cyw = cosf(camYaw), syw = sinf(camYaw);
-  c.pos = {car.pos.x - cyw * CAM_DIST, CAM_H, car.pos.y - syw * CAM_DIST};
-  c.pitch = atanf(CAM_H / (CAM_DIST + LOOK_AHEAD));
-  c.focal = scrW * 0.58f;
+  const float speedK = clampf(car.speed / 230.0f, 0, 1);
+  const bool bumper = camMode == CAM_BUMPER, top = camMode == CAM_TOP;
+  if (bumper) {  // G8: low on the front (or rear) bumper, along the car
+    float yw = car.heading + (lookBack ? 3.14159f : 0);
+    float hx = cosf(car.heading), hz = sinf(car.heading), d = lookBack ? -7.5f : 6.5f;
+    c.yaw = yw;
+    c.pos = {car.pos.x + hx * d, 3.4f, car.pos.y + hz * d};
+    c.pitch = 0.05f;
+  } else if (top) {  // G8: retro view from above, a little behind the car
+    float yw = camYaw + (lookBack ? 3.14159f : 0);
+    float cyw = cosf(yw), syw = sinf(yw);
+    c.yaw = yw;
+    c.pos = {car.pos.x - cyw * 26, 78, car.pos.y - syw * 26};
+    c.pitch = 1.12f;
+  } else {  // chase: swings out with the drift
+    float yw = camYaw + (lookBack ? 3.14159f : 0) - camSway * 0.22f;
+    float cyw = cosf(yw), syw = sinf(yw);
+    float side = camSway * 5.0f;  // slide the camera to the outside of the drift
+    c.yaw = yw;
+    c.pos = {car.pos.x - cyw * CAM_DIST - syw * side, CAM_H, car.pos.y - syw * CAM_DIST + cyw * side};
+    c.pitch = atanf(CAM_H / (CAM_DIST + LOOK_AHEAD));
+  }
+  // Mp3: heights are drawn relative to the road under the car, and the
+  // camera tilts with the slope ahead
+  const float hRef = groundAt(car.pos, car.seg);
+  if (track.hilly && !top) {
+    int a = car.seg, b = (car.seg + 4) % track.n;
+    V2 dv = track.c[b] - track.c[a];
+    float run = sqrtf(dv.x * dv.x + dv.y * dv.y);
+    if (run > 1) c.pitch -= atanf((track.h[b] - track.h[a]) / run) * (lookBack ? -0.6f : 0.6f);
+  }
+  c.focal = scrW * (bumper ? 0.5f : 0.58f) * (top ? 1.0f : 1.0f - 0.14f * speedK);  // G8: wider at speed
   c.cx = scrW * 0.5f;
   c.cy = scrH * 0.50f;
   c.nearZ = 1.5f;
@@ -273,12 +329,16 @@ void Game::drawWorld3D(Canvas& g) {
   // ---- transform track points
   const int n = track.n;
   const float tanHalf = c.cx / c.focal + 0.1f;
+  const float VFAR = FOG.end + 10 < FAR ? FOG.end + 10 : FAR;  // past the fog end all is fog colour
   const Vec3 up = dirToCam(c, 0, 1, 0);
   for (int i = 0; i < n; i++) {
-    CC[i] = c.toCam(Vec3{track.c[i].x, 0, track.c[i].y});
+    CC[i] = c.toCam(Vec3{track.c[i].x, track.h[i] - hRef, track.c[i].y});
     CN[i] = dirToCam(c, track.nrm[i].x, 0, track.nrm[i].y);
     const Vec3& p = CC[i];
-    VIS[i] = p.z > -track.wallOff && p.z < FAR && fabsf(p.x) < p.z * tanHalf + track.wallOff + 30;
+    float wo = track.wallAt(i);
+    VIS[i] = p.z > -wo && p.z < VFAR && fabsf(p.x) < p.z * tanHalf + wo + 30;
+    // stacked decks (garage, bridge): only the deck the car is on and its neighbours
+    if (th.sky == SKY_GARAGE && fabsf(track.h[i] - hRef) > 26 && fabsf(p.x) < 400) VIS[i] = VIS[i] && p.z > 160;
   }
   auto P = [&](int i, float off, float y) {
     return Vec3{CC[i].x + CN[i].x * off + up.x * y, CC[i].y + CN[i].y * off + up.y * y,
@@ -297,21 +357,33 @@ void Game::drawWorld3D(Canvas& g) {
 
   // ---- pass 1: flat ground pieces (far -> near)
   Vec3 q[4];
+  // quad between points i and j, offsets oi/oj across, at height y
+  auto quad = [&](int i, int j, float oi0, float oj0, float oi1, float oj1, float y, uint16_t col) {
+    q[0] = P(i, oi0, y); q[1] = P(j, oj0, y); q[2] = P(j, oj1, y); q[3] = P(i, oi1, y);
+    fillPoly3D(g, c, q, 4, col);
+  };
+  const bool hilly = track.hilly;
   for (int k = 0; k < ns; k++) {
     int i = segs[k].i, j = (i + 1) % n;
     float z = segs[k].z;
-    float h = track.halfW, c0 = h - 1, c1 = h + track.curbW;
-    uint16_t cc = fogCol((i & 1) ? CURB_R : CURB_W, z);
+    float hi = track.halfWAt(i), hj = track.halfWAt(j);
+    float ci1 = hi + track.curbW, cj1 = hj + track.curbW;
+    // a strip of hillside next to the road hides the flat ground plane where the road is off its level
+    if (hilly && (fabsf(track.h[i] - hRef) > 2 || fabsf(track.h[j] - hRef) > 2)) {
+      float wi = track.wallAt(i) + 26, wj = track.wallAt(j) + 26;
+      uint16_t gc = fogCol((i >> 2) & 1 ? th.grassA : th.grassB, z);
+      for (int sd = -1; sd <= 1; sd += 2) quad(i, j, sd * ci1, sd * cj1, sd * wi, sd * wj, 0, gc);
+    }
+    // curbs; on a touge the inside of a curve is a concrete gutter (Mp3b)
     for (int sd = -1; sd <= 1; sd += 2) {
-      q[0] = P(i, sd * c0, 0); q[1] = P(j, sd * c0, 0); q[2] = P(j, sd * c1, 0); q[3] = P(i, sd * c1, 0);
-      fillPoly3D(g, c, q, 4, cc);
+      bool gut = track.gutter && track.bend[i] == sd;
+      uint16_t cc = gut ? fogCol(Col{120, 122, 118}, z) : fogCol((i & 1) ? CURB_R : CURB_W, z);
+      if (track.gutter && !gut) cc = fogCol(th.asphB, z);
+      quad(i, j, sd * (hi - 1), sd * (hj - 1), sd * ci1, sd * cj1, gut ? -0.6f : 0, cc);
     }
-    q[0] = P(i, h, 0); q[1] = P(j, h, 0); q[2] = P(j, -h, 0); q[3] = P(i, -h, 0);
-    fillPoly3D(g, c, q, 4, fogCol(((i >> 1) & 1) ? ASPH_A : ASPH_B, z));
-    if ((i & 3) < 2) {  // dashed centre line
-      q[0] = P(i, 0.7f, 0); q[1] = P(j, 0.7f, 0); q[2] = P(j, -0.7f, 0); q[3] = P(i, -0.7f, 0);
-      fillPoly3D(g, c, q, 4, fogCol(LINE_C, z));
-    }
+    quad(i, j, hi, hj, -hi, -hj, 0, fogCol(((i >> 1) & 1) ? ASPH_A : ASPH_B, z));
+    if ((i & 3) < 2) quad(i, j, 0.7f, 0.7f, -0.7f, -0.7f, 0, fogCol(LINE_C, z));  // dashed centre line
+    float h = hi;
     if (i == 0) {  // checkered start/finish line
       const int cells = 8;
       float cw = (2 * h) / cells;
@@ -337,8 +409,8 @@ void Game::drawWorld3D(Canvas& g) {
       const Skid& s = skids[(start + k) % MAX_SKID];
       float dx = s.x1 - c.pos.x, dz = s.y1 - c.pos.z;
       if (dx * dx + dz * dz > 260.0f * 260.0f) continue;
-      Vec3 a = c.toCam(Vec3{(float)s.x1, 0.05f, (float)s.y1});
-      Vec3 b = c.toCam(Vec3{(float)s.x2, 0.05f, (float)s.y2});
+      Vec3 a = c.toCam(Vec3{(float)s.x1, s.h - hRef + 0.05f, (float)s.y1});
+      Vec3 b = c.toCam(Vec3{(float)s.x2, s.h - hRef + 0.05f, (float)s.y2});
       // marks fade into the ground as they get old (G4)
       float age = (float)(skidCount - k) / MAX_SKID;
       Col dark = s.grass ? Col{80, 66, 40} : Col{30, 30, 34};
@@ -359,7 +431,57 @@ void Game::drawWorld3D(Canvas& g) {
     fillPoly3D(g, c, q, 4, RGB(28, 30, 34));
   }
 
+  // ---- G6 night: light pools under the lamps and the headlight beams,
+  // added to the road already drawn
+  const bool night = th.light == 2;
+  const bool rain = weatherSel == 1;
+  if (night && lampEvery) {
+    for (int k = 0; k < ns; k++) {
+      int i = segs[k].i;
+      if (i % lampEvery != lampEvery / 2 || segs[k].z > 200) continue;
+      for (int sd = -1; sd <= 1; sd += 2) {
+        float o = sd * track.wallAt(i);  // pool under the lamp arm, reaching into the road
+        int j = (i + 1) % n, h0 = (i + n - 1) % n;
+        q[0] = P(h0, o, 0.05f); q[1] = P(j, o, 0.05f); q[2] = P(j, o - sd * 22, 0.05f); q[3] = P(h0, o - sd * 22, 0.05f);
+        fillPoly3DAdd(g, c, q, 4, RGB(64, 52, 20));
+      }
+    }
+  }
+  if (night) {
+    float ch = cosf(car.heading), sh = sinf(car.heading);
+    V2 Fw(ch, sh), Rt(-sh, ch);
+    auto beam = [&](float d0, float d1, float w0, float w1, uint16_t lc) {
+      V2 a = car.pos + Fw * d0, b = car.pos + Fw * d1;
+      V2 pts[4] = {a - Rt * w0, a + Rt * w0, b + Rt * w1, b - Rt * w1};
+      for (int k = 0; k < 4; k++) q[k] = c.toCam(Vec3{pts[k].x, 0.06f, pts[k].y});
+      fillPoly3DAdd(g, c, q, 4, lc);
+    };
+    beam(8, 70, 3.5f, 20, RGB(64, 60, 34));
+  }
+  // wet road: lamps shine on it as long wobbly streaks
+  if (rain && night && lampEvery) {
+    for (int k = 0; k < ns; k++) {
+      int i = segs[k].i;
+      if (i % lampEvery != lampEvery / 2 || segs[k].z > 220) continue;
+      for (int sd = -1; sd <= 1; sd += 2) {
+        Vec3 a = P(i, sd * (track.wallAt(i) - 2), 0), t = P(i, sd * track.wallAt(i), 25);
+        if (a.z <= c.nearZ || t.z <= c.nearZ) continue;
+        float ax, ay, tx, ty;
+        c.project(a, ax, ay);
+        c.project(t, tx, ty);
+        int len = (int)((ay - ty) * 0.8f);
+        for (int yy = 0; yy < len; yy += 2) {
+          int wob = (int)(1.5f * sinf(time * 9 + yy * 0.7f));
+          lineDither(g, (int)ax + wob - 1, (int)ay + yy, (int)ax + wob + 1, (int)ay + yy, fogCol(th.lamp, segs[k].z), 0.5f);
+        }
+      }
+    }
+  }
+
   dkProf.mark(PF_GROUND);
+
+  // a camera moved down by y: draws an object made for flat ground at height y
+  auto camAt = [&](float y) { Cam3D k = c; k.pos.y -= y; return k; };
 
   // ---- pass 2: vertical things + car, sorted far -> near
   int ni = 0;
@@ -376,24 +498,25 @@ void Game::drawWorld3D(Canvas& g) {
   int nprop = 0;
   for (int k = 0; k < track.nprops && ni < MAX_ITEMS - 12 && nprop < MAX_PROP_ITEMS; k++) {
     const PropInst& pr = track.props[k];
-    Vec3 pc = c.toCam(Vec3{pr.x, 0, pr.z});
+    Vec3 pc = c.toCam(Vec3{pr.x, track.h[pr.seg] - hRef, pr.z});
     float rad = propRadius(pr.kind);
-    if (pc.z < -rad || pc.z > FAR + rad) continue;
+    if (pc.z < -rad || pc.z > VFAR + rad) continue;
     if (fabsf(pc.x) > pc.z * tanHalf + rad + 10) continue;
     items[ni++] = {pc.z, (int16_t)k, IT_PROP};
     nprop++;
   }
   // clipping point cones and drift-zone gates
   for (int k = 0; k < track.nclips; k++) {
-    Vec3 pc = c.toCam(Vec3{track.clips[k].x, 0, track.clips[k].z});
+    Vec3 pc = c.toCam(Vec3{track.clips[k].x, track.h[track.clips[k].seg] - hRef, track.clips[k].z});
     if (pc.z > c.nearZ && pc.z < FAR && fabsf(pc.x) < pc.z * tanHalf + 10) items[ni++] = {pc.z, (int16_t)k, IT_CLIP};
   }
   for (int k = 0; k < track.nzones * 2; k++) {
     int i = k & 1 ? track.zones[k >> 1].to : track.zones[k >> 1].from;
-    if (VIS[i] && CC[i].z > 45) items[ni++] = {CC[i].z, (int16_t)k, IT_GATE};
+    if (VIS[i] && CC[i].z > 45 && fabsf(track.h[i] - hRef) < 30) items[ni++] = {CC[i].z, (int16_t)k, IT_GATE};
   }
   if (ghostOn) {
-    Vec3 gc = c.toCam(Vec3{ghostPose.x, 0, ghostPose.z});
+    ghostY = groundAt(V2(ghostPose.x, ghostPose.z), ghostSeg) - hRef;
+    Vec3 gc = c.toCam(Vec3{ghostPose.x, ghostY, ghostPose.z});
     if (gc.z > 4 && gc.z < FAR) items[ni++] = {gc.z, 0, IT_GHOST};
   }
   Vec3 carC = c.toCam(Vec3{car.pos.x, 0, car.pos.y});
@@ -419,22 +542,31 @@ void Game::drawWorld3D(Canvas& g) {
       case IT_WALL_L:
       case IT_WALL_R: {
         float sd = it.kind == IT_WALL_L ? 1.0f : -1.0f;
-        float o = sd * track.wallOff;
+        float o = sd * track.wallAt(i), oj = sd * track.wallAt(j);
         if (th.wallStyle == WALL_NEON) {  // lines of light instead of a wall
-          line3D(g, c, P(i, o, 0.2f), P(j, o, 0.2f), fogCol(sd > 0 ? WALL_A : WALL_B, it.z));
-          line3D(g, c, P(i, o, 3.0f), P(j, o, 3.0f), fogCol(sd > 0 ? WALL_B : WALL_A, it.z));
+          line3D(g, c, P(i, o, 0.2f), P(j, oj, 0.2f), fogCol(sd > 0 ? WALL_A : WALL_B, it.z));
+          line3D(g, c, P(i, o, 3.0f), P(j, oj, 3.0f), fogCol(sd > 0 ? WALL_B : WALL_A, it.z));
+          break;
+        }
+        if (th.wallStyle == WALL_RAIL) {  // touge guard-rail: white band on short posts
+          if ((i & 1) == 0) line3D(g, c, P(i, o, 0), P(i, o, 2.6f), fogCol(Col{90, 90, 96}, it.z));
+          q[0] = P(i, o, 1.6f); q[1] = P(j, oj, 1.6f); q[2] = P(j, oj, 3.0f); q[3] = P(i, o, 3.0f);
+          fillPoly3D(g, c, q, 4, fogCol((i >> 1) & 1 ? WALL_A : WALL_B, it.z));
           break;
         }
         float wh = th.wallStyle == WALL_CONCRETE ? 4.0f : WALL_H;
-        q[0] = P(i, o, 0); q[1] = P(j, o, 0); q[2] = P(j, o, wh); q[3] = P(i, o, wh);
+        q[0] = P(i, o, 0); q[1] = P(j, oj, 0); q[2] = P(j, oj, wh); q[3] = P(i, o, wh);
         fillPoly3D(g, c, q, 4, fogCol(((i >> 1) & 1) ? WALL_A : WALL_B, it.z));
         break;
       }
-      case IT_PROP:
-        drawProp(g, c, FOG, track.props[i], th, it.z, time);
+      case IT_PROP: {
+        Cam3D k = camAt(track.h[track.props[i].seg] - hRef);
+        drawProp(g, k, FOG, track.props[i], th, it.z, time);
         break;
+      }
       case IT_CLIP: {
         const ClipInst& cl = track.clips[i];
+        Cam3D c = camAt(track.h[cl.seg] - hRef);
         Vec3 b = c.toCam(Vec3{cl.x, 0, cl.z});
         drawSprite(g, c, SPR_CONE, b, 5.5f, FOG);
         // tall flag pole so it is seen from far away
@@ -455,7 +587,7 @@ void Game::drawWorld3D(Canvas& g) {
         // drift zone gate: two posts and a banner over the road
         const ZoneInst& z = track.zones[i >> 1];
         int s0 = i & 1 ? z.to : z.from;
-        float o = track.wallOff - 4;
+        float o = track.wallAt(s0) - 4;
         uint16_t pc = fogCol(Col{40, 40, 46}, it.z);
         Vec3 l0 = P(s0, o, 0), l1 = P(s0, o, 22), r0 = P(s0, -o, 0), r1 = P(s0, -o, 22);
         line3D(g, c, l0, l1, pc);
@@ -472,13 +604,13 @@ void Game::drawWorld3D(Canvas& g) {
         gp.vinyl[0] = 230; gp.vinyl[1] = 245; gp.vinyl[2] = 255;
         CarPose gpose = ghostPose;
         gpose.scale = CAR_SCALE;
-        car3d::draw(g, c, gpose, gp, false, FOG);
+        car3d::draw(g, camAt(ghostY), gpose, gp, false, FOG);
         break;
       }
       case IT_LAMP_L:
       case IT_LAMP_R: {
         float sd = it.kind == IT_LAMP_L ? 1.0f : -1.0f;
-        float o = sd * (track.wallOff + 7);
+        float o = sd * (track.wallAt(i) + 7);
         Vec3 base = P(i, o, 0), top = P(i, o, 26), arm = P(i, o - sd * 7, 25);
         uint16_t pc = fogCol(th.pole, it.z);
         line3D(g, c, base, top, pc);
@@ -489,14 +621,28 @@ void Game::drawWorld3D(Canvas& g) {
           int r = (int)(1.6f * c.focal / arm.z);
           if (r < 1) r = 1;
           if (r > 5) r = 5;
+          if (night) fillCircleAdd(g, (int)sx, (int)sy, r * 2 + 1, RGB(56, 44, 8));  // glow
           g.fillCircle((int)sx, (int)sy, r, fogCol(th.lamp, it.z));
         }
         break;
       }
-      case IT_CAR:
+      case IT_CAR: {
+        if (bumper) break;  // the camera is on the car
         car3d::build(CAR_MODELS[carIdx]);
+        // mirrored in the wet road (flat maps, best quality: the auto quality drops it)
+        if (rain && quality >= 2 && !track.hilly) car3d::draw(g, c, pose, paint, true, FOG);
         car3d::draw(g, c, pose, paint, false, FOG);
+        if (night || rain) {  // glow of the head and tail lights
+          float sx, sy, dz;
+          for (int sd = -1; sd <= 1; sd += 2) {
+            if (car3d::projectLocal(c, pose, -2.15f, 0.62f, sd * 0.62f, sx, sy, dz) && dz > 2)
+              fillCircleAdd(g, (int)sx, (int)sy, (int)(60 / dz) + 1, RGB(90, 8, 4));
+            if (car3d::projectLocal(c, pose, 2.2f, 0.55f, sd * 0.6f, sx, sy, dz) && dz > 2)
+              fillCircleAdd(g, (int)sx, (int)sy, (int)(50 / dz) + 1, RGB(60, 56, 30));
+          }
+        }
         break;
+      }
     }
   }
 
@@ -506,15 +652,15 @@ void Game::drawWorld3D(Canvas& g) {
   for (int k = 0; k < MAX_SMOKE; k++) {
     const Smoke& s = smoke[k];
     if (s.life <= 0) continue;
-    Vec3 p = c.toCam(Vec3{s.x, 2.0f + (1 - s.life) * 6.0f, s.y});
+    Vec3 p = c.toCam(Vec3{s.x, s.g - hRef + 2.0f + (1 - s.life) * 6.0f, s.y});
     if (p.z < 14) continue;  // don't fill the screen with puffs right at the lens
     float sx, sy;
     c.project(p, sx, sy);
     int r = (int)(s.r * 0.8f * c.focal / p.z);
     if (r < 1) r = 1;
     if (r > 12) r = 12;
-    Col col = s.dirt ? Col{150, 128, 92} : Col{215, 215, 222};
-    float alpha = (s.dirt ? 0.45f : 0.65f) * fminf(1.0f, s.life * 1.3f);
+    Col col = s.dirt == 1 ? Col{150, 128, 92} : (s.dirt == 2 ? Col{176, 184, 196} : Col{215, 215, 222});
+    float alpha = (s.dirt == 1 ? 0.45f : (s.dirt == 2 ? 0.22f : 0.65f)) * fminf(1.0f, s.life * 1.3f);
     fillCircleDither(g, (int)sx, (int)sy, r, fogCol(col, p.z), alpha);
   }
 
@@ -522,8 +668,8 @@ void Game::drawWorld3D(Canvas& g) {
   for (int k = 0; k < MAX_SPARK; k++) {
     const Spark& s = sparks[k];
     if (s.life <= 0) continue;
-    Vec3 a = c.toCam(Vec3{s.x, s.h, s.y});
-    Vec3 b = c.toCam(Vec3{s.x - s.vx * 0.03f, s.h - s.vh * 0.03f, s.y - s.vy * 0.03f});
+    Vec3 a = c.toCam(Vec3{s.x, s.g - hRef + s.h, s.y});
+    Vec3 b = c.toCam(Vec3{s.x - s.vx * 0.03f, s.g - hRef + s.h - s.vh * 0.03f, s.y - s.vy * 0.03f});
     line3D(g, c, a, b, s.life > 0.25f ? RGB(255, 240, 160) : RGB(255, 150, 40));
   }
 
@@ -539,6 +685,19 @@ void Game::drawWorld3D(Canvas& g) {
       float r0 = 70 + (seed >> 20) % 30, r1 = r0 + 18 + 25 * fast;
       lineDither(g, (int)(cx + dx * r0), (int)(cy + dy * r0), (int)(cx + dx * r1), (int)(cy + dy * r1),
                  RGB(235, 240, 255), 0.35f + 0.4f * fast);
+    }
+  }
+  // ---- rain: streaks across the screen, slanted by the speed
+  if (rain) {
+    float slant = clampf(car.speed / 400.0f, 0.05f, 0.5f);
+    uint16_t rc = night ? RGB(120, 130, 160) : RGB(200, 210, 225);
+    for (int k = 0; k < 36; k++) {
+      uint32_t h = hash32(k * 2654435761u + 99);
+      float sp = 160 + (h >> 24) % 80;
+      int x = (int)((h % 997) * scrW / 997 + time * sp * slant * 2) % (scrW + 20) - 10;
+      int y = (int)((h >> 10) % 1000 + time * sp) % (scrH + 20) - 10;
+      int len = 5 + (h >> 20) % 5;
+      lineDither(g, x, y, x - (int)(len * slant * 2), y + len, rc, 0.55f);
     }
   }
   dkProf.mark(PF_FX);

@@ -1,0 +1,46 @@
+{
+  "id": "descidadekiri",
+  "name": "Descida de Kiri",
+  "style": "eurobeat (corrida, touge)",
+  "bpm": 156,
+  "swing": 0,
+  "ch": [
+    {"i": "kick", "v": 0.9, "p": {"a": "x . . . x . . . x . . . x . . ."}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "clap", "v": 0.5, "p": {"a": ". . . . x . . . . . . . x . . ."}, "o": "_ _ a a a a a a a a a a a a a a"},
+    {"i": "hat", "L": 2, "v": 0.16, "p": {"a": ". . x . . . x . . . x . . . x .", "r": ". . x . . . x . . . x . x x x x"}, "o": "a a a r a a a r a a a r a a a r"},
+    {"i": "bass", "w": "sawtooth", "v": 0.55, "p": {
+      "d": "D2 . D3 . D2 . D3 . D2 . D3 . D2 . D3 .",
+      "b": "A#1 . A#2 . A#1 . A#2 . A#1 . A#2 . A#1 . A#2 .",
+      "c": "C2 . C3 . C2 . C3 . C2 . C3 . C2 . C3 .",
+      "a": "A1 . A2 . A1 . A2 . A1 . A2 . E2 . A2 ."},
+      "o": "d b c a d b c a d b c a d b c a"},
+    {"i": "pad", "v": 0.16, "p": {
+      "d": "D3+F3+A3 - - - - - - - - - - - - - - -",
+      "b": "A#2+D3+F3 - - - - - - - - - - - - - - -",
+      "c": "C3+E3+G3 - - - - - - - - - - - - - - -",
+      "a": "A2+C#3+E3 - - - - - - - - - - - - - - -"},
+      "o": "_ _ _ _ d b c a d b c a d b c a"},
+    {"i": "brass", "L": 2, "v": 0.2, "p": {
+      "d": "D4+F4+A4 . . D4+F4+A4 . . D4+F4+A4 - . . . . . . . .",
+      "b": "D4+F4+A#4 . . D4+F4+A#4 . . D4+F4+A#4 - . . . . . . . .",
+      "c": "E4+G4+C5 . . E4+G4+C5 . . E4+G4+C5 - . . . . . . . .",
+      "a": "E4+A4+C#5 . . E4+A4+C#5 . . E4+A4+C#5 - . . . . E4+A4+C#5 - . ."},
+      "o": "_ _ _ _ d b c a d b c a d b c a"},
+    {"i": "arp", "L": 4, "v": 0.12, "p": {
+      "d": "D5 A4 F4 D4 F4 A4 D5 F5 D5 A4 F4 D4 F4 A4 D5 F5",
+      "b": "D5 A#4 F4 D4 F4 A#4 D5 F5 D5 A#4 F4 D4 F4 A#4 D5 F5",
+      "c": "E5 C5 G4 E4 G4 C5 E5 G5 E5 C5 G4 E4 G4 C5 E5 G5",
+      "a": "E5 C#5 A4 E4 A4 C#5 E5 A5 E5 C#5 A4 E4 A4 C#5 E5 A5"},
+      "o": "_ _ _ _ d b c a d b c a d b c a"},
+    {"i": "lead", "L": 3, "w": "ssaw", "v": 0.16, "p": {
+      "1": "A4 - D5 - F5 - E5 - D5 - - - C5 - D5 -",
+      "2": "F5 - - - D5 - A#4 - - - D5 - F5 - G5 -",
+      "3": "E5 - - - G5 - - - E5 - C5 - - - E5 -",
+      "4": "C#5 - - - E5 - - - A5 - - - G5 - E5 -",
+      "5": "F5 - - - E5 - D5 - - - A4 - D5 - E5 -",
+      "6": "F5 - G5 - F5 - D5 - - - A#4 - C5 - D5 -",
+      "7": "E5 - G5 - C6 - - - A#5 - A5 - G5 - E5 -",
+      "8": "A5 - - - - - - - . . . . E5 - C#5 -"},
+      "o": "_ _ _ _ 1 2 3 4 5 6 7 8 1 2 3 4"}
+  ]
+}

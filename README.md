@@ -54,16 +54,27 @@
   pontilhado no M5Stick e filtro de linhas opcional.
 - 🎵 **Trilha original e reativa**: sequenciador próprio no celular (Web Audio,
   sem arquivos de áudio) com "Garagem 2AM" nos menus e uma faixa por mapa na
-  corrida ("Horizonte Roxo" e os phonks "Orla Proibida" e "Contêiner 808"). A
+  corrida ("Horizonte Roxo", os phonks "Orla Proibida" e "Contêiner 808", os
+  eurobeats do touge "Descida de Kiri" e "Valeta Turbo" e o synthwave "Neon na
+  Chuva"). A
   música segue o combo: abafada andando reto, abre no drift, ganha camadas
   até o ×5, sobe 2 tons na última volta e "para a fita" quando você perde o
   drift. Dá para usar **sua trilha** (um arquivo do celular) com o mesmo filtro.
   O M5Stick toca chiptune no modo atração e vinhetas na largada, na volta mais
   rápida e no recorde.
-- 🗺️ **4 mapas cheios de curva** (16 a 26 por volta, com S, grampos e
+- 🗺️ **7 mapas cheios de curva** (16 a 26 por volta, com S, grampos e
   chicanes): Pôr do Sol, **Orla** (praia, coqueiros, quiosques e prédios),
-  **Porto** (contêineres, guindastes e navio) e **Grade Neon** (synthwave com
-  grade no chão). Céu com nuvens, estrelas e silhuetas que acompanham a curva.
+  **Porto** (contêineres, guindastes e navio), **Grade Neon** (synthwave com
+  grade no chão) e três com **subidas e descidas**: **Zigue‑Zague** (serra com
+  grampos em cascata), **Monte Kiri** (touge estreito à noite, com valeta e
+  medalhas de grampo) e **Garagem Espiral** (rampas em hélice). Céu com nuvens,
+  estrelas e silhuetas que acompanham a curva.
+- 🌧️ **Hora do dia e clima**: dia, tarde ou noite, seco, chuva (menos aderência,
+  spray e asfalto molhado com reflexo) ou neblina. À noite, faróis iluminam o
+  asfalto, postes fazem poças de luz e as lâmpadas brilham.
+- 🎥 **Câmeras**: atrás (o campo de visão abre com a velocidade e a câmera
+  balança para fora no drift), para‑choque e de cima, e um botão para **olhar
+  para trás**.
 - 🎯 **Linha de drift**: **zonas de drift** com 3 estrelas (portais na pista e
   no minimapa) e **pontos de clipping** (cones) que valem +0,5 no multiplicador.
 - 👻 **Drift Solo com fantasma**: o melhor percurso do mapa corre junto com você
@@ -83,6 +94,7 @@
 <p align="center">
   <img src="docs/mapas.png" alt="Os 4 mapas: Por do Sol, Orla, Porto e Grade Neon" width="720">
   <img src="docs/tracados.png" alt="Traçado dos 4 mapas" width="900">
+  <img src="docs/montanhas.png" alt="Zigue-Zague, Monte Kiri e Garagem Espiral; noite, chuva, neblina e as câmeras de cima e de para-choque" width="900">
 </p>
 
 <p align="center">
@@ -145,9 +157,11 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 | **ACELERA** | acelerador **analógico**: quanto mais alto o dedo no pedal, mais pé (o nível aparece no botão) |
 | **FREIO** | freio analógico; parado, dá ré |
 | **FREIO DE MÃO** | trava a traseira e inicia o drift |
+| **CÂM** (canto do volante) | troca a câmera: atrás, para‑choque, de cima |
+| **◀◀ TRÁS** (canto do volante) | olha para trás enquanto você segura |
 | TOQUE / INCLINAR | troca para direção por inclinação (giroscópio), quando o navegador permite |
-| MENU | início: jogar rápido, modos (modo → mapa → carro), recordes (TOP 10) e ajustes. Abre sozinho na tela inicial; depois de um recorde, pede as **3 iniciais** |
-| ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; **ajudas** (Iniciante, Normal, Pro) e **física** (2.0 ou clássica), salvas no M5Stick; fundo animado, filtro CRT, fonte pixel, volume da música, música e filtro de linhas no M5Stick; diagnóstico (ping, pacotes, sensores) |
+| MENU | início: jogar rápido, modos (modo → mapa → carro, com **hora** e **clima**), recordes (TOP 10) e ajustes. Abre sozinho na tela inicial; depois de um recorde, pede as **3 iniciais** |
+| ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; **ajudas** (Iniciante, Normal, Pro), **física** (2.0 ou clássica) e **câmera**, salvas no M5Stick; fundo animado, filtro CRT, fonte pixel, volume da música, música e filtro de linhas no M5Stick; diagnóstico (ping, pacotes, sensores) |
 | ⛶ | tela cheia |
 | logo DRIFT KING | abre o painel de desempenho do M5Stick (FPS e tempo de cada etapa) |
 | START / REINICIAR | começa ou recomeça a corrida |
@@ -192,6 +206,13 @@ controle. Os ajustes ficam salvos no celular. O controle envia os comandos
   fica verde até a próxima volta.
 - **Drift Solo** (2 voltas): o fantasma azul é o seu melhor percurso no mapa.
   No fim, 0 a 3 estrelas pelos pontos; as estrelas aparecem na lista de mapas.
+- **Valeta** (Monte Kiri): a canaleta de concreto no lado de dentro das curvas.
+  Com as rodas nela o carro "trilha" a curva e passa mais rápido, mas a valeta
+  é técnica, não estilo: não sobe o multiplicador. O celular trepida.
+- **Medalhas de grampo** (Monte Kiri): em cada grampo, bronze, prata ou
+  **ouro** pelo ângulo máximo e pela velocidade de saída; o ouro dá +0,5.
+- **Chuva**: a aderência cai 25%; o drift fica mais longo e mais fácil de
+  perder.
 
 > **Dica:** entre na curva rápido, dê um toque no freio de mão, contra‑esterce e
 > segure o acelerador para manter o carro de lado.

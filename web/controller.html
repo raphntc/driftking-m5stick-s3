@@ -105,6 +105,10 @@ canvas.px{image-rendering:pixelated;display:block}
 #inis .col span{font:900 44px ui-monospace,monospace;color:#ffd600;min-width:50px;text-align:center}
 @media (prefers-reduced-motion:reduce){.mb{transition:none}}
 @media (orientation:portrait){#rot{display:flex!important}}
+/* camera e olhar para tras (G8) */
+.cbt{position:absolute;top:8px;z-index:2;background:#262c44cc;color:#fff;border:2px solid #3a4266;border-radius:10px;padding:6px 9px;font-weight:900;font-size:12px;touch-action:none}
+#camb{left:8px}#lbk{right:8px}#lbk.on{background:#0df;color:#023}
+.amb{grid-column:1/-1;display:grid;grid-template-columns:70px 1fr;gap:6px 10px;align-items:center;font-size:13px;color:#c8cde0}
 #rot{display:none;position:fixed;inset:0;background:#0b0d16;z-index:10;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:18px;text-align:center;padding:24px}
 #rot .ph{width:60px;height:100px;border:4px solid #fff;border-radius:12px;animation:r 1.6s infinite ease-in-out}
 @keyframes r{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -133,6 +137,7 @@ canvas.px{image-rendering:pixelated;display:block}
   <main>
     <div id="steer">
       <div class="hint" id="hint">arraste para os lados para virar</div>
+      <button class="cbt" id="camb">C&Acirc;M</button><button class="cbt" id="lbk">&#9664;&#9664; TR&Aacute;S</button>
       <div id="wheel"><div id="hub"></div></div>
       <div id="bar"><div id="barv"></div></div>
     </div>
@@ -161,7 +166,10 @@ canvas.px{image-rendering:pixelated;display:block}
   </div>
   <div class="scr" id="s_modes"><h3>ESCOLHA O MODO</h3><div class="list" id="l_md"></div></div>
   <div class="scr" id="s_maps"><h3>ESCOLHA O MAPA</h3><div class="list" id="l_tr"></div></div>
-  <div class="scr" id="s_cars"><h3>ESCOLHA O CARRO</h3><div class="list" id="l_car"></div><button class="mb big go" id="race">CORRER!<small id="raced"></small></button></div>
+  <div class="scr" id="s_cars"><h3>ESCOLHA O CARRO</h3><div class="list" id="l_car"></div>
+    <div class="amb"><span>HORA</span><div class="seg" id="g_hr"><button data-v="0">Do mapa</button><button data-v="1">Dia</button><button data-v="2">Tarde</button><button data-v="3">Noite</button></div>
+    <span>CLIMA</span><div class="seg" id="g_wx"><button data-v="0">Seco</button><button data-v="1">Chuva</button><button data-v="2">Neblina</button></div></div>
+    <button class="mb big go" id="race">CORRER!<small id="raced"></small></button></div>
   <div class="scr" id="s_recs"><h3 id="recst">TOP 10</h3><div id="rect"></div></div>
   <div class="scr" id="s_ini"><h3>TOP 10! VOC&Ecirc; FICOU EM #<span id="inipos">1</span> &middot; SUAS INICIAIS</h3>
     <div id="inis"></div><button class="mb big go" id="iniok">GRAVAR</button></div>
@@ -185,6 +193,7 @@ canvas.px{image-rendering:pixelated;display:block}
       <h3>JOGO (salvo no M5Stick)</h3>
       <div class="row"><span>Ajudas</span><div class="seg" id="g_as"><button data-v="2">Iniciante ×0,6</button><button data-v="1">Normal ×0,8</button><button data-v="0">Pro ×1,0</button></div><span></span></div>
       <div class="row"><span>Física</span><div class="seg" id="g_ph"><button data-v="1">2.0</button><button data-v="0">Clássica</button></div><span></span></div>
+      <div class="row"><span>Câmera</span><div class="seg" id="g_cm"><button data-v="0">Atrás</button><button data-v="1">Para-choque</button><button data-v="2">De cima</button></div><span></span></div>
       <h3>VISUAL E SOM</h3>
       <div class="row"><span>Fundo animado</span><div class="seg" id="c_wp"><button data-v="0">Nenhum</button><button data-v="road">Estrada</button><button data-v="grid">Grade</button></div><span></span></div>
       <div class="row"><span>Filtro CRT</span><div class="seg" id="c_crt"><button data-v="1">Liga</button><button data-v="0">Desliga</button></div><span></span></div>
@@ -289,12 +298,21 @@ function breakdown(m){
     +'<div class="r t"><span>×'+f(m.m)+'</span><b>'+m.tot+'</b></div>';
   const b=$('bkd');b.style.opacity=1;clearTimeout(breakdown.h);breakdown.h=setTimeout(()=>b.style.opacity=0,3200);
 }
-let G={as:1,ph:1,sl:0,mu:1};
-function gameCfg(m){G={as:m.as,ph:m.ph,sl:m.sl|0,mu:m.mu===undefined?1:m.mu};syncGame();}
-function syncGame(){[['g_as','as'],['g_ph','ph'],['g_sl','sl'],['g_mu','mu']].forEach(([id,k])=>
+let G={as:1,ph:1,sl:0,mu:1,hr:0,wx:0,cm:0};
+function gameCfg(m){G={as:m.as,ph:m.ph,sl:m.sl|0,mu:m.mu===undefined?1:m.mu,hr:m.hr|0,wx:m.wx|0,cm:m.cm|0};syncGame();}
+function syncGame(){[['g_as','as'],['g_ph','ph'],['g_sl','sl'],['g_mu','mu'],['g_hr','hr'],['g_wx','wx'],['g_cm','cm']].forEach(([id,k])=>
   $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v==String(G[k]))));}
-[['g_as','assist','as'],['g_ph','phys','ph'],['g_sl','scan','sl'],['g_mu','mus','mu']].forEach(([id,cmd,k])=>
+[['g_as','assist','as'],['g_ph','phys','ph'],['g_sl','scan','sl'],['g_mu','mus','mu'],['g_cm','cam','cm']].forEach(([id,cmd,k])=>
   $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;G[k]=+b.dataset.v;syncGame();send(cmd+','+b.dataset.v);}));
+// hora do dia e clima (Mp5): escolhidos antes da corrida
+['g_hr','g_wx'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);
+  G[id==='g_hr'?'hr':'wx']=+b.dataset.v;syncGame();send('amb,'+G.hr+','+G.wx);}));
+// camera (G8): troca com um toque; olhar para tras enquanto segura
+const CAMS=['ATRÁS','PARA-CHOQUE','DE CIMA'];
+$('camb').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.cm=(G.cm+1)%3;syncGame();send('cam,'+G.cm);toast('CÂMERA: '+CAMS[G.cm],'#0df');});
+(()=>{const b=$('lbk');let on=false;const set=v=>{if(v===on)return;on=v;b.classList.toggle('on',v);send('lb,'+(v?1:0));};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId);}catch(_){};set(true);});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,()=>set(false)));})();
 function ev(m){
   switch(m.e){
     case 'bank':vib([30,40,30]);flash('#3e5');toast('+'+m.v,'#ffd600');music.sting();break;
@@ -309,6 +327,8 @@ function ev(m){
     case 'clip':vib(35);toast('CLIP!','#3e5');break;
     case 'zone':if(m.v===0){vib(200);toast('ZONA FALHOU','#f55');}else{vib([30,30,30]);toast('ZONA '+stars(m.v-1),'#ffd600');}break;
     case 'star':toast('DESAFIO '+stars(m.v),'#ffd600');break;
+    case 'gutter':vib([12,18,12,18,12]);break;  // roda na valeta: trepida
+    case 'medal':{const t=m.v&3;if(t){vib(t===3?[40,40,40,40,90]:[40,40,40]);toast('GRAMPO '+(m.v>>2)+': '+['','BRONZE','PRATA','OURO'][t],['','#ff9a40','#dde','#ffd600'][t]);}break;}
     case 'finish':vib([100,60,100,60,200]);toast('FIM! '+m.v+' pts','#ffd600');break;
   }
 }
@@ -458,6 +478,11 @@ const music=(()=>{
     keys:(t,v,f,d)=>{tone(t,'sine',f,v,d,0.01,0.25);tone(t,'triangle',f*2,v*0.25,d*0.5,0.005,0.15);},
     pad:(t,v,f,d)=>{tone(t,'sawtooth',f*0.998,v*0.5,d,0.25,0.4,1400);tone(t,'sawtooth',f*1.003,v*0.5,d,0.25,0.4,1400);},
     arp:(t,v,f,d)=>tone(t,'square',f,v,Math.min(d,0.09),0.003,0.03,2600),
+    // metais de sintetizador (eurobeat): 2 serras desafinadas, filtro que abre no ataque
+    brass:(t,v,f,d)=>{const g=AC.createGain(),fl=AC.createBiquadFilter();fl.type='lowpass';fl.Q.value=2;
+      fl.frequency.setValueAtTime(500,t);fl.frequency.exponentialRampToValueAtTime(3200,t+0.04);fl.frequency.exponentialRampToValueAtTime(1300,t+0.25);
+      fl.connect(g).connect(musicGain);env(g,t,0.01,v,0.07,t+d*0.9);
+      [-7,7].forEach(c=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f*Math.pow(2,c/1200);o.connect(fl);o.start(t);o.stop(t+d+0.5);});},
     lead:(t,v,f,d,w)=>{if(w==='ssaw'){[-9,-3,3,9].forEach(c=>tone(t,'sawtooth',f*Math.pow(2,c/1200),v*0.35,d*0.95,0.01,0.08,3200));}
       else tone(t,w||'square',f,v,d*0.9,0.008,0.06,2400);},
   };

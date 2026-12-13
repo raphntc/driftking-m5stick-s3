@@ -36,9 +36,10 @@ struct PropInst {
 // a clipping point: on the inside of a curve
 struct ClipInst { int16_t seg; int8_t side; float x, z; };
 struct ZoneInst { int16_t from, to; const ZoneDef* def; };
+struct HairpinInst { int16_t seg; const HairpinDef* def; };
 
 struct Track {
-  static const int MAXP = 500;
+  static const int MAXP = 560;
   static const int MAXPROPS = 300;
   PropInst props[MAXPROPS];
   int nprops = 0;
@@ -49,6 +50,16 @@ struct Track {
   int n = 0;                  // number of centerline points (closed loop)
   V2 c[MAXP];                 // centerline
   V2 nrm[MAXP];               // left normal at each point
+  float h[MAXP];              // road height (Mp3), 0 on flat maps
+  float ws[MAXP];             // width scale (1 = the base widths)
+  int8_t bend[MAXP];          // side the road turns to: +1 left, -1 right, 0 straight
+  bool hilly = false, gutter = false;
+  HairpinInst hairpins[12];
+  int nhair = 0;
+  float halfWAt(int i) const { return halfW * ws[i]; }
+  float wallAt(int i) const { return wallOff * ws[i]; }
+  // height under a point of segment i at fraction t
+  float heightAt(int i, float t) const { return h[i] + (h[(i + 1) % n] - h[i]) * t; }
   float len = 0;              // total length (px)
   float halfW = 30;           // half asphalt width
   float curbW = 5;            // curb width
@@ -73,6 +84,7 @@ struct Car {
   float lat = 0;         // lateral offset to centerline
   float yawRate = 0;     // rad/s (physics 2.0)
   float ax = 0;          // smoothed longitudinal acceleration (weight transfer)
+  bool inGutter = false; // inside wheels in the touge gutter (Mp3b)
   float rearSlip = 0;    // rear axle slip angle (rad, abs)
   uint16_t color;
   // previous rear-wheel positions for skid marks
@@ -81,15 +93,15 @@ struct Car {
 };
 
 // ---------------------------------------------------------------- fx
-struct Skid { int16_t x1, y1, x2, y2; uint8_t grass; };
-struct Smoke { float x, y, vx, vy, life, r; uint8_t dirt; };
-struct Spark { float x, y, h, vx, vy, vh, life; };
+struct Skid { int16_t x1, y1, x2, y2; int16_t h; uint8_t grass; };
+struct Smoke { float x, y, vx, vy, life, r, g; uint8_t dirt; };
+struct Spark { float x, y, h, vx, vy, vh, life, g; };
 
 enum GameState : uint8_t { ST_TITLE = 0, ST_COUNTDOWN, ST_RACE, ST_PAUSED, ST_FINISH };
 
 // Events reported to the network layer (phone haptics / sounds).
 enum GameEvent : uint8_t {
-  EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP, EV_ZONE, EV_CLIP, EV_STAR
+  EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP, EV_ZONE, EV_CLIP, EV_STAR, EV_GUTTER, EV_MEDAL
 };
 
 struct NetStatus {            // filled by the main sketch, shown on screen
@@ -170,6 +182,19 @@ class Game {
   int trackIndex() const { return trackIdx; }
   int modeIndex() const { return modeIdx; }
   const TrackDef& trackInfo() const { return *trackDef; }
+  // Mp5: time of day (0 = the map's own, 1 day, 2 dusk, 3 night) and
+  // weather (0 dry, 1 rain, 2 fog). Rain: grip -25%, wet road.
+  void setAmbient(int tod, int weather);
+  int ambientTod() const { return todSel; }
+  int ambientWeather() const { return weatherSel; }
+  bool wet() const { return weatherSel == 1; }
+  const Theme& theme() const { return live; }
+  // G8: camera 0 chase, 1 bumper, 2 top-down; look back while held
+  enum { CAM_CHASE = 0, CAM_BUMPER, CAM_TOP, CAM_COUNT };
+  void setCamera(int m) { camMode = (uint8_t)(m < 0 || m >= CAM_COUNT ? 0 : m); }
+  int camera() const { return camMode; }
+  void setLookBack(bool on) { lookBack = on; }
+  bool lookingBack() const { return lookBack; }
   const ModeDef& modeInfo() const { return *modeDef; }
   int laps() const { return modeDef->laps; }
   void setHighScore(uint32_t h) { hiScore = h; }
@@ -221,8 +246,14 @@ class Game {
   float carSlip() const { return car.slip; }
   // drift zones / clips: stars of the last zone (0..3, -1 failed)
   int lastZoneStars() const { return zoneLastStars; }
+  float lastZonePts() const { return zoneLastPts; }
   int zonesCount() const { return zonesHit; }
   int clipsCount() const { return clipsHit; }
+  // touge hairpin medals: last one (0 none, 1 bronze, 2 silver, 3 gold) and its number
+  int lastMedalTier() const { return lastMedal; }
+  int lastMedalHairpin() const { return lastMedalNo; }
+  int goldMedals() const { int g = 0; for (int k = 0; k < track.nhair; k++) g += medalsBest[k] == 3; return g; }
+  bool inGutter() const { return car.inGutter; }
   // ghost (Drift Solo): the best run of this map+mode, kept by the app
   const GhostSample* ghostData(int& n, uint32_t& score) const { n = ghostN; score = ghostScore; return ghost; }
   void setGhost(const GhostSample* s, int n, uint32_t score);
@@ -242,6 +273,9 @@ class Game {
  private:
   void resetCar();
   void physics(Car& c, const Input& in, float dt, bool player);
+  void physicsModel(Car& c, const Input& in, float dt, bool player);
+  bool offRoad(const Car& c) const;
+  float groundAt(const V2& p, int seg) const;  // road height under a point near segment seg
   void physics2(Car& c, const Input& in, float dt, bool player);
   void wallsAndFx(Car& c, const Input& in, float dt, bool player);
   void scoring(float dt);
@@ -262,12 +296,19 @@ class Game {
 
   GameState st = ST_TITLE;
   const TrackDef* trackDef = nullptr;
+  Theme live{};                    // the map's theme with time of day and weather applied
+  uint8_t todSel = 0, weatherSel = 0;
+  float gripMul = 1.0f, sprayAcc = 0;
+  void buildAmbient();
   const ModeDef* modeDef = nullptr;
   int trackIdx = 0, modeIdx = 0;
   uint8_t physModel = 1, assistLvl = 1, quality = 2;
   Car car;
   V2 cam;                // (unused by 3D view, kept for look-ahead smoothing)
   float camYaw = 0;      // chase camera yaw (follows the direction of travel)
+  float camSway = 0;     // drift sway of the chase camera (smoothed slip angle)
+  uint8_t camMode = 0;
+  bool lookBack = false;
   CarPaint paint;
   int scrW = 240, scrH = 135;
 
@@ -299,10 +340,18 @@ class Game {
   int zoneActive = -1;
   float zonePts = 0, zoneCalm = 0;
   uint8_t zoneDone = 0, clipDone = 0;   // per lap, bit per zone / clip
+  uint16_t hairDone = 0;
+  int hairActive = -1;
+  float hairDeg = 0, hairKmh = 0;
+  int lastMedal = 0, lastMedalNo = 0;
+  uint8_t medalsBest[12] = {};
+  float gutterCool = 0;
   int8_t zoneStarsBest[4] = {};         // best stars of each zone this run
   void lineMarkers(float dt, bool drifting, float pts);
   bool ghostOn = false;
   CarPose ghostPose;
+  int ghostSeg = 2;
+  float ghostY = 0;
   GhostSample rec[GHOST_MAX];
   int recN = 0;
   float recT = 0;
@@ -311,6 +360,7 @@ class Game {
   bool ghostSaved = false;              // the app stores it and clears this
   int soloStars = -1;
   uint32_t ghostScore = 0;
+  float zoneLastPts = 0;
   int zoneLastStars = 0, zonesHit = 0, clipsHit = 0;
   int carIdx = 0;
   int attract = 0;

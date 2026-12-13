@@ -107,6 +107,62 @@ void lineDither(Canvas& g, int x0, int y0, int x1, int y1, uint16_t col, float a
   }
 }
 
+// G6: how fillConvex writes a span (solid, dithered see-through, or light added)
+namespace {
+int fillMode = 0;      // 0 solid, 1 dither, 2 add
+int fillLvl = 16;      // dither level 0..16
+int addR = 0, addG = 0, addB = 0;
+inline uint16_t addPix(uint16_t p) {
+  uint16_t c = dkPix(p);
+  int r = (c >> 11) + addR, g = ((c >> 5) & 63) + addG, b = (c & 31) + addB;
+  return dkPix((uint16_t)((r > 31 ? 31 : r) << 11 | (g > 63 ? 63 : g) << 5 | (b > 31 ? 31 : b)));
+}
+void setAdd(uint16_t col) { addR = col >> 11; addG = (col >> 5) & 63; addB = col & 31; }
+}  // namespace
+
+static void span(uint16_t* line, int a, int b, int y, uint16_t pc) {
+  if (fillMode == 0) { hspan(line + a, b - a, pc); return; }
+  if (fillMode == 1) {
+    const uint8_t* row = BAYER4[y & 3];
+    for (int x = a; x < b; x++) if (row[x & 3] < fillLvl) line[x] = pc;
+    return;
+  }
+  for (int x = a; x < b; x++) line[x] = addPix(line[x]);
+}
+
+bool fillPoly3DDither(Canvas& g, const Cam3D& cam, const Vec3* pts, int n, uint16_t col, float alpha) {
+  fillLvl = (int)(alpha * 16.0f + 0.5f);
+  if (fillLvl <= 0) return false;
+  fillMode = fillLvl >= 16 ? 0 : 1;
+  bool r = fillPoly3D(g, cam, pts, n, col);
+  fillMode = 0;
+  return r;
+}
+
+bool fillPoly3DAdd(Canvas& g, const Cam3D& cam, const Vec3* pts, int n, uint16_t light) {
+  setAdd(light);
+  fillMode = 2;
+  bool r = fillPoly3D(g, cam, pts, n, 0);
+  fillMode = 0;
+  return r;
+}
+
+void fillCircleAdd(Canvas& g, int cx, int cy, int r, uint16_t light) {
+  if (r < 1) return;
+  const int W = g.width(), H = g.height();
+  if (cx + r < 0 || cx - r >= W || cy + r < 0 || cy - r >= H) return;
+  setAdd(light);
+  uint16_t* buf = dkBuf(g);
+  int y0 = cy - r < 0 ? 0 : cy - r, y1 = cy + r >= H ? H - 1 : cy + r;
+  for (int y = y0; y <= y1; y++) {
+    int dy = y - cy;
+    int hw = (int)sqrtf((float)(r * r - dy * dy) + 0.5f);
+    int a = cx - hw < 0 ? 0 : cx - hw, b = cx + hw >= W ? W - 1 : cx + hw;
+    uint16_t* line = buf + y * W;
+    for (int x = a; x <= b; x++) line[x] = addPix(line[x]);
+  }
+}
+
 void fillConvex(Canvas& g, const float* sx, const float* sy, int n, uint16_t col) {
   if (n < 3) return;
   const int W = g.width(), H = g.height();
@@ -144,7 +200,7 @@ void fillConvex(Canvas& g, const float* sx, const float* sy, int n, uint16_t col
     int a = (int)ceilf(xl - 0.5f), b = (int)ceilf(xr - 0.5f);  // [a, b)
     if (a < 0) a = 0;
     if (b > W) b = W;
-    if (a < b) hspan(buf + y * W + a, b - a, pc);
+    if (a < b) span(buf + y * W, a, b, y, pc);
   }
 }
 

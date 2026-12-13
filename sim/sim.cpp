@@ -7,6 +7,7 @@
 #include <cmath>
 #include <string>
 #include <chrono>
+#include <ctime>
 #include <algorithm>
 
 static Game game;
@@ -40,10 +41,45 @@ static void dump(const char* dir, const char* name, const NetStatus& net) {
   fclose(f);
 }
 
+// ---- draw cost. Host timings drift with the load of the machine, so each
+// measured frame is timed next to a fixed reference frame (Por do Sol) and
+// the cost is given as a ratio of the two.
+static Game refGame;
+static double cpuMs(Game& g, const NetStatus& net) {
+  double e = 1e9;  // best of 3: ignores hiccups
+  for (int r = 0; r < 3; r++) {
+    timespec a, b;  // CPU time of this thread: other processes do not count
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
+    canvas.clearCalls();
+    g.render(canvas, net);
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
+    e = std::min(e, (b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) * 1e-6);
+  }
+  return e;
+}
+struct DrawCost {
+  double x = 0, ref = 0, worst = 0;
+  int n = 0;
+  void sample(const NetStatus& net) {
+    double e = cpuMs(game, net);
+    x += e; worst = std::max(worst, e); n++;
+    ref += cpuMs(refGame, net);
+  }
+  double ms() const { return n ? x / n : 0; }
+  double ratio() const { return ref > 0 ? x / ref : 0; }
+};
+static void initRef() {
+  refGame.begin(0);
+  refGame.setTrack(0);
+  refGame.start();
+  for (int i = 0; i < 120 * 26; i++) refGame.update(1 / 120.0f, refGame.demoInput());
+}
+
 int main(int argc, char** argv) {
   const char* out = argc > 1 ? argv[1] : "sim/out";
   int fails = 0;
   game.begin(12345);
+  initRef();
 
   // ---- 1. track sanity: non-adjacent parts of the track must not overlap
   const Track& t = game.track;
@@ -152,7 +188,7 @@ int main(int argc, char** argv) {
   // ---- 6. every map: overlap check, bot race, captures and drawing cost
   {
     printf("\nmaps:\n");
-    double baseMs = 0;
+    double baseRel = 0;
     int allClips = 0, starZones = 0;
     for (int k = 0; k < NUM_TRACKS; k++) {
       game.toTitle();
@@ -164,16 +200,19 @@ int main(int argc, char** argv) {
         for (int j = i + 1; j < tk.n; j++) {
           int d = std::min(j - i, tk.n - (j - i));
           if (d * 12 < 260) continue;
+          if (std::fabs(tk.h[i] - tk.h[j]) > 24) continue;  // different decks of a garage / bridge
           float dx = tk.c[i].x - tk.c[j].x, dy = tk.c[i].y - tk.c[j].y;
           md = std::min(md, std::sqrt(dx * dx + dy * dy));
         }
       if (md < 2 * tk.wallOff + 8) { printf("FAIL: %s overlaps itself (%.0f)\n", TRACKS[k].id, md); fails++; }
       game.start();
       float ts = 0;
-      int bk = 0, wp = 0, cr = 0, frames = 0, zonesDone = 0, clipsHit = 0;
-      double ms = 0, worst = 0;
+      int bk = 0, wp = 0, cr = 0, zonesDone = 0, clipsHit = 0;
+      DrawCost cost;
       bool shotA = false, shotB = false;
       std::string zs;  // zone results: 0 failed, 1..4 = 0..3 stars
+      std::string medals;  // hairpin medals: 0 none .. 3 gold
+      int gutters = 0;
       float clipMin[8];
       for (float& v : clipMin) v = 1e9f;
       while (game.state() != ST_FINISH && ts < 400) {
@@ -184,30 +223,29 @@ int main(int argc, char** argv) {
         if (ev & (1 << EV_BANK)) bk++;
         if (ev & (1 << EV_WIPE)) wp++;
         if (ev & (1 << EV_CRASH)) cr++;
-        if (ev & (1 << EV_ZONE)) { zonesDone++; zs += (char)('0' + game.lastZoneStars() + 1); }
+        if (ev & (1 << EV_ZONE)) { zonesDone++; zs += (char)('0' + game.lastZoneStars() + 1); if (getenv("ZPTS")) printf("    zone pts %.0f\n", game.lastZonePts()); }
         for (int q = 0; q < tk.nclips; q++) {
           const Car& cc = game.testCar();
           float fx = cc.pos.x + cosf(cc.heading) * 9 - tk.clips[q].x, fz = cc.pos.y + sinf(cc.heading) * 9 - tk.clips[q].z;
           clipMin[q] = std::min(clipMin[q], std::sqrt(fx * fx + fz * fz));
         }
         if (ev & (1 << EV_CLIP)) clipsHit++;
-        if (game.state() == ST_RACE && ((int)(ts * 120) % 24) == 0) {  // time 5 renders per second
-          auto t0 = std::chrono::high_resolution_clock::now();
-          canvas.clearCalls();
-          game.render(canvas, net);
-          double e = std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now() - t0).count();
-          ms += e; worst = std::max(worst, e); frames++;
-        }
+        if (ev & (1 << EV_MEDAL)) medals += (char)('0' + game.lastMedalTier());
+        if (ev & (1 << EV_GUTTER)) gutters++;
+        if (game.state() == ST_RACE && ((int)(ts * 120) % 24) == 0) cost.sample(net);  // 5 renders per second
         char nm[48];
         if (!shotA && ts > 22) { snprintf(nm, sizeof nm, "09_map_%s_a", TRACKS[k].id); dump(out, nm, net); shotA = true; }
         if (!shotB && ts > 58) { snprintf(nm, sizeof nm, "09_map_%s_b", TRACKS[k].id); dump(out, nm, net); shotB = true; }
       }
-      double avg = frames ? ms / frames : 0;
-      if (k == 0) baseMs = avg;
+      double avg = cost.ms(), worst = cost.worst, rel = cost.ratio();
+      if (k == 0) baseRel = rel;
       printf("  %-6s %3d pts %4.0f px, %3d objects | race %.1fs score %u banks %d wipes %d crashes %d zones %d clips %d | "
              "draw %.2f ms (x%.2f of Por do Sol), worst %.2f\n",
              TRACKS[k].id, tk.n, tk.len, tk.nprops, ts, game.score(), bk, wp, cr, zonesDone, clipsHit, avg,
-             baseMs > 0 ? avg / baseMs : 1.0, worst);
+             baseRel > 0 ? rel / baseRel : 1.0, worst);
+      if (tk.nhair) printf("         hairpin medals %s, gutter buzzes %d\n", medals.c_str(), gutters);
+      if (tk.nhair && (int)medals.size() < tk.nhair * 3) { printf("FAIL: hairpin medals missing on %s\n", TRACKS[k].id); fails++; }
+      if (tk.gutter && gutters == 0) { printf("FAIL: the gutter is never used on %s\n", TRACKS[k].id); fails++; }
       printf("         zone results %s, closest pass to each clip:", zs.c_str());
       for (int q = 0; q < tk.nclips; q++) printf(" %.0f", clipMin[q]);
       printf("\n");
@@ -215,10 +253,154 @@ int main(int argc, char** argv) {
       allClips += clipsHit;
       if (zs.find_first_of("234") != std::string::npos) starZones++;
       if (bk == 0) { printf("FAIL: no drift banked on %s\n", TRACKS[k].id); fails++; }
-      if (baseMs > 0 && avg > baseMs * 1.6) { printf("FAIL: %s is too heavy to draw\n", TRACKS[k].id); fails++; }
+      if (baseRel > 0 && rel > baseRel * 1.6) { printf("FAIL: %s is too heavy to draw\n", TRACKS[k].id); fails++; }
     }
     if (allClips == 0) { printf("FAIL: the bot never hit a clipping point\n"); fails++; }
     if (starZones < NUM_TRACKS / 2) { printf("FAIL: drift zones give no stars on most maps\n"); fails++; }
+    game.toTitle();
+    game.setTrack(0);
+  }
+
+  // ---- 6b. Mp5 / G6: time of day and weather. The same map at 4 hours,
+  // rain and fog; Monte Kiri at night in the rain must stay cheap to draw.
+  {
+    struct Amb { const char* id; int tod, weather; };
+    static const Amb AMB[] = {{"sol", 1, 0}, {"sol", 2, 0}, {"sol", 3, 0}, {"sol", 0, 1}, {"sol", 0, 2},
+                              {"orla", 3, 1}, {"neon", 0, 1}, {"kiri", 3, 1}, {"kiri", 1, 2}, {"zigue", 2, 1}};
+    double ambBase = 0;
+    for (const Amb& a : AMB) {
+      int k = 0;
+      while (k < NUM_TRACKS && strcmp(TRACKS[k].id, a.id) != 0) k++;
+      game.toTitle();
+      game.setTrack(k);
+      game.setMode(0);
+      game.setAmbient(a.tod, a.weather);
+      game.start();
+      float ts = 0;
+      DrawCost cost;
+      int laps0 = 0;
+      bool shot = false;
+      while (game.state() != ST_FINISH && ts < 75) {
+        Input in = game.demoInput();
+        game.update(dt, in);
+        ts += dt;
+        if (game.state() == ST_RACE && game.lap() <= 1 && ((int)(ts * 120) % 24) == 0) cost.sample(net);
+        if (game.lap() > 1) laps0++;
+        if (!shot && ts > 24) {
+          char nm[48];
+          snprintf(nm, sizeof nm, "10_amb_%s_%d%d", a.id, a.tod, a.weather);
+          dump(out, nm, net);
+          shot = true;
+        }
+      }
+      double avg = cost.ms(), rel = cost.ratio();
+      if (ambBase == 0) ambBase = rel;  // Por do Sol by day, first lap
+      printf("  amb %-5s hour %d weather %d: draw %.2f ms (x%.2f), lap 1 %s\n", a.id, a.tod, a.weather, avg,
+             rel / ambBase, laps0 ? "done" : "NOT done");
+      if (rel > ambBase * 1.6) { printf("FAIL: %s hour %d weather %d is too heavy to draw\n", a.id, a.tod, a.weather); fails++; }
+      if (!laps0) { printf("FAIL: bot did not finish lap 1 on %s hour %d weather %d\n", a.id, a.tod, a.weather); fails++; }
+    }
+    game.setAmbient(0, 0);
+    game.toTitle();
+    game.setTrack(0);
+  }
+
+  // ---- 6d. Mp3 slopes and Mp5 rain physics
+  {
+    auto toRace = [&](int k, int tod, int wx) {
+      game.toTitle();
+      game.setTrack(k);
+      game.setMode(0);
+      game.setAmbient(tod, wx);
+      game.start();
+      for (int i = 0; i < 120 * 5 && game.state() != ST_RACE; i++) game.update(dt, Input());
+    };
+    int kiri = 0;
+    while (kiri < NUM_TRACKS && strcmp(TRACKS[kiri].id, "kiri") != 0) kiri++;
+    // a car let go on the steepest part of Monte Kiri rolls downhill
+    toRace(kiri, 0, 0);
+    const Track& tk = game.track;
+    int steep = 0;
+    float worst = 0;
+    for (int i = 0; i < tk.n; i++) {
+      int j = (i + 4) % tk.n;
+      float run = std::sqrt((tk.c[j].x - tk.c[i].x) * (tk.c[j].x - tk.c[i].x) + (tk.c[j].y - tk.c[i].y) * (tk.c[j].y - tk.c[i].y));
+      float g = (tk.h[j] - tk.h[i]) / (run > 1 ? run : 1);
+      if (g < worst) { worst = g; steep = i; }
+    }
+    auto roll = [&](bool uphill) {
+      Car& c = game.testCar();
+      int j = (steep + 2) % tk.n;
+      V2 d = tk.c[(steep + 4) % tk.n] - tk.c[steep];
+      c.pos = tk.c[j];
+      c.heading = atan2f(d.y, d.x) + (uphill ? 3.14159f : 0);
+      c.vel = V2(0, 0);
+      c.yawRate = 0;
+      c.seg = j;
+      for (int i = 0; i < 120 * 2; i++) game.update(dt, Input());
+      V2 f(cosf(c.heading), sinf(c.heading));
+      return c.vel.x * f.x + c.vel.y * f.y;  // forward speed
+    };
+    float down = roll(false), up = roll(true);
+    printf("slope: steepest %.0f%% at %d, let go 2 s facing down %.1f, facing up %.1f px/s\n", -worst * 100, steep, down, up);
+    if (worst > -0.05f) { printf("FAIL: Monte Kiri has no real slope\n"); fails++; }
+    if (!(down > 8 && up < -8)) { printf("FAIL: the slope does not pull the car downhill\n"); fails++; }
+    // rain: the same steering at the same speed slides more
+    auto slide = [&](int wx) {
+      toRace(0, 0, wx);
+      Car& c = game.testCar();
+      int j = 5;
+      V2 d = game.track.c[j + 1] - game.track.c[j];
+      c.pos = game.track.c[j];
+      c.heading = atan2f(d.y, d.x);
+      c.vel = V2(cosf(c.heading), sinf(c.heading)) * 160.0f;
+      c.yawRate = 0;
+      c.seg = j;
+      float mx = 0;
+      Input in;
+      in.steer = 1;
+      in.throttle = 0.6f;
+      for (int i = 0; i < 60; i++) { game.update(dt, in); mx = std::max(mx, game.testCar().slip); }
+      return mx;
+    };
+    float dry = slide(0), wet = slide(1);
+    printf("rain: max slip in the same turn dry %.1f deg, wet %.1f deg\n", dry * 57.3f, wet * 57.3f);
+    if (!(wet > dry * 1.1f)) { printf("FAIL: rain does not make the car slide more\n"); fails++; }
+    game.setAmbient(0, 0);
+    game.toTitle();
+    game.setTrack(0);
+  }
+
+  // ---- 6c. G8 cameras: chase, bumper, top-down, each also looking back
+  {
+    static const char* CAMS[] = {"chase", "bumper", "top"};
+    for (int k : {0, 5}) {
+      game.toTitle();
+      game.setTrack(k);
+      game.setMode(0);
+      game.start();
+      for (int i = 0; i < 120 * 30; i++) game.update(dt, game.demoInput());
+      for (int cm = 0; cm < Game::CAM_COUNT; cm++)
+        for (int lb = 0; lb < 2; lb++) {
+          game.setCamera(cm);
+          game.setLookBack(lb);
+          char nm[48];
+          snprintf(nm, sizeof nm, "11_cam_%s_%s%s", TRACKS[k].id, CAMS[cm], lb ? "_back" : "");
+          dump(out, nm, net);
+        }
+      // every camera must keep the cost of the chase camera (+40%)
+      game.setLookBack(false);
+      double base = 0;
+      for (int cm = 0; cm < Game::CAM_COUNT; cm++) {
+        game.setCamera(cm);
+        DrawCost cost;
+        for (int i = 0; i < 40; i++) { for (int u = 0; u < 12; u++) game.update(dt, game.demoInput()); cost.sample(net); }
+        if (cm == 0) base = cost.ratio();
+        printf("  camera %-6s on %-5s: x%.2f of chase\n", CAMS[cm], TRACKS[k].id, cost.ratio() / base);
+        if (cost.ratio() > base * 1.4) { printf("FAIL: camera %s too heavy\n", CAMS[cm]); fails++; }
+      }
+      game.setCamera(0);
+    }
     game.toTitle();
     game.setTrack(0);
   }

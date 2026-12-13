@@ -317,6 +317,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
       break;
     case WStype_DISCONNECTED:
       controllers = ws.connectedClients();
+      game.setLookBack(false);
       break;
     case WStype_TEXT: {
       char buf[48];
@@ -363,6 +364,22 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         prefs.putBool("mus", musicM5);
         sendConfig();
       }
+      else if (strncmp(buf, "amb,", 4) == 0) {  // amb,<hora 0..3>,<clima 0..2> (Mp5)
+        int h = 0, w = 0;
+        if (sscanf(buf, "amb,%d,%d", &h, &w) == 2 && game.state() != ST_RACE && game.state() != ST_COUNTDOWN &&
+            game.state() != ST_PAUSED) {
+          game.setAmbient(h, w);
+          prefs.putUChar("hr", game.ambientTod());
+          prefs.putUChar("wx", game.ambientWeather());
+        }
+        sendConfig();
+      }
+      else if (strncmp(buf, "cam,", 4) == 0) {  // camera: 0 perseguicao, 1 para-choque, 2 de cima (G8)
+        game.setCamera(atoi(buf + 4));
+        prefs.putUChar("cam", game.camera());
+        sendConfig();
+      }
+      else if (strncmp(buf, "lb,", 3) == 0) game.setLookBack(buf[3] == '1');  // olhar para tras (segurando)
       else if (strncmp(buf, "phys,", 5) == 0) {  // fisica: 0 classica, 1 = 2.0 (teste A/B)
         game.setPhysics(atoi(buf + 5));
         prefs.putUChar("phys", game.physics());
@@ -405,9 +422,11 @@ static void sendPerf() {
 
 // ajudas e fisica atuais (o celular mostra no menu)
 static void sendConfig() {
-  char buf[64];
-  int n = snprintf(buf, sizeof(buf), "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f,\"sl\":%d,\"mu\":%d}", game.assist(),
-                   game.physics(), game.assistPointMul(), game.scanlineFx ? 1 : 0, musicM5 ? 1 : 0);
+  char buf[128];
+  int n = snprintf(buf, sizeof(buf),
+                   "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f,\"sl\":%d,\"mu\":%d,\"hr\":%d,\"wx\":%d,\"cm\":%d}",
+                   game.assist(), game.physics(), game.assistPointMul(), game.scanlineFx ? 1 : 0, musicM5 ? 1 : 0,
+                   game.ambientTod(), game.ambientWeather(), game.camera());
   ws.broadcastTXT(buf, n);
 }
 
@@ -524,6 +543,12 @@ static void handleEvents() {
     else beep(1047 + z * 262, 120);
     sendEvent("zone", (uint32_t)(z + 1));  // 0 = falhou, 1..4 = 0..3 estrelas
   }
+  if (ev & (1 << EV_GUTTER)) sendEvent("gutter", 0);  // valeta: o celular treme
+  if (ev & (1 << EV_MEDAL)) {  // medalha do grampo: v = grampo*4 + (0 nada .. 3 ouro)
+    int m = game.lastMedalTier();
+    if (m > 0) beep(784 + m * 262, 90);
+    sendEvent("medal", (uint32_t)(game.lastMedalHairpin() * 4 + m));
+  }
   if (ev & (1 << EV_STAR)) {
     sendEvent("star", game.runStars());
     saveStars();
@@ -592,6 +617,8 @@ static void bootSequence() {
   game.setTrack(prefs.getUChar("trk", 0));
   game.setMode(prefs.getUChar("mod", 0));
   game.setCar(prefs.getUChar("car", 0));
+  game.setAmbient(prefs.getUChar("hr", 0), prefs.getUChar("wx", 0));
+  game.setCamera(prefs.getUChar("cam", 0));
   game.scanlineFx = prefs.getBool("scan", false);
   musicM5 = prefs.getBool("mus", true);
   chip.begin(chipTone);

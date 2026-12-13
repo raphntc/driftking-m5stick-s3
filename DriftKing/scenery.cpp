@@ -2,6 +2,49 @@
 #include "game.h"
 
 // ---------------------------------------------------------------- sprites
+static const TCol CEDAR_COLS[] = {{24, 64, 40}, {40, 92, 56}, {70, 50, 34}};
+const Sprite SPR_CEDAR = {9, 22,
+  "....g...."
+  "...gGg..."
+  "...gGg..."
+  "..gGGGg.."
+  "...gGg..."
+  "..gGGGg.."
+  ".gGGgGGg."
+  "..gGGGg.."
+  ".gGGgGGg."
+  "gGGGgGGGg"
+  "..gGGGg.."
+  ".gGGgGGg."
+  "gGGGgGGGg"
+  "gGgGgGgGg"
+  ".gGGgGGg."
+  "gGGGgGGGg"
+  "GGgGgGgGG"
+  "gGGGgGGGg"
+  "....b...."
+  "....b...."
+  "....b...."
+  "....b....",
+  "gGb", CEDAR_COLS};
+// yellow curve sign with a black chevron (touge)
+static const TCol SIGN_COLS[] = {{255, 206, 0}, {20, 20, 20}, {120, 120, 126}};
+const Sprite SPR_SIGN = {9, 13,
+  "KKKKKKKKK"
+  "KyyyyyyyK"
+  "KyyKKyyyK"
+  "KyyyKKyyK"
+  "KyyyyKKyK"
+  "KyyyKKyyK"
+  "KyyKKyyyK"
+  "KyyyyyyyK"
+  "KKKKKKKKK"
+  "....p...."
+  "....p...."
+  "....p...."
+  "....p....",
+  "yKp", SIGN_COLS};
+
 static const TCol PALM_COLS[] = {{46, 140, 70}, {96, 190, 90}, {120, 84, 50}, {84, 58, 36}, {150, 110, 60}};
 const Sprite SPR_PALM = {13, 24,
   "...GG....GG.."
@@ -121,6 +164,7 @@ float propRadius(uint8_t kind) {
     case PROP_BUILDING: return 30;
     case PROP_CONTAINERS: return 18;
     case PROP_TOWER: return 20;
+    case PROP_PILLAR: return 8;
     default: return 10;
   }
 }
@@ -224,6 +268,34 @@ void drawProp(Canvas& g, const Cam3D& c, const Fog& fog, const PropInst& p, cons
         line3D(g, c, b[i], top, k);
         line3D(g, c, b[i], b[(i + 1) & 3], k);
       }
+      break;
+    }
+    case PROP_CEDAR: {
+      Vec3 b = c.toCam(Vec3{p.x, 0, p.z});
+      drawSprite(g, c, SPR_CEDAR, b, 34.0f + (p.var & 15), fog);
+      break;
+    }
+    case PROP_SIGN: {
+      Vec3 b = c.toCam(Vec3{p.x, 0, p.z});
+      drawSprite(g, c, SPR_SIGN, b, 9.0f, fog);
+      break;
+    }
+    case PROP_PILLAR: {
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 7, 7, 0, 3, TCol{230, 190, 40}, sun, false);
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 7, 7, 3, 30, TCol{150, 150, 156}, sun, false);
+      break;
+    }
+    case PROP_VENDING: {
+      // vending machine: a white box whose front glows (a cheap point of light at night)
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 6, 4, 0, 9, TCol{226, 230, 236}, sun);
+      float nx = -p.tz, nz = p.tx;
+      float side = ((c.pos.x - p.x) * nx + (c.pos.z - p.z) * nz) > 0 ? 1.0f : -1.0f;
+      Vec3 q[4] = {c.toCam(Vec3{p.x + nx * 2.1f * side - p.tx * 2.4f, 2, p.z + nz * 2.1f * side - p.tz * 2.4f}),
+                   c.toCam(Vec3{p.x + nx * 2.1f * side + p.tx * 2.4f, 2, p.z + nz * 2.1f * side + p.tz * 2.4f}),
+                   c.toCam(Vec3{p.x + nx * 2.1f * side + p.tx * 2.4f, 8, p.z + nz * 2.1f * side + p.tz * 2.4f}),
+                   c.toCam(Vec3{p.x + nx * 2.1f * side - p.tx * 2.4f, 8, p.z + nz * 2.1f * side - p.tz * 2.4f})};
+      TCol l = (p.var & 1) ? TCol{120, 220, 255} : TCol{255, 240, 170};
+      fillPoly3D(g, c, q, 4, RGB((int)l.r, (int)l.g, (int)l.b));
       break;
     }
     default:

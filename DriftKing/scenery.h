@@ -11,7 +11,7 @@ struct Sprite {
   const char* keys;      // palette keys
   const TCol* cols;      // palette colours (same order as keys)
 };
-extern const Sprite SPR_PALM, SPR_CONE;
+extern const Sprite SPR_PALM, SPR_CONE, SPR_CEDAR, SPR_SIGN;
 
 // draws `spr` standing on the camera-space point `base`, `worldH` tall
 void drawSprite(Canvas& g, const Cam3D& c, const Sprite& spr, const Vec3& base, float worldH, const Fog& fog);
