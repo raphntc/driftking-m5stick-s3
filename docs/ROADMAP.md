@@ -46,7 +46,7 @@ Cada mapa tem um tema visual e um jeito diferente de dirigir. Todos usam o
 mesmo renderizador, só mudam dados e cores.
 
 > **Plano detalhado em [MAPAS.md](MAPAS.md):** regiões (Porto Brasa, Serra,
-> Interior, Fora do comum), **trânsito** com raspões, hora do dia e clima,
+> Touge japonês, Interior, Fora do comum), **trânsito** com raspões, hora do dia e clima,
 > eventos vivos (trem, ponte, apagão), Quarto Gigante, Pista do Dia e Sua Rua (GPX).
 
 | Mapa | Tema | Jogabilidade |

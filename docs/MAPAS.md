@@ -1,7 +1,7 @@
 # DRIFT KING — Plano de mapas e cenários
 
 **Objetivo:** cada mapa precisa **mudar o jeito de dirigir**, não só as cores.
-Os mapas ficam agrupados em **regiões** (cidades), com **trânsito**, **hora do
+Os mapas ficam agrupados em **regiões** (cidades, serra, interior e as **montanhas do Japão**), com **trânsito**, **hora do
 dia**, **clima** e **eventos vivos** (trem cruzando, ponte subindo, apagão).
 Também há ideias fora do comum: pista nova todo dia, pista feita a partir da
 sua rota real e um carro de brinquedo num quarto gigante.
@@ -34,7 +34,58 @@ A cidade principal da carreira, com trânsito na maioria das pistas.
 | **Serra na Neblina** | a mesma serra à noite com neblina | neblina perto (enxerga ~80 m); os olhos de gato da pista mostram a curva |
 | **Túnel e Viaduto** | túneis escuros e um viaduto alto | entrar no túnel muda a luz e o eco do motor; vento lateral no viaduto |
 
-### 🏜️ Região 3 — Interior
+### 🗻 Região 3 — Touge (montanhas do Japão)
+
+*Touge* (峠, "passo de montanha") é o nome das estradas de serra japonesas onde
+a cultura do drift nasceu, nos anos 70 e 80. Os mapas abaixo são **originais**,
+**inspirados** em estradas reais famosas: o traçado e o clima lembram o lugar,
+mas os nomes, as curvas e o cenário são nossos.
+
+| Mapa (nosso) | Inspiração real | Cenário | O que muda na direção |
+|---|---|---|---|
+| **Monte Kiri** | **Monte Haruna** (Gunma): a montanha que inspirou o "Akina" dos mangás de drift | lago vulcânico no topo, cedros altos, guard‑rail branco, máquinas de bebida iluminadas no estacionamento | descida noturna com **5 grampos seguidos** no meio; **valeta** de concreto na beira das curvas (ver mecânica abaixo) |
+| **Iroha Duplo** | **Irohazaka** (Nikko): 2 estradas de mão única com 48 grampos, cada um com uma placa | floresta de outono (folhas vermelhas e amarelas), cachoeira, mirante | **2 pistas**: a de **descida** (mais fechada) e a de **subida**; cada grampo tem uma **placa numerada de 1 a 48** e vale uma medalha |
+| **Turnpike** | **Hakone Turnpike**: asfalto liso, curvas rápidas e longas | serra aberta, **vulcão nevado** ao fundo, céu limpo ao amanhecer | o touge **mais rápido**: drifts em alta velocidade, pouca margem; ótimo para Time Attack |
+| **Sete Curvas** | **Hakone Nanamagari** ("sete curvas"), apontado como berço do drift | grampos empilhados na encosta, muro de pedra, ponte em curva | sprint curto com **7 grampos em escada** e muito desnível; recorde em segundos |
+| **Passo Velho** | **Passo de Usui** (Gunma): estrada antiga, rota desde o século VIII, com curvas numeradas | estrada estreita e antiga, musgo, bambuzal, lanternas de pedra, ponte de arcos | **dezenas de curvas curtas numeradas** (placa "C‑1, C‑2…"); estreito: punir erro, premiar ritmo |
+
+#### Cara de touge japonês (elementos de cenário)
+- **Placas amarelas de curva** com setas e **espelhos convexos laranja** nos
+  grampos.
+- **Guard‑rail branco** e muro de concreto do lado da montanha; **valetas** na
+  beira.
+- **Máquinas de bebida** brilhando no escuro (ponto de luz barato e muito
+  "Japão").
+- Cedros e bambus como objetos low‑poly; **lanternas de pedra**; portal de
+  madeira na entrada de um templo (só cenário de fundo).
+- **Estações:** outono (folhas vermelhas), inverno (neve na beira), verão à
+  noite (vaga‑lumes como partículas) e neblina de madrugada.
+- **Estacionamento do topo:** encontro noturno de carros. Vira a **tela de
+  escolha** da região, com os carros parados e os faróis acesos.
+
+#### Mecânicas próprias do touge
+| Mecânica | Como funciona |
+|---|---|
+| **Descida × subida** | a mesma serra nos dois sentidos: na **descida** o peso acelera e os freios sofrem; na **subida** o motor importa mais |
+| **Batalha de touge** (gato e rato) | 2 carros: o **líder** sai na frente e o **perseguidor** tenta grudar. O perseguidor vence se **ultrapassar** ou se terminar a menos de 1 s; o líder vence se **abrir 3 s**. Depois os dois trocam de posição |
+| **Valeta** | a roda de dentro na valeta "segura" a curva: mais velocidade no grampo, mas a carroceria trepida e o combo de drift não sobe ali (é técnica, não estilo) |
+| **Medalhas de grampo** | cada grampo tem meta de ângulo e velocidade; 48 medalhas no Iroha Duplo |
+| **Só faróis** | à noite, a pista fica quase sem luz: os faróis e os olhos de gato mostram o caminho, e os faróis do rival aparecem no retrovisor (aviso no celular) |
+| **Placa de curva no HUD** | o número da próxima curva e a seta aparecem no celular, como um navegador de rali |
+
+#### Técnico
+- Usa o `y` (altura) por ponto da Mp3: **descidas fortes** e grampos em
+  "escada" (pontos de controle bem próximos e com desnível).
+- Grampo de 180° com 30–40 de raio exige o reamostrador mais fino nas curvas
+  (mais pontos onde a curvatura é alta).
+- **Iroha Duplo** = 2 `TrackDef` sprint (`loop = false`) que compartilham o
+  cenário.
+- **Valeta**: nova `surface` na borda interna, com aderência lateral maior e
+  vibração.
+- Paleta noturna com névoa azulada e pontos de luz (máquinas e postes) para
+  ficar bonito sem muitos polígonos.
+
+### 🏜️ Região 4 — Interior
 
 | Mapa | Cenário | O que muda |
 |---|---|---|
@@ -44,7 +95,7 @@ A cidade principal da carreira, com trânsito na maioria das pistas.
 | **Deserto** | canyon, dunas | pista larga, fora dela é areia (escorrega, mas não zera o combo) |
 | **Lago Congelado** | lago de gelo, pinheiros, neve | aderência mínima: drift fácil, difícil controlar |
 
-### ✨ Região 4 — Fora do comum
+### ✨ Região 5 — Fora do comum
 
 | Mapa | Ideia | Por que é legal |
 |---|---|---|
@@ -178,7 +229,8 @@ struct TrackDef {
 | Região | Rivais (CARREIRA.md) |
 |---|---|
 | Porto Brasa | #10 Duda (Orla), #8 Barbosa (Porto), #6 Theo (Centro), #1 O Rei (Cidade Neon) |
-| Serra | #7 Iara (Zigue‑Zague), #4 Kenji (Serra na Neblina) |
+| Serra | #7 Iara (Zigue‑Zague) |
+| Touge | #4 Kenji (Monte Kiri, batalha de touge na descida); Iroha Duplo, Turnpike, Sete Curvas e Passo Velho liberados ao vencer o Kenji |
 | Interior | #5 Nina (Deserto), #3 Tom (Aeroporto), #2 Rex (Lago Congelado) |
 | Fora do comum | #9 Mika (Festival); Pista do Dia e Sua Rua no pós‑jogo |
 
@@ -194,6 +246,7 @@ Grade Neon são bônus por estrelas.
 | Mp1 | `TrackDef` + `Theme` com os dados de hoje; escolher o mapa pelo celular | o Pôr do Sol sai idêntico pelo novo formato |
 | Mp2 | Objetos de cenário + 3 temas novos (**Orla**, **Porto**, **Grade Neon**) | 3 mapas jogáveis e medidos no simulador |
 | Mp3 | Altura e largura por ponto: **Zigue‑Zague**, **Garagem Espiral** | subir e descer com a física da inclinação |
+| Mp3b | **Touge:** Monte Kiri + batalha de touge (gato e rato) + valeta | descer o Monte Kiri à noite contra a IA |
 | Mp4 | **Trânsito** + raspões + modo Hora do Rush | Orla com trânsito sem cair o FPS |
 | Mp5 | Hora do dia, faróis à noite, chuva e neblina | mesma pista em 4 horários |
 | Mp6 | Centro com semáforos + Sprint A→B + atalhos | — |
@@ -201,6 +254,18 @@ Grade Neon são bônus por estrelas.
 | Mp8 | **Quarto Gigante** e Festival | — |
 | Mp9 | **Pista do Dia** (gerador com semente) | 365 sementes passam no teste de pista válida |
 | Mp10 | **Sua Rua** (GPX) + editor de pista no navegador | importar uma rota real e correr nela |
+
+## Fontes (touge)
+
+- [Monte Haruna / "Akina" e as estradas de touge (Samurai Car Japan)](https://samuraicarjapanjdm.jp/mount-akina-drifting-initial-d-touge-guide/)
+- [Irohazaka Winding Road (japan-guide)](https://japan-guide.com/e/e3816.html)
+- [Iroha‑zaka Road (MLIT, governo do Japão)](https://www.mlit.go.jp/tagengo-db/en/R2-00023.html)
+- [Nikko's Irohazaka Sightseeing Road (Japan Travel)](https://www.japan.travel/en/japans-local-treasures/nikkos-irohazaka-sightseeing-road)
+- [Usui Pass (Wikipedia)](https://en.wikipedia.com/wiki/Usui_Pass)
+- [Best Japanese roads to drive or drift (DMARGE)](https://www.dmarge.com/?p=75080)
+- [Hakone Turnpike (Detour)](https://detour-roadtrips.com/home/detour-61-hakone-turnpike-japan)
+- [Touge driving (The Apex)](https://apex.custodian.club/touge-driving/)
+- [Japan mountain passes (Japan Royal Service)](https://japanroyalservice.com/blog/japan-luxury-driving-tours-mountain-passes)
 
 **Ordem sugerida:** Mp1 → Mp2 → Mp4. Com 3 mapas novos e o trânsito na Orla, o
 jogo já ganha outra cara.

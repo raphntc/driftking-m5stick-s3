@@ -218,7 +218,7 @@ de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)
 | Próximo | O que vem |
 |---|---|
 | 🧱 Fundação | pista como dado, vários carros, modos, menus no celular, saves, desempenho |
-| 🗺️ Mapas | 4 regiões (cidade costeira, serra, interior, fora do comum), **trânsito**, clima e hora do dia, eventos vivos, Pista do Dia e pista da sua rota GPX ([MAPAS.md](docs/MAPAS.md)) |
+| 🗺️ Mapas | 5 regiões (cidade costeira, serra, **touge japonês**, interior, fora do comum), **trânsito**, clima e hora do dia, eventos vivos, Pista do Dia e pista da sua rota GPX ([MAPAS.md](docs/MAPAS.md)) |
 | 🎮 Modos | Drift Solo com fantasma, Time Attack, Corrida, Batalha tandem, Carreira |
 | 🤖 Adversários | IA com linha de corrida, personalidade, ultrapassagem e drift em dupla |
 | 🏆 Carreira | Lista dos Reis: 10 rivais, vencer o rival dá o carro dele, garagem e peças |

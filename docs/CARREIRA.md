@@ -60,7 +60,7 @@ limitar a classe.
 | 7 | **Iara Vento** | mestre de tandem, cola no para‑choque | Serra | Tandem · Tandem · Corrida | Lince SX | C |
 | 6 | **Theo "Professor" Lange** | técnico, linha perfeita, odeia erro | Cidade Neon | Juiz (competição) · Tandem | Toro E3 | B |
 | 5 | **Nina Raio** | agressiva na reta, usa nitro no limite | Deserto | Corrida com nitro · Pressão | Kumo R | B |
-| 4 | **Kenji Mori** | lenda da serra, à noite, sem errar | Serra | Pressão · Tandem · Pressão | Raijin 7 | A |
+| 4 | **Kenji Mori** | lenda do touge, desce à noite sem errar | Monte Kiri (touge) | Batalha de touge (descida) · Tandem · Pressão | Raijin 7 | A |
 | 3 | **Tom "Orca"** | velocidade pura, defende posição | Porto | Corrida · Corrida · Drift Attack | Orca 4 | A |
 | 2 | **Rex Bisão** | força bruta, fumaça infinita | Gelo | Drift Attack · Pressão · Corrida | Bisão GT | S |
 | 1 | **O Rei** | completo; muda de estilo a cada rodada | Cidade Neon | Corrida · Tandem · Pressão (melhor de 3) | Fera V8 | S |
@@ -77,7 +77,7 @@ Você começa com o **Pardal R** (classe D), um hatch leve de tração traseira.
 | 7 | 4.000 | 10 s de proximidade em tandem contra o fantasma; 3 transições num combo |
 | 6 | 6.500 | nota de juiz ≥ 70; acertar 5 clipping points seguidos |
 | 5 | 9.000 | vencer usando nitro 3 vezes; 1 drift de 300 m no Deserto |
-| 4 | 13.000 | 20.000 pontos numa descida da Serra à noite |
+| 4 | 13.000 | 20.000 pontos numa descida do Monte Kiri à noite |
 | 3 | 18.000 | vencer 3 corridas de classe A |
 | 2 | 24.000 | combo ×8 no Gelo; vencer uma pressão sem perder 50% da barra |
 | 1 | 32.000 | todos os rivais vencidos; 30 estrelas no total |
