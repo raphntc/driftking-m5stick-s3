@@ -258,9 +258,9 @@ void LoadingScreen::render(Canvas& g, float t, float progress, const char* statu
   // dramatic 3/4 front view, slowly swinging like a held drift
   yaw = -0.80f - 0.30f * sinf(t * 0.55f);
   roll = -0.06f + 0.015f * sinf(t * 1.7f);
-  cx = w * 0.58f;
-  cy = h * 0.55f;
-  focal = w * 0.72f;
+  cx = w * fcx;
+  cy = h * fcy;
+  focal = w * ffocal;
   groundY = (int)(cy - focal * (camH - 0.45f) / camD);
 
   drawBackground(g, t, groundY);
