@@ -57,12 +57,12 @@ jobs:
           path: |
             ~/.arduino15
             ~/Arduino/libraries
-          key: arduino-esp32-3.3.4-m5-0.3.1
+          key: arduino-esp32-3.3.4-m5-0.3.1-ws-2.7.2
       - name: Núcleo ESP32 e bibliotecas
         run: |
           arduino-cli core update-index --additional-urls "$ESP32_INDEX"
           arduino-cli core install esp32:esp32@3.3.4 --additional-urls "$ESP32_INDEX"
-          arduino-cli lib install "M5Unified@0.3.1" "M5GFX@0.3.1" "WebSockets@2.7.3"
+          arduino-cli lib install "M5Unified@0.3.1" "M5GFX@0.3.1" "WebSockets@2.7.2"
       - name: Compilar
         run: arduino-cli compile --fqbn "$FQBN" --output-dir build DriftKing
       - uses: actions/upload-artifact@v4

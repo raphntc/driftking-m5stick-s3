@@ -17,7 +17,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/vibrate/.test(m.text())) errs.push(m.text()); });
-  await p.goto('http://127.0.0.1:8080/');
+  await p.goto('http://127.0.0.1:8080/?ws=8081');
   await p.waitForTimeout(900);
   const box = id => p.locator('#' + id).boundingBox();
   const gas = await box('gas'), st = await box('steer'), hb = await box('hb'), brk = await box('brk');

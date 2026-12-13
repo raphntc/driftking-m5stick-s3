@@ -144,12 +144,13 @@ const S={steer:0,thr:0,brk:0,hb:0};
 let raw=0,touching=false;          // valor cru do volante (-1..1) e dedo no volante?
 let ws=null,mode='touch',lastState=-1,tiltSeen=0,tiltRaw=0;
 const host=location.hostname||'192.168.4.1';
+const wsPort=new URLSearchParams(location.search).get('ws')||81;  // ?ws= so para testes
 const stats={lat:[],sent:0,rtt:0,pk:0,lastEv:0};
 window.dkStats=stats;  // usado pelos testes automaticos
 
 // ---------------- websocket
 function connect(){
-  try{ws=new WebSocket('ws://'+host+':81/');ws.binaryType='arraybuffer';}catch(e){setTimeout(connect,1000);return;}
+  try{ws=new WebSocket('ws://'+host+':'+wsPort+'/');ws.binaryType='arraybuffer';}catch(e){setTimeout(connect,1000);return;}
   ws.onopen=()=>{$('dot').classList.add('on');$('overlay').classList.remove('show');lastPkt='';push();};
   ws.onclose=()=>{$('dot').classList.remove('on');setPing(-1);showOverlay('Reconectando...','Verifique se o celular continua no Wi-Fi do DriftKing. A corrida fica pausada.');setTimeout(connect,800);};
   ws.onerror=()=>{try{ws.close();}catch(e){}};

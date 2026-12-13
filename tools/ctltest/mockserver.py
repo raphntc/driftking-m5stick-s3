@@ -4,7 +4,9 @@ Serve web/controller.html na porta 8080 e um WebSocket na 81 que imita o
 jogo: manda telemetria, eventos e desempenho, responde ao ping e grava os
 comandos recebidos (pacotes binarios decodificados) num arquivo de log.
 
-    python3 tools/ctltest/mockserver.py web/controller.html /tmp/log.txt
+    python3 tools/ctltest/mockserver.py web/controller.html /tmp/log.txt [porta_ws]
+
+O controle se conecta na porta do WebSocket passada em ?ws= (81 no aparelho).
 """
 import asyncio, json, http.server, threading, sys, random
 import websockets
@@ -26,6 +28,7 @@ class H(http.server.BaseHTTPRequestHandler):
 threading.Thread(target=lambda: http.server.ThreadingHTTPServer(('127.0.0.1', 8080), H).serve_forever(),
                  daemon=True).start()
 log = open(sys.argv[2], 'w')
+WS_PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 8081
 
 
 async def handler(ws):
@@ -60,7 +63,7 @@ async def handler(ws):
 
 
 async def main():
-    async with websockets.serve(handler, '127.0.0.1', 81):
+    async with websockets.serve(handler, '127.0.0.1', WS_PORT):
         await asyncio.Future()
 
 asyncio.run(main())
