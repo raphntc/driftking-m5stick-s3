@@ -1,0 +1,4 @@
+.pio/
+build/
+sim/dksim
+sim/out/
