@@ -18,6 +18,7 @@ Os códigos entre parênteses apontam para o detalhe em cada plano:
 | C | [CARREIRA.md](CARREIRA.md) |
 | Ct | [CONTROLE.md](CONTROLE.md) |
 | G | [GRAFICOS.md](GRAFICOS.md) |
+| S | [TRILHA.md](TRILHA.md) (trilha sonora) |
 
 ---
 
@@ -46,8 +47,8 @@ flowchart LR
 | 2 | Controle melhor | acelerador analógico, volante ajustável | v0.3 | P |
 | 3 | Jogo em dados | nada muda na tela, mas tudo fica pronto para crescer | v0.4 | M |
 | 4 | Física 2.0 | drift mais gostoso, pontuação nova, fumaça bonita | v0.5 | G |
-| 5 | Menus e oldschool | escolher tudo pelo celular, papel de parede animado | v0.6 | M |
-| 6 | Primeiros mapas | 4 mapas + Drift Solo com fantasma | v0.7 | G |
+| 5 | Menus e oldschool | escolher tudo pelo celular, papel de parede animado, primeiras músicas | v0.6 | M |
+| 6 | Primeiros mapas | 4 mapas + Drift Solo com fantasma + música que reage ao combo | v0.7 | G |
 | 7 | Montanhas e noite | serra, touge japonês, garagem espiral, noite e chuva | v0.8 | G |
 | 8 | Garagem de carros | 11 carros diferentes para escolher | v0.9 | G |
 | 9 | Adversários | primeira corrida contra a IA, com nitro | v0.10 | G |
@@ -137,7 +138,9 @@ entregue em 2 metades (a e b) se ficar comprida.
   - papel de parede animado (Estrada Infinita e Grade Synthwave), filtro CRT e
     fonte pixel (Ct2);
   - modo atração, TOP 10 com iniciais e musiquinhas no M5Stick (Ct6);
-  - céu sem faixas (pontilhado), paleta por mapa e qualidade automática (G3).
+  - céu sem faixas (pontilhado), paleta por mapa e qualidade automática (G3);
+  - **trilha sonora:** sequenciador no celular + 2 faixas ("Garagem 2AM" e
+    "Horizonte Roxo") (S1), chiptune no M5Stick no modo atração (S3).
 - **Pronto quando:** dá para escolher tudo sem tocar no M5Stick, e o fundo anima
   sem atrasar o controle.
 - **Depende de:** 3.
@@ -148,7 +151,10 @@ entregue em 2 metades (a e b) se ficar comprida.
   - objetos de cenário + **Orla**, **Porto** e **Grade Neon** (Mp2);
   - sprites escalados, nuvens, estrelas e silhuetas (G7);
   - zonas de drift e pontos de clipping (M5);
-  - **Drift Solo com fantasma** + desafios por estrelas (M7).
+  - **Drift Solo com fantasma** + desafios por estrelas (M7);
+  - **música reativa ao combo** (filtro, camadas ×2…×5, "fita parando") (S2),
+    **sua trilha** com músicas do celular (S4) e faixas de **phonk brasileiro**
+    da Orla e do Porto (S5).
 - **Pronto quando:** 4 mapas jogáveis com FPS ≥ 25, e o fantasma corre junto.
 - **Depende de:** 4 e 5.
 
@@ -161,7 +167,8 @@ entregue em 2 metades (a e b) se ficar comprida.
   - hora do dia, chuva e neblina (Mp5);
   - faróis, poças de luz, brilho e asfalto molhado (G6);
   - câmeras: campo de visão dinâmico, balanço no drift, para‑choque, vista de
-    cima e olhar para trás (G8).
+    cima e olhar para trás (G8);
+  - faixas de **eurobeat** do touge e synthwave da noite (S5).
 - **Pronto quando:** descer o Monte Kiri à noite com chuva a ≥ 25 fps.
 - **Depende de:** 6.
 
@@ -212,7 +219,8 @@ entregue em 2 metades (a e b) se ficar comprida.
   - **batalha de touge** no Monte Kiri (Mp3b);
   - iniciações e superfícies: clutch kick, terra, neve (M6);
   - mapa **Festival** (Mp8, parte 1);
-  - **rivais 9, 8 e 7** (C6).
+  - **rivais 9, 8 e 7** (C6);
+  - temas dos rivais, vinhetas e camada de tensão no tandem e no touge (S6).
 - **Pronto quando:** 4 rivais vencíveis na carreira.
 - **Depende de:** 10.
 
@@ -234,7 +242,8 @@ entregue em 2 metades (a e b) se ficar comprida.
   - Batalha de Pressão e maestria (M10);
   - mapas do Interior (Canavial, Pátio de Trem, Aeroporto, Deserto, Lago
     Congelado) + Iroha Duplo, Turnpike, Sete Curvas e Passo Velho;
-  - **rivais 6 a 1 e O Rei** (C7).
+  - **rivais 6 a 1 e O Rei** (C7);
+  - faixas das regiões restantes + tema **"Coroa"** do Rei (S5, S6).
 - **Pronto quando:** o "jogador bot" do simulador termina a carreira inteira, sem
   muro de progressão, e você vence O Rei.
 - **Depende de:** 11 e 12.
@@ -249,7 +258,8 @@ entregue em 2 metades (a e b) se ficar comprida.
   - som do motor no celular (Ct8);
   - HUD animado e transições (G9);
   - faróis escamoteáveis e suspensão animados (K6);
-  - replay com câmeras de TV + modo foto (G11).
+  - replay com câmeras de TV + modo foto (G11);
+  - **rádios oldschool** com chiado entre estações (S7).
 
 ### Parte 15 · Extras (escolher à vontade)
 - Layouts do controle (Ct5) e temas VHS, Fliperama, Painel anos 90 e LCD (Ct7).
@@ -259,6 +269,7 @@ entregue em 2 metades (a e b) se ficar comprida.
 - Pós‑jogo: revanches, versões Lenda e Nova Coroa+ (C8).
 - 2 jogadores (ESP‑NOW).
 - Gouraud no carro, texturas e sujeira (G12).
+- Mini editor de faixas de música + créditos da comunidade (S8).
 
 ---
 
@@ -269,6 +280,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 | Quer… | Faça antes | Requisito mínimo |
 |---|---|---|
 | ver o papel de parede oldschool já | Ct2 sozinho | nenhum (só o celular) |
+| ouvir a música reagindo ao drift já | S1 + S2 | nenhum: usa os eventos que o jogo já manda (mult, bank, wipe, crash) |
 | um mapa novo rápido | Grade Neon | Parte 3 |
 | o modo atração com TOP 10 | Ct6 | nenhum |
 

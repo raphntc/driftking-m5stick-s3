@@ -132,6 +132,9 @@ um controle, então não trapaceiam.
 - Vibração no celular com intensidade pelo ângulo do drift.
 - Replay dos últimos 10 s depois de um combo grande, com câmeras de TV.
 
+> **Trilha sonora:** plano detalhado em [TRILHA.md](TRILHA.md) (eurobeat,
+> phonk, synthwave, música que reage ao combo, temas dos rivais, rádios).
+
 > **Gráficos:** plano detalhado em [GRAFICOS.md](GRAFICOS.md) (medir no
 > aparelho, DMA, pontilhado, luzes à noite, partículas, câmeras, HUD).
 

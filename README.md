@@ -192,7 +192,7 @@ web/controller.html    fonte da página do controle
 tools/embed_html.py    gera controller_html.h a partir do HTML
 tools/banner/          gera docs/banner.png com o próprio renderizador
 sim/                   simulador para PC: testes e capturas de tela
-docs/                  imagens e planos (PLANO, ROADMAP, MECANICAS, MAPAS…)
+docs/                  imagens e planos (PLANO, ROADMAP, MAPAS, TRILHA…)
 ```
 
 ## Desenvolvimento e simulador
@@ -226,6 +226,7 @@ de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)
 | 🚗 Carros | 11 carros originais inspirados nos clássicos do drift, mesmo padrão low‑poly, LOD |
 | 🕹️ Controle e visual | acelerador analógico, layouts, vibração, mini‑mapa, **papel de parede animado oldschool** (CRT, VHS, synthwave) ([CONTROLE.md](docs/CONTROLE.md)) |
 | 🎨 Gráficos | buffer duplo com DMA, céu sem faixas (pontilhado), noite com faróis e reflexos, fumaça transparente, sprites de fliperama, câmeras ([GRAFICOS.md](docs/GRAFICOS.md)) |
+| 🎵 Trilha sonora | músicas originais de eurobeat, phonk brasileiro e synthwave que **reagem ao combo**, tema por rival, rádios oldschool e sua própria música ([TRILHA.md](docs/TRILHA.md)) |
 | 🔊 Sensação | som de motor contínuo, replay, faíscas, câmera shake |
 
 ## Solução de problemas
