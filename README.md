@@ -223,6 +223,7 @@ de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)
 | 🤖 Adversários | IA com linha de corrida, personalidade, ultrapassagem e drift em dupla |
 | 🏆 Carreira | Lista dos Reis: 10 rivais, vencer o rival dá o carro dele, garagem e peças |
 | 🚗 Carros | 11 carros originais inspirados nos clássicos do drift, mesmo padrão low‑poly, LOD |
+| 🕹️ Controle e visual | acelerador analógico, layouts, vibração, mini‑mapa, **papel de parede animado oldschool** (CRT, VHS, synthwave) ([CONTROLE.md](docs/CONTROLE.md)) |
 | 🔊 Sensação | som de motor contínuo, replay, faíscas, câmera shake |
 
 ## Solução de problemas

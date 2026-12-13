@@ -134,6 +134,11 @@ um controle, então não trapaceiam.
 
 ## Fase 8 — Controle no celular e infraestrutura
 
+> **Plano detalhado em [CONTROLE.md](CONTROLE.md):** acelerador analógico,
+> layouts, vibração com padrões, HUD com mini‑mapa, **papel de parede animado**
+> e visual **oldschool** (CRT, VHS, synthwave, fliperama, TOP 10 com iniciais),
+> além de melhorias gerais (foto do jogo, backup, OTA, tutorial).
+
 - Acelerador **analógico** (deslizar o dedo no pedal), layout configurável
   (canhoto, tamanho dos botões), sensibilidade do volante.
 - Telas no celular: menus, carreira, garagem, ranking, estatísticas.
