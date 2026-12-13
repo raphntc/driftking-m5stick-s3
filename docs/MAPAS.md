@@ -1,0 +1,206 @@
+# DRIFT KING — Plano de mapas e cenários
+
+**Objetivo:** cada mapa precisa **mudar o jeito de dirigir**, não só as cores.
+Os mapas ficam agrupados em **regiões** (cidades), com **trânsito**, **hora do
+dia**, **clima** e **eventos vivos** (trem cruzando, ponte subindo, apagão).
+Também há ideias fora do comum: pista nova todo dia, pista feita a partir da
+sua rota real e um carro de brinquedo num quarto gigante.
+
+Este plano detalha a Fase 2 do [ROADMAP.md](ROADMAP.md) e alimenta a
+[carreira](CARREIRA.md) (cada rival tem uma casa).
+
+---
+
+## 1. Regiões e mapas
+
+### 🌆 Região 1 — Porto Brasa (cidade costeira)
+
+A cidade principal da carreira, com trânsito na maioria das pistas.
+
+| Mapa | Cenário | O que muda na direção |
+|---|---|---|
+| **Orla** | avenida da praia, calçadão de ondas, coqueiros, quiosques, mar ao lado | retas longas com curvas abertas; **trânsito em 2 faixas**; ao amanhecer o sol nasce no mar |
+| **Elevado** | via expressa suspensa sobre o centro, prédios colados, rampas de acesso | estreita, muro dos dois lados; **subidas e descidas** nas rampas; fechada aos domingos = sem trânsito |
+| **Centro** | quarteirões, semáforos, faixa de pedestre, ônibus | **esquinas de 90°** em série; **semáforos** que o trânsito respeita (você pode furar) |
+| **Porto** | containers, guindastes, galpões, navio atracado | curvas muito abertas = drifts longos; **guindaste que se move** e fecha uma faixa |
+| **Garagem Espiral** | estacionamento de 6 andares em hélice, pilares, luz fria | **subida em espiral** com drift contínuo, pilares para *clipping*; termina no terraço com a cidade à noite |
+| **Cidade Neon** | bairro noturno, letreiros, asfalto molhado com reflexo | a casa do Rei: curvas fechadas e muro perto; **apagão** no meio da corrida (ver 4) |
+
+### ⛰️ Região 2 — Serra
+
+| Mapa | Cenário | O que muda |
+|---|---|---|
+| **Zigue‑Zague** | estrada de serra com dezenas de grampos, mirante, guard‑rail | grampos de 180° em sequência; **descida** acelera o carro |
+| **Serra na Neblina** | a mesma serra à noite com neblina | neblina perto (enxerga ~80 m); os olhos de gato da pista mostram a curva |
+| **Túnel e Viaduto** | túneis escuros e um viaduto alto | entrar no túnel muda a luz e o eco do motor; vento lateral no viaduto |
+
+### 🏜️ Região 3 — Interior
+
+| Mapa | Cenário | O que muda |
+|---|---|---|
+| **Canavial** | estrada de terra entre canaviais, poeira | terra = pouca aderência e **poeira** no lugar de fumaça |
+| **Pátio de Trem** | estação de cargas, trilhos, passagem de nível | **trem cruza a pista** em horários fixos: passar antes ou esperar |
+| **Aeroporto Abandonado** | pista de pouso enorme, hangares, cones | área aberta para **gymkhana** e zonas de drift de alta velocidade |
+| **Deserto** | canyon, dunas | pista larga, fora dela é areia (escorrega, mas não zera o combo) |
+| **Lago Congelado** | lago de gelo, pinheiros, neve | aderência mínima: drift fácil, difícil controlar |
+
+### ✨ Região 4 — Fora do comum
+
+| Mapa | Ideia | Por que é legal |
+|---|---|---|
+| **Quarto Gigante** | o carro vira **brinquedo** num quarto: tapete, livros como rampas, lápis como guard‑rail, pista de papelão | mesma física e mesmo carro, só a escala do cenário muda; muito diferente e barato de fazer |
+| **Grade Neon** | mundo abstrato estilo synthwave: chão em grade, pista de linhas de luz, sol listrado | quase sem objetos = **o mapa mais rápido** no M5Stick, perfeito para Time Attack |
+| **Pista do Dia** | pista **gerada por sorteio** a partir da data | todo mundo recebe a mesma pista no mesmo dia, com recorde diário |
+| **Sua Rua** | importar uma rota **GPX** (Strava, Google etc.) pelo celular e virar pista | correr de drift na sua própria rua ou no caminho do trabalho |
+| **Festival** | estacionamento de evento de drift: arquibancada, tendas, fumaça colorida | público que **vibra** (som e flash) quando o combo é alto |
+
+---
+
+## 2. Trânsito
+
+### Como funciona
+- **Carros civis** de 5 tipos: hatch, sedã, van, ônibus e caminhão. São malhas
+  simples do mesmo padrão do [CARROS.md](CARROS.md), com 30 a 80 triângulos.
+- Cada carro segue uma **faixa** (posição ao longo da pista + deslocamento
+  lateral) a 30–70 km/h, troca de faixa às vezes (com pisca) e respeita os
+  semáforos do Centro.
+- **Só existem perto do jogador:** até 8 carros num raio de ~250 unidades.
+  Quando um fica para trás, ele reaparece lá na frente. Custo baixo, sem
+  física completa.
+- **Densidade pela hora:** madrugada vazia, hora do rush cheia.
+- **Determinístico:** o trânsito usa uma semente por partida, então o fantasma e
+  o replay continuam válidos.
+
+### Pontuação no trânsito
+| Ação | Efeito |
+|---|---|
+| **Raspão** (passar de lado a < 1,5 m de um carro) | +bônus e +0,5 no multiplicador |
+| **Costura** (3 raspões no mesmo combo) | bônus grande e aviso no celular |
+| **Encostar** num carro | perde metade do combo |
+| **Bater** | zera o combo e roda |
+| **Furar o semáforo** em drift | bônus de risco |
+
+### Modos com trânsito
+- **Hora do Rush:** drift attack com trânsito pesado; o placar valoriza os
+  raspões.
+- **Sprint A→B:** de um ponto a outro da cidade (sem voltas), corrida contra
+  rivais no meio do trânsito.
+- **Fuga do Ônibus:** chegar antes do ônibus no ponto final, por atalhos.
+- **Os adversários da IA** também desviam do trânsito (mudam o deslocamento
+  lateral), e às vezes batem, o que abre chance de ultrapassar.
+
+---
+
+## 3. Hora do dia e clima
+
+| Opção | Efeito visual | Efeito na direção |
+|---|---|---|
+| Manhã / Tarde / Pôr do Sol / Noite | cor do céu, posição do sol, névoa, cor da luz no carro | à noite, **faróis** iluminam o asfalto à frente e postes fazem poças de luz |
+| **Chuva** | gotas riscando a tela, asfalto com reflexo, spray atrás das rodas | aderência −25%, drift mais longo |
+| **Neblina** | névoa muito perto | menos visão |
+| **Neve** | flocos, chão branco | aderência baixa |
+| **Hora real** | o celular envia a hora local ao conectar | jogar à noite = mapa à noite |
+
+O trânsito, a densidade e o público seguem a hora escolhida.
+
+---
+
+## 4. Eventos vivos nos mapas
+
+Coisas que acontecem durante a corrida e obrigam a reagir:
+
+| Evento | Mapa | O que acontece |
+|---|---|---|
+| **Trem** | Pátio de Trem | cancela desce e o trem passa; dá para cruzar no último segundo (bônus) |
+| **Ponte levadiça** | Porto | a ponte sobe; o caminho alternativo é mais longo |
+| **Guindaste** | Porto | container pendurado fecha uma faixa por alguns segundos |
+| **Apagão** | Cidade Neon | as luzes da cidade apagam; só os faróis iluminam |
+| **Chuva chegando** | qualquer | começa seco e vai molhando volta a volta |
+| **Atalhos** | Centro, Interior | bifurcações: o atalho é mais curto e mais estreito |
+| **Público** | Festival | barulho e flash no M5Stick quando o combo passa de ×5 |
+
+---
+
+## 5. Como fazer (técnico)
+
+### Formato do mapa (`TrackDef`)
+
+Extensão do que existe hoje: pontos de controle Catmull‑Rom.
+
+```cpp
+struct TrackPoint { int16_t x, z, y; uint8_t width, bank, surface; };
+struct Prop       { uint16_t seg; int8_t side, off; uint8_t kind, scale; };
+
+struct TrackDef {
+  const char* name; uint8_t region;
+  const TrackPoint* pts; uint8_t npts;
+  bool loop;                         // false = sprint A→B
+  const Prop* props; uint16_t nprops;
+  Theme theme;                       // céu, névoa, chão, luzes, cores dos objetos
+  uint8_t lanes;                     // faixas para o trânsito (0 = sem)
+  const Branch* branches;            // atalhos
+  const LiveEvent* events;           // trem, ponte, guindaste, apagão
+};
+```
+
+- **Altura (y)** por ponto: subidas, rampas, garagem espiral. A câmera e a
+  física usam a inclinação.
+- **Largura e superfície** por ponto: estreitar na serra, terra no canavial.
+- **Objetos do cenário** (props) são caixas e cilindros low‑poly com 1 a 3 faces
+  visíveis: prédio, coqueiro, container, pinheiro, poste, livro e lápis gigantes.
+- **Prédios distantes** são só fachadas (1 quadrilátero com faixas de janelas).
+- **Viaduto/cruzamento:** o desenho por profundidade precisa separar "embaixo" e
+  "em cima". Na primeira versão, evitar que uma pista passe sobre ela mesma.
+- **Túnel:** teto e paredes como polígonos escuros + luz e som abafados.
+
+### Orçamento de desempenho no M5Stick
+- Até **40 objetos visíveis** + 8 carros de trânsito + 6 carros de corrida.
+- **Nível de detalhe (LOD)** para objetos e trânsito; tudo além da névoa é
+  ignorado.
+- O mapa fica na flash como `const`. Os mapas que vêm do celular (GPX, editor)
+  ficam no LittleFS.
+- Medir no simulador cada mapa no pior trecho e ajustar a distância da névoa por
+  mapa.
+
+### Pista do Dia e Sua Rua
+- **Pista do Dia:** gerador com semente = data. Sorteia pontos num círculo
+  deformado e corrige curvas fechadas demais e trechos que se cruzam (já existe
+  o teste de distância mínima no simulador). O tema também é sorteado.
+- **Sua Rua:** o celular lê um arquivo **GPX**, simplifica a rota (algoritmo de
+  Douglas‑Peucker) para até 26–60 pontos, ajusta a escala, fecha o circuito ou
+  vira sprint, e envia como JSON ao M5Stick. Tudo no navegador: o M5Stick não
+  tem internet.
+
+---
+
+## 6. Ligação com a carreira
+
+| Região | Rivais (CARREIRA.md) |
+|---|---|
+| Porto Brasa | #10 Duda (Orla), #8 Barbosa (Porto), #6 Theo (Centro), #1 O Rei (Cidade Neon) |
+| Serra | #7 Iara (Zigue‑Zague), #4 Kenji (Serra na Neblina) |
+| Interior | #5 Nina (Deserto), #3 Tom (Aeroporto), #2 Rex (Lago Congelado) |
+| Fora do comum | #9 Mika (Festival); Pista do Dia e Sua Rua no pós‑jogo |
+
+Vencer o rival de uma região libera o mapa seguinte dela. O Quarto Gigante e a
+Grade Neon são bônus por estrelas.
+
+---
+
+## 7. Etapas
+
+| # | Etapa | Pronto quando |
+|---|---|---|
+| Mp1 | `TrackDef` + `Theme` com os dados de hoje; escolher o mapa pelo celular | o Pôr do Sol sai idêntico pelo novo formato |
+| Mp2 | Objetos de cenário + 3 temas novos (**Orla**, **Porto**, **Grade Neon**) | 3 mapas jogáveis e medidos no simulador |
+| Mp3 | Altura e largura por ponto: **Zigue‑Zague**, **Garagem Espiral** | subir e descer com a física da inclinação |
+| Mp4 | **Trânsito** + raspões + modo Hora do Rush | Orla com trânsito sem cair o FPS |
+| Mp5 | Hora do dia, faróis à noite, chuva e neblina | mesma pista em 4 horários |
+| Mp6 | Centro com semáforos + Sprint A→B + atalhos | — |
+| Mp7 | Eventos vivos: trem, ponte, guindaste, apagão | — |
+| Mp8 | **Quarto Gigante** e Festival | — |
+| Mp9 | **Pista do Dia** (gerador com semente) | 365 sementes passam no teste de pista válida |
+| Mp10 | **Sua Rua** (GPX) + editor de pista no navegador | importar uma rota real e correr nela |
+
+**Ordem sugerida:** Mp1 → Mp2 → Mp4. Com 3 mapas novos e o trânsito na Orla, o
+jogo já ganha outra cara.
