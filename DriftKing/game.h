@@ -38,7 +38,7 @@ struct ClipInst { int16_t seg; int8_t side; float x, z; };
 struct ZoneInst { int16_t from, to; const ZoneDef* def; };
 
 struct Track {
-  static const int MAXP = 420;
+  static const int MAXP = 500;
   static const int MAXPROPS = 300;
   PropInst props[MAXPROPS];
   int nprops = 0;

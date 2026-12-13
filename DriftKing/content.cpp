@@ -61,25 +61,28 @@ const Theme THEMES[] = {
 };
 
 // ---------------------------------------------------------------- Por do Sol
-// The original circuit.
+// The original circuit, now with an S on the top straight.
 static const int16_t SUNSET_CTRL[][2] = {
-  {300, 180},  {620, 160},  {900, 170},  {1130, 220}, {1260, 340},
-  {1250, 480}, {1120, 540}, {960, 500},  {820, 430},  {690, 470},
-  {660, 600},  {760, 700},  {960, 740},  {1180, 760}, {1290, 880},
-  {1220, 1010},{1000, 1050},{700, 1040}, {460, 1000}, {300, 900},
-  {330, 760},  {440, 650},  {420, 520},  {260, 470},  {160, 360},
-  {180, 240},
+  {300, 180}, {480, 110}, {680, 210}, {880, 120}, {1130, 220},
+  {1260, 340}, {1250, 480}, {1120, 540}, {960, 500}, {820, 430},
+  {690, 470}, {660, 600}, {760, 700}, {960, 740}, {1180, 760},
+  {1290, 880}, {1220, 1010}, {1000, 1050}, {700, 1040}, {460, 1000},
+  {300, 900}, {330, 760}, {440, 650}, {420, 520}, {260, 470},
+  {160, 360}, {180, 240},
 };
-static const ZoneDef SUNSET_ZONES[] = {{330, 440, {260, 530, 900}}, {760, 890, {310, 620, 1060}}};
-static const ClipDef SUNSET_CLIPS[] = {{236}, {365}, {548}, {778}, {874}};
+static const ZoneDef SUNSET_ZONES[] = {{30, 140, {380, 660, 1040}}, {344, 450, {200, 350, 560}}, {760, 900, {320, 560, 880}}};
+static const ClipDef SUNSET_CLIPS[] = {{85}, {253}, {379}, {558}, {783}, {876}, {970}};
 
 // ---------------------------------------------------------------- Orla
-// Beach avenue: long straights, open curves, palm trees and kiosks on the
-// sand, buildings on the other side, the sea all around.
+// Beach avenue: a snaking coastal S along the sand, a loop around the pier
+// and a zigzag through the city blocks. Palms, kiosks and buildings.
 static const int16_t ORLA_CTRL[][2] = {
-  {250, 380},  {880, 320},  {1500, 300}, {2000, 380}, {2250, 560},
-  {2220, 780}, {2000, 880}, {1620, 900}, {1380, 1000},{1250, 1190},
-  {1000, 1280},{620, 1250}, {380, 1120}, {220, 880},  {200, 600},
+  {300, 420}, {560, 320}, {800, 440}, {1040, 320}, {1280, 440},
+  {1520, 320}, {1780, 400}, {2000, 330}, {2200, 420}, {2230, 620},
+  {2060, 700}, {1880, 640}, {1720, 720}, {1760, 900}, {1960, 980},
+  {2140, 1100}, {2060, 1290}, {1800, 1300}, {1640, 1150}, {1440, 1220},
+  {1260, 1080}, {1060, 1180}, {860, 1060}, {680, 1240}, {460, 1220},
+  {321, 1058}, {384, 885}, {260, 740}, {170, 560},
 };
 static const PropRule ORLA_PROPS[] = {
   {PROP_PALM, 3, 0, 1, 6, 10},
@@ -87,14 +90,19 @@ static const PropRule ORLA_PROPS[] = {
   {PROP_BUILDING, 4, 1, -1, 30, 40},
   {PROP_PALM, 9, 4, -1, 4, 4},
 };
-static const ZoneDef ORLA_ZONES[] = {{320, 440, {310, 620, 1060}}, {945, 995, {130, 260, 440}}};
-static const ClipDef ORLA_CLIPS[] = {{347}, {582}, {621}, {982}};
+static const ZoneDef ORLA_ZONES[] = {{320, 500, {550, 940, 1490}}, {595, 795, {1300, 2240, 3540}}, {870, 945, {230, 390, 620}}};
+static const ClipDef ORLA_CLIPS[] = {{85}, {166}, {437}, {530}, {636}, {704}, {772}, {907}};
 
 // ---------------------------------------------------------------- Porto
-// Container terminal: very open curves for long drifts, cranes and a ship.
+// Container terminal: a fast quay straight, then a maze of turns between
+// the stacks and a long S under the cranes.
 static const int16_t PORTO_CTRL[][2] = {
-  {400, 400},  {1220, 340}, {1890, 470}, {2160, 880}, {1960, 1280},
-  {1480, 1420},{1150, 1220},{810, 1350}, {400, 1220}, {240, 810},
+  {380, 360}, {700, 300}, {866, 420}, {1060, 330}, {1380, 300},
+  {1700, 320}, {1960, 420}, {2030, 640}, {1820, 720}, {1640, 640},
+  {1460, 720}, {1520, 900}, {1780, 940}, {2000, 1060}, {1980, 1300},
+  {1700, 1380}, {1440, 1280}, {1220, 1380}, {981, 1290}, {980, 1080},
+  {780, 960}, {560, 1080}, {360, 1020}, {300, 800}, {375, 650},
+  {316, 517},
 };
 static const PropRule PORTO_PROPS[] = {
   {PROP_CONTAINERS, 4, 0, 0, 12, 26},
@@ -102,33 +110,36 @@ static const PropRule PORTO_PROPS[] = {
   {PROP_SHIP, 140, 60, -1, 90, 0},
   {PROP_BUILDING, 13, 3, -1, 70, 30},
 };
-static const ZoneDef PORTO_ZONES[] = {{600, 700, {260, 510, 870}}, {945, 995, {130, 260, 430}}};
-static const ClipDef PORTO_CLIPS[] = {{557}, {638}, {707}, {988}};
+static const ZoneDef PORTO_ZONES[] = {{325, 445, {350, 610, 960}}, {700, 800, {260, 440, 700}}, {940, 995, {160, 280, 450}}};
+static const ClipDef PORTO_CLIPS[] = {{80}, {294}, {398}, {560}, {653}, {735}, {808}, {945}};
 
 // ---------------------------------------------------------------- Grade Neon
-// Abstract synthwave world: almost no objects, the fastest map.
+// Abstract synthwave world: compact and technical, a corner every few
+// seconds; almost no objects, so it is also the cheapest map to draw.
 static const int16_t NEON_CTRL[][2] = {
-  {240, 240},  {720, 180},  {1200, 300}, {1380, 600}, {1200, 840},
-  {1320, 1140},{1080, 1380},{660, 1320}, {480, 1020}, {300, 900},
-  {180, 600},
+  {284, 249}, {560, 180}, {740, 281}, {920, 180}, {1140, 200},
+  {1380, 260}, {1460, 460}, {1280, 560}, {1100, 500}, {960, 620},
+  {1080, 780}, {1320, 760}, {1460, 900}, {1400, 1120}, {1180, 1220},
+  {1000, 1100}, {820, 1220}, {600, 1240}, {461, 1098}, {542, 941},
+  {420, 800}, {220, 760}, {160, 560}, {286, 417},
 };
 static const PropRule NEON_PROPS[] = {
   {PROP_NEON, 5, 0, 0, 4, 0},
   {PROP_TOWER, 23, 9, 0, 90, 60},
 };
-static const ZoneDef NEON_ZONES[] = {{300, 420, {240, 490, 830}}, {430, 550, {240, 490, 830}}};
-static const ClipDef NEON_CLIPS[] = {{337}, {407}, {485}, {685}, {811}};
+static const ZoneDef NEON_ZONES[] = {{230, 440, {510, 880, 1400}}, {590, 690, {170, 300, 470}}, {740, 860, {330, 560, 890}}};
+static const ClipDef NEON_CLIPS[] = {{93}, {267}, {384}, {608}, {646}, {770}, {804}, {966}};
 
 #define N(a) (uint8_t)(sizeof(a) / sizeof(a[0]))
 const TrackDef TRACKS[] = {
   {"sol", "Por do Sol", SUNSET_CTRL, N(SUNSET_CTRL), 30, 5, 58, 8, &THEMES[0], nullptr, 0,
-   SUNSET_ZONES, N(SUNSET_ZONES), SUNSET_CLIPS, N(SUNSET_CLIPS), "horizonteroxo", {4000, 8000, 13000}},
+   SUNSET_ZONES, N(SUNSET_ZONES), SUNSET_CLIPS, N(SUNSET_CLIPS), "horizonteroxo", {6000, 12000, 18000}},
   {"orla", "Orla", ORLA_CTRL, N(ORLA_CTRL), 32, 5, 62, 0, &THEMES[1], ORLA_PROPS, N(ORLA_PROPS),
-   ORLA_ZONES, N(ORLA_ZONES), ORLA_CLIPS, N(ORLA_CLIPS), "orlaproibida", {2500, 6000, 10000}},
+   ORLA_ZONES, N(ORLA_ZONES), ORLA_CLIPS, N(ORLA_CLIPS), "orlaproibida", {12000, 25000, 38000}},
   {"porto", "Porto", PORTO_CTRL, N(PORTO_CTRL), 34, 5, 66, 10, &THEMES[2], PORTO_PROPS, N(PORTO_PROPS),
-   PORTO_ZONES, N(PORTO_ZONES), PORTO_CLIPS, N(PORTO_CLIPS), "conteiner808", {2000, 5000, 9000}},
+   PORTO_ZONES, N(PORTO_ZONES), PORTO_CLIPS, N(PORTO_CLIPS), "conteiner808", {6000, 12000, 19000}},
   {"neon", "Grade Neon", NEON_CTRL, N(NEON_CTRL), 28, 4, 56, 0, &THEMES[3], NEON_PROPS, N(NEON_PROPS),
-   NEON_ZONES, N(NEON_ZONES), NEON_CLIPS, N(NEON_CLIPS), "horizonteroxo", {3500, 7000, 11000}},
+   NEON_ZONES, N(NEON_ZONES), NEON_CLIPS, N(NEON_CLIPS), "horizonteroxo", {7000, 14000, 22000}},
 };
 const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 

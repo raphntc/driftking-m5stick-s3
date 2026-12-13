@@ -185,7 +185,10 @@ entregue em 2 metades (a e b) se ficar comprida.
   (filtro, camadas pelo multiplicador no compasso seguinte, fita parando,
   arpejo no banco, +2 semitons na última volta), "sua trilha" com arquivo do
   celular e os phonks "Orla Proibida" e "Contêiner 808" (cowbell e 808). No
-  simulador, os 4 mapas custam de 0,8× a 1,1× o Pôr do Sol para desenhar.
+  simulador, os 4 mapas custam de 0,9× a 1,2× o Pôr do Sol para desenhar.
+  Depois do primeiro teste, os traçados foram refeitos com muito mais curvas
+  (16 a 26 por volta: S, grampos e chicanes), e as zonas, os cones e as metas
+  de estrelas foram recalibrados com o bot.
   Falta medir o FPS no aparelho.
 
 ### Parte 7 · Montanhas e noite → v0.8

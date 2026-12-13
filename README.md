@@ -60,7 +60,8 @@
   drift. Dá para usar **sua trilha** (um arquivo do celular) com o mesmo filtro.
   O M5Stick toca chiptune no modo atração e vinhetas na largada, na volta mais
   rápida e no recorde.
-- 🗺️ **4 mapas**: Pôr do Sol, **Orla** (praia, coqueiros, quiosques e prédios),
+- 🗺️ **4 mapas cheios de curva** (16 a 26 por volta, com S, grampos e
+  chicanes): Pôr do Sol, **Orla** (praia, coqueiros, quiosques e prédios),
   **Porto** (contêineres, guindastes e navio) e **Grade Neon** (synthwave com
   grade no chão). Céu com nuvens, estrelas e silhuetas que acompanham a curva.
 - 🎯 **Linha de drift**: **zonas de drift** com 3 estrelas (portais na pista e
@@ -81,6 +82,7 @@
 
 <p align="center">
   <img src="docs/mapas.png" alt="Os 4 mapas: Por do Sol, Orla, Porto e Grade Neon" width="720">
+  <img src="docs/tracados.png" alt="Traçado dos 4 mapas" width="900">
 </p>
 
 <p align="center">
@@ -226,8 +228,9 @@ controle. Os ajustes ficam salvos no celular. O controle envia os comandos
   distância (algoritmo do pintor). Polígonos que cruzam a câmera são recortados,
   e a neblina esconde o horizonte. O carro é uma malha low‑poly de ~350
   triângulos com sombreamento facetado e luzes relativas à câmera.
-- **Pista**: 26 pontos de controle suavizados por Catmull‑Rom e reamostrados a
-  cada 12 px (cerca de 1,2 km na escala do carro).
+- **Pista**: 20 a 30 pontos de controle por mapa, suavizados por Catmull‑Rom e
+  reamostrados a cada 12 px (até 500 pontos, cerca de 1,2 a 1,6 km na escala
+  do carro).
 
 ## Estrutura do projeto
 

@@ -390,7 +390,7 @@ void Game::drawWorld3D(Canvas& g) {
   }
   for (int k = 0; k < track.nzones * 2; k++) {
     int i = k & 1 ? track.zones[k >> 1].to : track.zones[k >> 1].from;
-    if (VIS[i] && CC[i].z > 26) items[ni++] = {CC[i].z, (int16_t)k, IT_GATE};
+    if (VIS[i] && CC[i].z > 45) items[ni++] = {CC[i].z, (int16_t)k, IT_GATE};
   }
   if (ghostOn) {
     Vec3 gc = c.toCam(Vec3{ghostPose.x, 0, ghostPose.z});
