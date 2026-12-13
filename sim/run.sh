@@ -2,7 +2,7 @@
 # Compila e roda o simulador do jogo no PC (testes + capturas de tela).
 set -e
 cd "$(dirname "$0")/.."
-mkdir -p sim/out
+rm -rf sim/out && mkdir -p sim/out
 g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/sim.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp DriftKing/cars.cpp DriftKing/content.cpp -o sim/dksim
 ./sim/dksim sim/out
 python3 sim/render.py sim/out
@@ -18,3 +18,7 @@ rm -rf sim/out_cars && mkdir -p sim/out_cars
 g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/showroom.cpp DriftKing/render3d.cpp DriftKing/cars.cpp -o sim/dkshow
 ./sim/dkshow sim/out_cars
 python3 sim/showroom.py sim/out_cars
+
+# fisica 2.0 (MECANICAS.md F1)
+g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/phys_test.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp DriftKing/cars.cpp DriftKing/content.cpp -o sim/dkphys
+./sim/dkphys

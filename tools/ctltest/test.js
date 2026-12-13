@@ -80,10 +80,18 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.screenshot({ path: out + '/ctl_perf.png' });
   await p.locator('#logo').click();
 
+  const card = await p.locator('#bkd').innerText();
+  check(card.includes('9492') && card.includes('Transições'), 'conta do drift aparece no celular');
+  await p.screenshot({ path: out + '/ctl_brk.png' });
+
   // ajustes: zona morta alta + nao volta
   await p.locator('#cfgb').click();
   await p.waitForTimeout(1100);
   await p.screenshot({ path: out + '/ctl_cfg.png' });
+  check(await p.locator('#g_as button.act').getAttribute('data-v') === '1', 'menu mostra a ajuda atual do M5Stick (normal)');
+  await p.locator('#g_as button[data-v="0"]').click();
+  await p.waitForTimeout(300);
+  check(fs.readFileSync(logf, 'utf8').includes('assist,0'), 'ajuda Pro enviada ao M5Stick');
   await p.locator('#c_ret button[data-v=hold]').click();
   await p.locator('#cfgok').click();
   await p.mouse.move(st.x + st.width / 2, st.y + st.height / 2); await p.mouse.down();

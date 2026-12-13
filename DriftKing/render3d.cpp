@@ -33,6 +33,46 @@ static inline void hspan(uint16_t* p, int n, uint16_t c) {
   if (n & 1) p[n - 1] = c;
 }
 
+namespace {
+const uint8_t BAYER4[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+}
+
+void fillCircleDither(Canvas& g, int cx, int cy, int r, uint16_t col, float alpha) {
+  if (r < 1 || alpha <= 0) return;
+  int lvl = (int)(alpha * 16.0f + 0.5f);
+  if (lvl <= 0) return;
+  const int W = g.width(), H = g.height();
+  if (cx + r < 0 || cx - r >= W || cy + r < 0 || cy - r >= H) return;
+  uint16_t* buf = dkBuf(g);
+  const uint16_t pc = dkPix(col);
+  int y0 = cy - r < 0 ? 0 : cy - r, y1 = cy + r >= H ? H - 1 : cy + r;
+  for (int y = y0; y <= y1; y++) {
+    int dy = y - cy;
+    int hw = (int)sqrtf((float)(r * r - dy * dy) + 0.5f);
+    int a = cx - hw < 0 ? 0 : cx - hw, b = cx + hw >= W ? W - 1 : cx + hw;
+    const uint8_t* row = BAYER4[y & 3];
+    uint16_t* line = buf + y * W;
+    for (int x = a; x <= b; x++)
+      if (row[x & 3] < lvl) line[x] = pc;
+  }
+}
+
+void lineDither(Canvas& g, int x0, int y0, int x1, int y1, uint16_t col, float alpha) {
+  int lvl = (int)(alpha * 16.0f + 0.5f);
+  if (lvl <= 0) return;
+  const int W = g.width(), H = g.height();
+  uint16_t* buf = dkBuf(g);
+  const uint16_t pc = dkPix(col);
+  int dx = abs(x1 - x0), dy = -abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+  for (int i = 0; i < 400; i++) {
+    if (x0 >= 0 && x0 < W && y0 >= 0 && y0 < H && BAYER4[y0 & 3][x0 & 3] < lvl) buf[y0 * W + x0] = pc;
+    if (x0 == x1 && y0 == y1) break;
+    int e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+
 void fillConvex(Canvas& g, const float* sx, const float* sy, int n, uint16_t col) {
   if (n < 3) return;
   const int W = g.width(), H = g.height();

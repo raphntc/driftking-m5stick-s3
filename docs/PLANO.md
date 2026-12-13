@@ -126,6 +126,14 @@ entregue em 2 metades (a e b) se ficar comprida.
 - **Pronto quando:** o bot completa a pista com o mesmo tempo ±10%, e você acha
   o drift melhor que o da v0.4 (teste cego: trocar entre as duas versões).
 - **Depende de:** 2 e 3.
+- **Feito:** física 2.0 com inércia de giro, curva de pneu, sobre‑esterço com
+  acelerador, transferência de peso e freio de mão (parâmetros achados por busca
+  automática contra os testes de `sim/phys_test.cpp`); bot em 114,5 s (meta
+  112,5 ± 10%); pontuação 2.0 (distância × ângulo × velocidade, multiplicador
+  de 0,5 com transição, muro, "salvou" e decaimento, conta completa no
+  celular); ajudas Pro/Normal/Iniciante e troca de física pelo celular (teste
+  A/B); fumaça com transparência, poeira na grama, marcas que somem, faíscas e
+  linhas de velocidade. Falta o teste cego no aparelho real.
 
 ---
 
@@ -291,7 +299,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 1 · Medir e acelerar *(código pronto; falta medir no aparelho)*
 - [x] Parte 2 · Controle melhor *(falta testar no celular real)*
 - [x] Parte 3 · Jogo em dados
-- [ ] Parte 4 · Física 2.0
+- [x] Parte 4 · Física 2.0 (falta o teste cego no aparelho)
 - [ ] Parte 5 · Menus e oldschool
 - [ ] Parte 6 · Primeiros mapas
 - [ ] Parte 7 · Montanhas e noite

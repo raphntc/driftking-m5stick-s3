@@ -201,11 +201,14 @@ static void parseBinary(const uint8_t* p, size_t n) {
   pktCount++;
 }
 
+static void sendConfig();
+
 static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
     case WStype_CONNECTED:
       controllers = ws.connectedClients();
       beep(1200, 60);
+      sendConfig();
       break;
     case WStype_DISCONNECTED:
       controllers = ws.connectedClients();
@@ -222,6 +225,16 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         ws.sendTXT(num, out, n2);
       }
       else if (strcmp(buf, "start") == 0) startRequested = true;
+      else if (strncmp(buf, "assist,", 7) == 0) {  // ajudas: 0 pro, 1 normal, 2 iniciante
+        game.setAssist(atoi(buf + 7));
+        prefs.putUChar("assist", game.assist());
+        sendConfig();
+      }
+      else if (strncmp(buf, "phys,", 5) == 0) {  // fisica: 0 classica, 1 = 2.0 (teste A/B)
+        game.setPhysics(atoi(buf + 5));
+        prefs.putUChar("phys", game.physics());
+        sendConfig();
+      }
       break;
     }
     case WStype_BIN:
@@ -235,7 +248,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
 static void sendTelemetry() {
   char buf[220];
   int n = snprintf(buf, sizeof(buf),
-                   "{\"t\":\"s\",\"st\":%d,\"sc\":%lu,\"pd\":%lu,\"m\":%d,\"sp\":%d,\"lap\":%d,\"laps\":%d,"
+                   "{\"t\":\"s\",\"st\":%d,\"sc\":%lu,\"pd\":%lu,\"m\":%.1f,\"sp\":%d,\"lap\":%d,\"laps\":%d,"
                    "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d,\"rl\":%lu,\"tk\":%d,\"md\":%d}",
                    (int)game.state(), (unsigned long)game.score(), (unsigned long)game.pending(), game.mult(),
                    game.speedKmh(), game.lap(), game.laps(), (unsigned long)game.raceMs(),
@@ -254,6 +267,27 @@ static void sendPerf() {
   for (int i = 0; i < PF_COUNT && n < (int)sizeof(buf) - 12; i++)
     n += snprintf(buf + n, sizeof(buf) - n, "%s%.2f", i ? "," : "", perf.avg[i]);
   n += snprintf(buf + n, sizeof(buf) - n, "]}");
+  ws.broadcastTXT(buf, n);
+}
+
+// ajudas e fisica atuais (o celular mostra no menu)
+static void sendConfig() {
+  char buf[64];
+  int n = snprintf(buf, sizeof(buf), "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f}", game.assist(), game.physics(),
+                   game.assistPointMul());
+  ws.broadcastTXT(buf, n);
+}
+
+// conta completa do drift somado (MECANICAS.md P2)
+static void sendBreakdown() {
+  const DriftBreak& d = game.lastBreak();
+  char buf[200];
+  int n = snprintf(buf, sizeof(buf),
+                   "{\"t\":\"b\",\"base\":%lu,\"len\":%lu,\"lm\":%d,\"ang\":%lu,\"ad\":%d,\"spd\":%lu,\"sk\":%d,"
+                   "\"tr\":%lu,\"tn\":%d,\"w\":%d,\"sv\":%d,\"m\":%.1f,\"as\":%.1f,\"tot\":%lu}",
+                   (unsigned long)d.base, (unsigned long)d.lenPts, (int)(d.sidePx / 8), (unsigned long)d.angPts, (int)d.maxDeg,
+                   (unsigned long)d.spdPts, (int)d.maxKmh, (unsigned long)d.transPts, d.trans, d.walls, d.saves, d.mult, d.assist,
+                   (unsigned long)d.total);
   ws.broadcastTXT(buf, n);
 }
 
@@ -308,8 +342,8 @@ static void handleEvents() {
   if (!ev) return;
   if (ev & (1 << EV_COUNT)) { beep(880, 120); sendEvent("count", 0); }
   if (ev & (1 << EV_GO)) { beep(1760, 300); sendEvent("go", 0); }
-  if (ev & (1 << EV_MULT)) { beep(1400 + game.mult() * 150, 40); sendEvent("mult", game.mult()); }
-  if (ev & (1 << EV_BANK)) { beep(2093, 90); sendEvent("bank", game.lastBank()); }
+  if (ev & (1 << EV_MULT)) { beep(1400 + (int)(game.mult() * 150), 40); sendEvent("mult", (uint32_t)(game.mult() * 10)); }
+  if (ev & (1 << EV_BANK)) { beep(2093, 90); sendEvent("bank", game.lastBank()); sendBreakdown(); }
   if (ev & (1 << EV_WIPE)) { beep(160, 250); sendEvent("wipe", 0); }
   if (ev & (1 << EV_CRASH)) { beep(110, 120); sendEvent("crash", 0); }
   if (ev & (1 << EV_LAP)) { beep(1568, 150); sendEvent("lap", game.lap()); saveLapRecord(); }
@@ -367,6 +401,8 @@ static void bootSequence() {
   prefs.begin("driftking", false);
   soundOn = prefs.getBool("sound", true);
   game.begin(0);
+  game.setAssist(prefs.getUChar("assist", 1));
+  game.setPhysics(prefs.getUChar("phys", 1));
   loadRecords();
   animate(0.35f, "Montando a pista", 800, false);
   setupNetwork();

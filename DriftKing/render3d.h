@@ -51,6 +51,10 @@ uint16_t shadeFog(float r, float g, float b, float depth, const Fog& fog);
 // Returns false if it was completely clipped.
 // Fills a convex screen-space polygon (n <= 8) straight into the sprite buffer.
 void fillConvex(Canvas& g, const float* sx, const float* sy, int n, uint16_t col);
+// see-through disc: 4x4 ordered dither, alpha 0..1 (cheap transparency, G4)
+void fillCircleDither(Canvas& g, int cx, int cy, int r, uint16_t col, float alpha);
+// screen-space line drawn with the dither (speed lines)
+void lineDither(Canvas& g, int x0, int y0, int x1, int y1, uint16_t col, float alpha);
 bool fillPoly3D(Canvas& gfx, const Cam3D& cam, const Vec3* camPts, int n, uint16_t col);
 // Draws a camera-space line (clipped against the near plane).
 void line3D(Canvas& gfx, const Cam3D& cam, Vec3 a, Vec3 b, uint16_t col);

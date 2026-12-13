@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
     if (game.drifting()) { driftT += dt; maxSlip = std::max(maxSlip, game.carSlip()); }
     if (game.carOnGrass()) grassT += dt;
     if (!dumpedCd && game.state() == ST_COUNTDOWN && tsim > 1.2f) { dump(out, "04_countdown", net); dumpedCd = true; }
-    if (!dumpedDrift && game.state() == ST_RACE && game.drifting() && game.pending() > 300 && game.mult() >= 2) {
+    if (!dumpedDrift && game.state() == ST_RACE && game.drifting() && game.pending() > 150 && game.mult() >= 1.4f) {
       dump(out, "05_drift", net); dumpedDrift = true;
     }
     if (game.state() == ST_RACE && (++frame % 1800) == 0) {

@@ -53,6 +53,9 @@ struct Car {
   float speed = 0;       // |vel|
   int seg = 0;           // track segment hint
   float lat = 0;         // lateral offset to centerline
+  float yawRate = 0;     // rad/s (physics 2.0)
+  float ax = 0;          // smoothed longitudinal acceleration (weight transfer)
+  float rearSlip = 0;    // rear axle slip angle (rad, abs)
   uint16_t color;
   // previous rear-wheel positions for skid marks
   V2 lastRL, lastRR;
@@ -61,7 +64,8 @@ struct Car {
 
 // ---------------------------------------------------------------- fx
 struct Skid { int16_t x1, y1, x2, y2; uint8_t grass; };
-struct Smoke { float x, y, vx, vy, life, r; };
+struct Smoke { float x, y, vx, vy, life, r; uint8_t dirt; };
+struct Spark { float x, y, h, vx, vy, vh, life; };
 
 enum GameState : uint8_t { ST_TITLE = 0, ST_COUNTDOWN, ST_RACE, ST_PAUSED, ST_FINISH };
 
@@ -78,6 +82,33 @@ struct NetStatus {            // filled by the main sketch, shown on screen
   bool controller = false;    // websocket controller connected
 };
 
+// Tunables of the two-axle model (physics 2.0). One set for now; per-car
+// values come with the car specs (CARROS.md K5).
+// breakdown of a banked drift chain (MECANICAS.md P2)
+struct DriftBreak {
+  float base = 0;          // distance x angle x speed points
+  float sidePx = 0;        // distance travelled sideways (px)
+  float maxDeg = 0, maxKmh = 0;
+  int trans = 0, walls = 0, saves = 0;
+  float mult = 1, assist = 1;
+  uint32_t lenPts = 0, angPts = 0, spdPts = 0, transPts = 0, total = 0;
+};
+
+struct Phys2Params {
+  float maxv = 215, acc = 195;
+  float yawMax = 3.8f;          // yaw rate asked by full steering (rad/s)
+  float frontResp = 8.5f;       // how fast the front tyres reach it (1/s)
+  float over = 5.7f;            // over-steer from a sliding rear
+  float overBase = 0.2f;        // ... even without throttle
+  float grip = 14.0f;            // rear lateral grip below the peak (1/s)
+  float peak = 0.135f, fallEnd = 0.57f, tail = 0.25f;  // tyre curve
+  float spin = 0.8f;           // throttle -> rear grip loss when sliding
+  float wt = 0.28f;             // lift / brake -> rear grip loss
+  float hbGrip = 0.35f;          // rear grip with the handbrake pulled
+  float scrub = 0.19f;          // speed lost to sideways scrubbing
+};
+extern Phys2Params phys2;
+
 class Game {
  public:
   void begin(uint32_t highScore);
@@ -89,6 +120,12 @@ class Game {
   const ModeDef& modeInfo() const { return *modeDef; }
   int laps() const { return modeDef->laps; }
   void setHighScore(uint32_t h) { hiScore = h; }
+  // physics model: 1 = fisica 2.0 (dois eixos), 0 = classica
+  void setPhysics(int m) { physModel = m ? 1 : 0; }
+  int physics() const { return physModel; }
+  // assists: 0 = pro, 1 = normal, 2 = iniciante
+  void setAssist(int a) { assistLvl = a < 0 ? 0 : (a > 2 ? 2 : a); }
+  int assist() const { return assistLvl; }
   void update(float dt, const Input& in);
   void render(Canvas& g, const NetStatus& net);
 
@@ -100,7 +137,10 @@ class Game {
   GameState state() const { return st; }
   uint32_t score() const { return totalScore; }
   uint32_t pending() const { return (uint32_t)pendingScore; }
-  int mult() const { return multiplier; }
+  float mult() const { return multiplier; }
+  const DriftBreak& lastBreak() const { return brk; }
+  float assistPointMul() const;
+  static float pointsPerPx(float deg, float kmh);  // scoring 2.0 (P1)
   int speedKmh() const;
   int lap() const { return lapNo; }
   uint32_t raceMs() const { return (uint32_t)(raceTime * 1000); }
@@ -120,13 +160,21 @@ class Game {
 
   Track track;
 
+  // ---- test hooks (simulator): drive the player car in empty space
+  bool noWalls = false;
+  Car& testCar() { return car; }
+  void testStep(const Input& in, float dt) { physics(car, in, dt, false); }
+
  private:
   void resetCar();
   void physics(Car& c, const Input& in, float dt, bool player);
+  void physics2(Car& c, const Input& in, float dt, bool player);
+  void wallsAndFx(Car& c, const Input& in, float dt, bool player);
   void scoring(float dt);
   void autopilot(const Car& c, Input& out);
   void addSkid(Car& c);
-  void spawnSmoke(const V2& p, const V2& v);
+  void spawnSmoke(const V2& p, const V2& v, bool dirt = false);
+  void spawnSparks(const V2& p, const V2& v, int n);
   void emit(GameEvent e) { events |= (1u << e); }
   void banner(const char* txt, uint16_t col, float t);
 
@@ -142,6 +190,7 @@ class Game {
   const TrackDef* trackDef = nullptr;
   const ModeDef* modeDef = nullptr;
   int trackIdx = 0, modeIdx = 0;
+  uint8_t physModel = 1, assistLvl = 1;
   Car car;
   V2 cam;                // (unused by 3D view, kept for look-ahead smoothing)
   float camYaw = 0;      // chase camera yaw (follows the direction of travel)
@@ -152,8 +201,15 @@ class Game {
   float pendingScore = 0;
   uint32_t totalScore = 0, hiScore = 0, lastBanked = 0;
   bool gotNewHigh = false;
-  int multiplier = 1;
+  float multiplier = 1;     // 1..5 in 0.5 steps (P3)
   float chainTime = 0;      // time spent drifting in current chain
+  float stepTime = 0;       // continuous drift since the last +0.5
+  int lastSide = 0;         // side of the slide (-1/+1) for transitions
+  bool nearWall = false, overLimit = false;
+  DriftBreak cur, brk;      // chain being built / last banked (P2)
+  float breakShow = 0;
+  void resetChain();
+  void addMult(float v);
   float calmTime = 0;       // time since drift ended
   float driftTime = 0;
 
@@ -174,6 +230,9 @@ class Game {
   Smoke smoke[MAX_SMOKE];
   int smokeHead = 0;
   float smokeAcc = 0;
+  static const int MAX_SPARK = 24;
+  Spark sparks[MAX_SPARK];
+  int sparkHead = 0;
 
   char bannerTxt[24] = {0};
   uint16_t bannerCol = 0xFFFF;

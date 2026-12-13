@@ -42,8 +42,10 @@
 - 🔧 **Motor 3D próprio, por software**: recorte, preenchimento de polígonos,
   neblina e um carro low‑poly com rodas que esterçam. Não usa GPU nem
   biblioteca 3D.
-- 💨 **Física de drift** arcade a 120 Hz: freio de mão, contra‑esterço, combos
-  com multiplicador até **x5**, marcas de pneu e fumaça.
+- 💨 **Física de drift 2.0** a 120 Hz: inércia de giro, curva de pneu que solta a
+  traseira, acelerador que controla o ângulo, freio de mão, contra‑esterço e
+  três níveis de ajuda. Combos com multiplicador até **x5**, fumaça
+  transparente, poeira na grama, marcas que somem e faíscas no muro.
 - 📱 **Controle virtual no celular** pelo Wi‑Fi do M5Stick: volante (toque ou
   inclinação), acelerador, freio, freio de mão, placar ao vivo e vibração.
 - 🔳 **QR codes na tela** para entrar no Wi‑Fi e abrir o controle sem digitar nada.
@@ -116,12 +118,14 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 | **FREIO** | freio analógico; parado, dá ré |
 | **FREIO DE MÃO** | trava a traseira e inicia o drift |
 | TOQUE / INCLINAR | troca para direção por inclinação (giroscópio), quando o navegador permite |
-| ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; diagnóstico (ping, pacotes, sensores) |
+| ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; **ajudas** (Iniciante, Normal, Pro) e **física** (2.0 ou clássica), salvas no M5Stick; diagnóstico (ping, pacotes, sensores) |
 | ⛶ | tela cheia |
 | logo DRIFT KING | abre o painel de desempenho do M5Stick (FPS e tempo de cada etapa) |
 | START / REINICIAR | começa ou recomeça a corrida |
 
-O celular vibra (Android) ao fechar um combo, ao bater, ao perder o drift e a
+Ao somar um combo, o celular mostra a **conta completa** (pontos do drift,
+bônus de comprimento, ângulo, velocidade e transições, multiplicador). Ele vibra
+(Android) ao fechar um combo, ao bater, ao perder o drift e a
 cada volta. Placar, combo, velocidade, volta e o **ping** aparecem no topo do
 controle. Os ajustes ficam salvos no celular. O controle envia os comandos
 60 vezes por segundo e tenta manter a tela acesa durante o jogo.
@@ -135,13 +139,21 @@ controle. Os ajustes ficam salvos no celular. O controle envia os comandos
 
 ### Pontuação
 
-- Andar de lado (ângulo acima de ~10°) acima de ~50 km/h gera pontos:
-  **velocidade × ângulo × multiplicador**.
-- Encadear drifts sobe o multiplicador até **x5**. A barrinha abaixo do combo
-  mostra quanto falta para o próximo.
-- Fique 1,2 s sem derrapar e o combo é **somado** ao placar.
+- Andar de lado acima de ~50 km/h gera pontos por **distância percorrida de
+  lado × fator do ângulo × fator da velocidade × multiplicador**.
+- O ângulo que vale mais é o **útil**, entre **25° e 50°** (verde no HUD).
+  Abaixo de 10° não pontua (cinza); acima de 50° vale menos (laranja e
+  vermelho).
+- O multiplicador sobe **+0,5** a cada 2 s de drift, a cada **transição** (trocar
+  o lado sem endireitar), ao passar **rente ao muro** e ao **salvar** um carro
+  que quase rodou. O limite é **x5**.
+- Fique 1,2 s sem derrapar e o combo é **somado** com bônus. Entre 0,6 s e 1,2 s
+  sem drift, o multiplicador começa a cair, então emende os drifts.
 - Sair da pista, bater no muro ou rodar (ângulo acima de ~80°) **perde o combo**
   que ainda não foi somado.
+- As ajudas trocam pontos por facilidade: **Pro ×1,0** (nenhuma), **Normal
+  ×0,8** (contra‑esterço automático leve e limite de ângulo) e **Iniciante
+  ×0,6** (contra‑esterço forte).
 
 > **Dica:** entre na curva rápido, dê um toque no freio de mão, contra‑esterce e
 > segure o acelerador para manter o carro de lado.
@@ -215,7 +227,11 @@ python3 tools/banner/make_banner.py  # regenera o banner do README
 
 O simulador roda o jogo sem o hardware. Ele confere se a pista não se
 sobrepõe, faz um "bot" completar as 3 voltas pontuando drifts, testa a pausa e o
-freio de mão, e salva as telas em `sim/out/` e `sim/out_loading/`.
+freio de mão, e salva as telas em `sim/out/` e `sim/out_loading/`. Ele também
+roda os testes da física 2.0 (`sim/phys_test.cpp`): entrar em drift sem freio de
+mão, rodar sem contra‑esterço, segurar o ângulo com contra‑esterço, endireitar
+ao soltar tudo, curva suave sem derrapar, ajuda de iniciante e a fórmula de
+pontos.
 
 
 ### Adicionar um mapa, modo ou carro

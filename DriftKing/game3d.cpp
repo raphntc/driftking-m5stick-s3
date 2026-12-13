@@ -210,7 +210,12 @@ void Game::drawWorld3D(Canvas& g) {
       if (dx * dx + dz * dz > 260.0f * 260.0f) continue;
       Vec3 a = c.toCam(Vec3{(float)s.x1, 0.05f, (float)s.y1});
       Vec3 b = c.toCam(Vec3{(float)s.x2, 0.05f, (float)s.y2});
-      Col col = s.grass ? Col{80, 66, 40} : Col{30, 30, 34};
+      // marks fade into the ground as they get old (G4)
+      float age = (float)(skidCount - k) / MAX_SKID;
+      Col dark = s.grass ? Col{80, 66, 40} : Col{30, 30, 34};
+      const Col& base = s.grass ? th.grassA : th.asphA;
+      float f = age * age * 0.85f;
+      Col col{dark.r + (base.r - dark.r) * f, dark.g + (base.g - dark.g) * f, dark.b + (base.b - dark.b) * f};
       line3D(g, c, a, b, fogCol(col, a.z));
     }
   }
@@ -292,7 +297,7 @@ void Game::drawWorld3D(Canvas& g) {
 
   dkProf.mark(PF_ITEMS);
 
-  // ---- tyre smoke (on top)
+  // ---- tyre smoke / dust (on top): dithered, so it is see-through (G4)
   for (int k = 0; k < MAX_SMOKE; k++) {
     const Smoke& s = smoke[k];
     if (s.life <= 0) continue;
@@ -303,8 +308,33 @@ void Game::drawWorld3D(Canvas& g) {
     int r = (int)(s.r * 0.8f * c.focal / p.z);
     if (r < 1) r = 1;
     if (r > 12) r = 12;
-    float v = 150 + 90 * s.life;
-    g.fillCircle((int)sx, (int)sy, r, fogCol(Col{v, v, v + 6}, p.z));
+    Col col = s.dirt ? Col{150, 128, 92} : Col{215, 215, 222};
+    float alpha = (s.dirt ? 0.45f : 0.65f) * fminf(1.0f, s.life * 1.3f);
+    fillCircleDither(g, (int)sx, (int)sy, r, fogCol(col, p.z), alpha);
+  }
+
+  // ---- sparks from the wall
+  for (int k = 0; k < MAX_SPARK; k++) {
+    const Spark& s = sparks[k];
+    if (s.life <= 0) continue;
+    Vec3 a = c.toCam(Vec3{s.x, s.h, s.y});
+    Vec3 b = c.toCam(Vec3{s.x - s.vx * 0.03f, s.h - s.vh * 0.03f, s.y - s.vy * 0.03f});
+    line3D(g, c, a, b, s.life > 0.25f ? RGB(255, 240, 160) : RGB(255, 150, 40));
+  }
+
+  // ---- speed lines at the screen edges above ~170 km/h
+  float fast = clampf((speedKmh() - 165) / 45.0f, 0, 1);
+  if (fast > 0 && st == ST_RACE) {
+    uint32_t seed = (uint32_t)(raceTime * 30) * 2654435761u;
+    float cx = scrW * 0.5f, cy = scrH * 0.45f;
+    for (int i = 0; i < 10; i++) {
+      seed = seed * 1103515245u + 12345u;
+      float ang = (seed >> 8) % 6283 / 1000.0f;
+      float dx = cosf(ang), dy = sinf(ang) * 0.6f;
+      float r0 = 70 + (seed >> 20) % 30, r1 = r0 + 18 + 25 * fast;
+      lineDither(g, (int)(cx + dx * r0), (int)(cy + dy * r0), (int)(cx + dx * r1), (int)(cy + dy * r1),
+                 RGB(235, 240, 255), 0.35f + 0.4f * fast);
+    }
   }
   dkProf.mark(PF_FX);
 }

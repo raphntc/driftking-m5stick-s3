@@ -46,6 +46,8 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;min-height
 .ov.show{display:flex}
 #overlay h2{margin:0;font-size:22px}#overlay p{margin:0;color:#9aa1bf;max-width:420px}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;z-index:8}
+#bkd{position:fixed;right:10px;top:54px;background:#0d1020e8;border:1px solid #2a3150;border-radius:10px;padding:8px 10px;font:12px/1.45 ui-monospace,monospace;color:#cfd6ee;pointer-events:none;opacity:0;transition:opacity .3s;z-index:7;min-width:170px}
+#bkd b{color:#ffd600}#bkd .r{display:flex;justify-content:space-between;gap:12px}#bkd .t{border-top:1px solid #2a3150;margin-top:3px;padding-top:3px;font-weight:900;font-size:14px}
 #toast{position:fixed;left:50%;top:58px;transform:translateX(-50%);font-weight:900;font-size:24px;text-shadow:0 2px 0 #000;pointer-events:none;opacity:0;transition:opacity .3s;z-index:8;white-space:nowrap}
 /* ajustes */
 #cfg{justify-content:flex-start;align-items:stretch;text-align:left;padding:12px 16px;overflow-y:auto;touch-action:pan-y;user-select:auto}
@@ -101,6 +103,7 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;min-height
 </div>
 <div id="flash"></div>
 <div id="toast"></div>
+<div id="bkd"></div>
 <div id="perf"><div><span class="big" id="pfps">-- fps</span> &nbsp;quadro <b id="pft">--</b> ms &middot; pior <b id="pmx">--</b></div><canvas id="pgraph" width="500" height="120"></canvas><div id="pstages"></div><div id="pinfo"></div></div>
 <div class="ov" id="overlay"><h2 id="ovt">Conectando...</h2><p id="ovp">Ligando ao DriftKing pelo Wi-Fi do M5Stick.</p></div>
 <div class="ov" id="cfg">
@@ -119,6 +122,9 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;min-height
     <div>
       <h3>PEDAIS</h3>
       <div class="row"><span>Acelerador e freio</span><div class="seg" id="c_ana"><button data-v="1">Analógico</button><button data-v="0">Liga/desliga</button></div><span></span></div>
+      <h3>JOGO (salvo no M5Stick)</h3>
+      <div class="row"><span>Ajudas</span><div class="seg" id="g_as"><button data-v="2">Iniciante ×0,6</button><button data-v="1">Normal ×0,8</button><button data-v="0">Pro ×1,0</button></div><span></span></div>
+      <div class="row"><span>Física</span><div class="seg" id="g_ph"><button data-v="1">2.0</button><button data-v="0">Clássica</button></div><span></span></div>
       <h3>TELA E DESEMPENHO</h3>
       <div class="row"><span>Painel de desempenho</span><div class="seg" id="c_perf"><button data-v="1">Mostrar</button><button data-v="0">Esconder</button></div><span></span></div>
       <h3>DIAGNÓSTICO</h3>
@@ -155,7 +161,7 @@ function connect(){
   ws.onclose=()=>{$('dot').classList.remove('on');setPing(-1);showOverlay('Reconectando...','Verifique se o celular continua no Wi-Fi do DriftKing. A corrida fica pausada.');setTimeout(connect,800);};
   ws.onerror=()=>{try{ws.close();}catch(e){}};
   ws.onmessage=e=>{if(typeof e.data!=='string')return;let m;try{m=JSON.parse(e.data);}catch(_){return;}
-    if(m.t==='s')hud(m);else if(m.t==='e')ev(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);};
+    if(m.t==='s')hud(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);};
 }
 function showOverlay(t,p){$('ovt').textContent=t;$('ovp').textContent=p;$('overlay').classList.add('show');}
 const open=()=>ws&&ws.readyState===1;
@@ -198,12 +204,29 @@ function hud(m){
 function vib(p){if(navigator.vibrate)try{navigator.vibrate(p);}catch(e){}}
 function flash(col){const f=$('flash');f.style.background=col;f.style.transition='none';f.style.opacity=.35;requestAnimationFrame(()=>{f.style.transition='opacity .4s';f.style.opacity=0;});}
 function toast(txt,col){const t=$('toast');t.textContent=txt;t.style.color=col;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,1100);}
+// conta do drift somado (P2)
+function breakdown(m){
+  const r=(a,b)=>'<div class="r"><span>'+a+'</span><span>'+b+'</span></div>';
+  const f=v=>String(v).replace('.',',');
+  $('bkd').innerHTML=r('DRIFT',m.base)+r('Comprimento ('+m.lm+' m)','+'+m.len)+r('Ângulo máx. ('+m.ad+'°)','+'+m.ang)
+    +r('Velocidade ('+m.sk+' km/h)','+'+m.spd)+r('Transições ('+m.tn+'×)','+'+m.tr)
+    +(m.w||m.sv?r('Muro '+m.w+'× · Salvou '+m.sv+'×',''):'')
+    +(m.as<1?r('Ajudas','×'+f(m.as)):'')
+    +'<div class="r t"><span>×'+f(m.m)+'</span><b>'+m.tot+'</b></div>';
+  const b=$('bkd');b.style.opacity=1;clearTimeout(breakdown.h);breakdown.h=setTimeout(()=>b.style.opacity=0,3200);
+}
+let G={as:1,ph:1};
+function gameCfg(m){G={as:m.as,ph:m.ph};syncGame();}
+function syncGame(){[['g_as','as'],['g_ph','ph']].forEach(([id,k])=>
+  $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v==String(G[k]))));}
+[['g_as','assist','as'],['g_ph','phys','ph']].forEach(([id,cmd,k])=>
+  $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;G[k]=+b.dataset.v;syncGame();send(cmd+','+b.dataset.v);}));
 function ev(m){
   switch(m.e){
     case 'bank':vib([30,40,30]);flash('#3e5');toast('+'+m.v,'#ffd600');break;
     case 'wipe':vib(250);flash('#f33');toast('PERDEU O DRIFT','#f55');break;
     case 'crash':vib([80,40,80]);flash('#f33');break;
-    case 'mult':vib(25);break;
+    case 'mult':vib(25);toast('×'+String(m.v/10).replace('.',','),'#0df');break;
     case 'lap':vib([40,60,40]);toast('VOLTA!','#0df');break;
     case 'count':vib(40);break;
     case 'go':vib(200);toast('VAI!','#3e5');break;

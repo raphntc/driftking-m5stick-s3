@@ -150,15 +150,16 @@ void Game::resetCar() {
   car.color = COL_CAR;
   skidCount = skidHead = 0;
   for (int k = 0; k < MAX_SMOKE; k++) smoke[k].life = 0;
+  for (int k = 0; k < MAX_SPARK; k++) sparks[k].life = 0;
 }
 
 void Game::start() {
   resetCar();
   cam = car.pos;
   camYaw = car.heading;
-  pendingScore = 0;
+  resetChain();
   totalScore = 0;
-  multiplier = 1;
+  breakShow = 0;
   chainTime = calmTime = driftTime = 0;
   lapNo = 1;
   raceTime = lapStart = bestLap = lastLap = 0;
@@ -193,6 +194,7 @@ void Game::banner(const char* txt, uint16_t col, float t) {
 
 // ------------------------------------------------------------ physics
 void Game::physics(Car& c, const Input& in, float dt, bool player) {
+  if (physModel == 1) { physics2(c, in, dt, player); return; }
   const float MAXV = 215.0f;   // px/s  (~200 km/h)
   const float ACC = 210.0f;
   const float BRK = 420.0f;
@@ -265,15 +267,25 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
 
   // ---- integrate
   c.pos += c.vel * dt;
+  wallsAndFx(c, in, dt, player);
+}
 
+// Barriers, skid marks and smoke (shared by both physics models).
+void Game::wallsAndFx(Car& c, const Input& in, float dt, bool player) {
+  float tt;
+  const float ch = cosf(c.heading), sh = sinf(c.heading);
+  const V2 Fw(ch, sh), Rt(-sh, ch);
   // ---- barriers
+  if (noWalls) return;
   c.seg = track.nearest(c.pos, c.seg, c.lat, tt);
   float limit = track.wallOff - 5.0f;
   if (fabsf(c.lat) > limit) {
+    c.yawRate *= 0.5f;
     float s = c.lat > 0 ? 1.0f : -1.0f;
     V2 nm = track.nrm[c.seg] * (1 - tt) + track.nrm[(c.seg + 1) % track.n] * tt;
     c.pos -= nm * ((fabsf(c.lat) - limit) * s);
     float vn = dot(c.vel, nm);
+    if (player && c.speed > 40) spawnSparks(c.pos + nm * (s * 4.0f), c.vel, fabsf(vn) > 45 ? 8 : 1);
     if (vn * s > 0) {
       c.vel -= nm * (vn * 1.35f);
       c.vel = c.vel * 0.80f;
@@ -281,9 +293,7 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
         crashCooldown = 0.6f;
         emit(EV_CRASH);
         if (pendingScore > 0) {
-          pendingScore = 0;
-          multiplier = 1;
-          chainTime = 0;
+          resetChain();
           emit(EV_WIPE);
           banner("BATEU!", COL_RED, 1.2f);
         }
@@ -295,14 +305,136 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
 
   // ---- fx
   addSkid(c);
-  if ((c.drifting || (in.handbrake && c.speed > 40)) && !c.onGrass) {
-    smokeAcc += dt * (12.0f + c.speed * 0.12f);
+  // tyre smoke on asphalt, dust on grass (G4)
+  bool dust = c.onGrass && c.speed > 40;
+  if (((c.drifting || (in.handbrake && c.speed > 40)) && !c.onGrass) || dust) {
+    smokeAcc += dt * (dust ? 8.0f + c.speed * 0.06f : 12.0f + c.speed * 0.12f);
     while (smokeAcc > 1) {
       smokeAcc -= 1;
       V2 rr = c.pos - Fw * 6.0f + Rt * ((frand() - 0.5f) * 8.0f);
-      spawnSmoke(rr, c.vel * 0.15f);
+      spawnSmoke(rr, c.vel * 0.15f, dust);
     }
   }
+}
+
+// ------------------------------------------------------------ physics 2.0
+// Hybrid arcade model (MECANICAS.md F1/F2/F3/F5), built on the classic one:
+//  - yaw has inertia: the front tyres pull the yaw rate towards what the
+//    steering asks for, instead of turning the car instantly;
+//  - the rear grip follows a tyre curve of the slip angle (strong until the
+//    peak, then falls), so the car slides into and out of a drift smoothly;
+//  - a sliding rear pushes the car to rotate more (over-steer): without
+//    counter-steer it spins, with counter-steer the angle is held;
+//  - throttle eats rear grip (power over / wheelspin = angle control),
+//    lifting or braking moves weight forward and lightens the rear;
+//  - assists add automatic counter-steer and limit the angle.
+Phys2Params phys2;
+
+namespace {
+// rear grip factor for a slip angle (1 = full grip)
+inline float rearCurve(float slip) {
+  const Phys2Params& P = phys2;
+  if (slip <= P.peak) return 1.0f;
+  float t = clampf((slip - P.peak) / (P.fallEnd - P.peak), 0, 1);
+  return 1.0f - (1.0f - P.tail) * t * t * (3 - 2 * t);
+}
+}  // namespace
+
+void Game::physics2(Car& c, const Input& in, float dt, bool player) {
+  const Phys2Params& P = phys2;
+  const float MAXV = P.maxv, ACC = P.acc, BRK = 420.0f, REV_MAX = 60.0f;
+
+  float tt;
+  if (!noWalls) {
+    c.seg = track.nearest(c.pos, c.seg, c.lat, tt);
+    c.onGrass = fabsf(c.lat) > track.halfW + track.curbW * 0.6f;
+  }
+  const float astK[3] = {0.0f, 0.55f, 1.0f};
+  const float ast = astK[assistLvl > 2 ? 2 : assistLvl];
+
+  // ---- car frame
+  float ch = cosf(c.heading), sh = sinf(c.heading);
+  V2 Fw(ch, sh), Rt(-sh, ch);
+  float fwd = dot(c.vel, Fw), lat = dot(c.vel, Rt);
+  float sp = fabsf(fwd);
+  float beta = atan2f(lat, fmaxf(sp, 1.0f));  // signed body slip (<0: velocity to the left of the nose)
+
+  // ---- yaw: front tyres pull the yaw rate towards the steering request
+  float auth = clampf(sp / 50.0f, 0, 1) * (1.0f - 0.30f * clampf((sp - 120.0f) / 100.0f, 0, 1));
+  float steer = in.steer;
+  if (c.drifting && ast > 0 && fwd > 0) steer = clampf(steer + ast * beta * 1.6f, -1, 1);  // auto counter-steer
+  float want = steer * P.yawMax * auth * (fwd >= 0 ? 1.0f : -1.0f);
+  if (c.drifting) want *= 1.2f;
+  float yawAcc = (want - c.yawRate) * P.frontResp * (c.onGrass ? 0.6f : 1.0f);
+  // a sliding rear rotates the car further (over-steer), more with power
+  float slipAbs = fabsf(beta);
+  if (fwd > 20 && slipAbs > 0.05f) {
+    float power = P.overBase + in.throttle;
+    yawAcc += -beta * P.over * power * clampf(sp / 120.0f, 0, 1);
+  }
+  // stability assist: no more than ~55 degrees
+  if (ast >= 1.0f && slipAbs > 0.95f) yawAcc += -beta * 18.0f;
+  c.yawRate += yawAcc * dt;
+  c.heading = wrapAngle(c.heading + c.yawRate * dt);
+  c.steerVis += (in.steer - c.steerVis) * clampf(12 * dt, 0, 1);
+
+  // ---- velocity in the new car frame
+  ch = cosf(c.heading); sh = sinf(c.heading);
+  Fw = V2(ch, sh); Rt = V2(-sh, ch);
+  fwd = dot(c.vel, Fw);
+  lat = dot(c.vel, Rt);
+
+  // ---- longitudinal forces (as the classic model)
+  float grassMul = c.onGrass ? 0.55f : 1.0f;
+  float accel = 0;
+  if (in.throttle > 0) {
+    if (fwd < 0) accel += BRK * 0.6f * in.throttle;
+    else accel += in.throttle * ACC * (1.0f - clampf(fwd / (MAXV * grassMul), 0, 1.2f));
+  }
+  if (in.brake > 0) {
+    if (fwd > 8) accel -= BRK * in.brake;
+    else if (fwd > -REV_MAX) accel -= ACC * 0.5f * in.brake;
+  }
+  float fwdOld = fwd;
+  fwd += accel * dt;
+  if (in.brake > 0 && fwdOld > 8 && fwd < 0) fwd = 0;
+  if (in.handbrake) {
+    float d = 110.0f * dt;
+    fwd = fabsf(fwd) < d ? 0 : fwd - (fwd > 0 ? d : -d);
+  }
+  fwd -= fwd * (c.onGrass ? 1.4f : 0.22f) * dt;
+  // weight transfer: smoothed longitudinal acceleration (- = forward)
+  c.ax += (accel - c.ax) * clampf(6 * dt, 0, 1);
+
+  // ---- rear lateral grip from the tyre curve
+  float slipNow = atan2f(fabsf(lat), fmaxf(fabsf(fwd), 1.0f));
+  float grip = P.grip * rearCurve(slipNow);
+  if (c.drifting || slipNow > P.peak) grip *= 1.0f - P.spin * in.throttle;  // wheelspin
+  float light = clampf(-c.ax / BRK, 0, 1);                                    // lift / brake
+  grip *= 1.0f - P.wt * light;
+  if (in.handbrake && fabsf(fwd) > 25) grip = fminf(grip, P.hbGrip);
+  if (slipNow > 1.2f) grip = fmaxf(grip, 5.0f);  // spinning: tyres scrub hard
+  if (c.onGrass) grip *= 0.7f;
+  float newLat = lat * expf(-grip * dt);
+  fwd -= (fwd > 0 ? 1 : -1) * fabsf(lat - newLat) * P.scrub;
+  lat = newLat;
+  // yaw damping when the tyres grip again (no endless rotation)
+  if (!c.drifting) c.yawRate -= c.yawRate * clampf(grip * 0.15f * dt, 0, 1) * (fabsf(in.steer) < 0.05f ? 1.0f : 0.0f);
+
+  c.vel = Fw * fwd + Rt * lat;
+  c.speed = lenv(c.vel);
+  c.slip = atan2f(fabsf(lat), fmaxf(fabsf(fwd), 1.0f));
+  c.rearSlip = c.slip;
+
+  // ---- drift state machine
+  if (!c.drifting) {
+    if (c.speed > 45 && fwd > 0 && (in.handbrake || c.slip > 0.22f)) c.drifting = true;
+  } else {
+    if (c.slip < 0.09f || c.speed < 25) c.drifting = false;
+  }
+
+  c.pos += c.vel * dt;
+  wallsAndFx(c, in, dt, player);
 }
 
 void Game::addSkid(Car& c) {
@@ -327,8 +459,20 @@ void Game::addSkid(Car& c) {
   }
 }
 
-void Game::spawnSmoke(const V2& p, const V2& v) {
+void Game::spawnSparks(const V2& p, const V2& v, int n) {
+  for (int i = 0; i < n; i++) {
+    Spark& k = sparks[sparkHead];
+    sparkHead = (sparkHead + 1) % MAX_SPARK;
+    k.x = p.x; k.y = p.y; k.h = 1.5f + frand() * 2.0f;
+    k.vx = v.x * 0.6f + (frand() - 0.5f) * 70; k.vy = v.y * 0.6f + (frand() - 0.5f) * 70;
+    k.vh = 8 + frand() * 18;
+    k.life = 0.35f + frand() * 0.25f;
+  }
+}
+
+void Game::spawnSmoke(const V2& p, const V2& v, bool dirt) {
   Smoke& s = smoke[smokeHead];
+  s.dirt = dirt;
   smokeHead = (smokeHead + 1) % MAX_SMOKE;
   s.x = p.x; s.y = p.y;
   s.vx = v.x + (frand() - 0.5f) * 20; s.vy = v.y + (frand() - 0.5f) * 20;
@@ -338,6 +482,7 @@ void Game::spawnSmoke(const V2& p, const V2& v) {
 
 // ------------------------------------------------------------ autopilot
 // Used for the attract-mode demo on the title screen and for tests.
+static const float AP_K1 = 1.0f, AP_K2 = 1.5f, AP_K3 = 1.5f, AP_K4 = 0.15f, AP_K5 = 2.0f, AP_BEND = 0.9f, AP_SPD = 150;
 void Game::autopilot(const Car& c, Input& out) {
   int n = track.n;
   int look = 3 + (int)(c.speed / 28.0f);
@@ -352,6 +497,22 @@ void Game::autopilot(const Car& c, Input& out) {
 
   out.steer = clampf(diff * 2.4f, -1, 1);
   out.throttle = 1.0f;
+  if (physModel == 1) {
+    // physics 2.0: steer the velocity, not the nose; counter-steer the slide
+    float ch = cosf(c.heading), sh = sinf(c.heading);
+    float fwd = c.vel.x * ch + c.vel.y * sh, lat = -c.vel.x * sh + c.vel.y * ch;
+    float beta = atan2f(lat, fmaxf(fabsf(fwd), 1.0f));
+    float velAng = c.speed > 20 ? atan2f(c.vel.y, c.vel.x) : c.heading;
+    float dv = wrapAngle(want - velAng);
+    float tgt = clampf(dv * AP_K1, -0.6f, 0.6f);  // body slip wanted
+    out.steer = clampf(dv * AP_K2 + (beta - (-tgt)) * AP_K3 - c.yawRate * AP_K4, -1, 1);
+    out.throttle = clampf(0.75f + (fabsf(beta) < fabsf(tgt) ? 0.25f : -AP_K5 * (fabsf(beta) - fabsf(tgt))), 0, 1);
+    out.brake = 0;
+    out.handbrake = false;
+    if (bend > AP_BEND && c.speed > AP_SPD) { out.throttle = 0; out.brake = 0.5f; }
+    if (bend > 0.6f && c.speed > 110 && !c.drifting && fabsf(dv) > 0.15f) out.handbrake = true;
+    return;
+  }
   out.brake = 0;
   out.handbrake = false;
   if (bend > 0.9f && c.speed > 150) { out.throttle = 0; out.brake = 0.6f; }
@@ -360,49 +521,135 @@ void Game::autopilot(const Car& c, Input& out) {
 }
 
 // ------------------------------------------------------------ scoring
+namespace {
+// angle factor: 0 below 10 deg, 1 from 25 to 50 deg (useful angle), 0.6 at 70
+float fAngle(float deg) {
+  if (deg < 10) return 0;
+  if (deg < 25) return (deg - 10) / 15.0f;
+  if (deg <= 50) return 1;
+  if (deg < 70) return 1 - 0.4f * (deg - 50) / 20.0f;
+  return 0.6f;
+}
+// speed factor: 0.5 at 50 km/h up to 1.3 at 150 km/h
+float fSpeed(float kmh) { return clampf(0.5f + 0.8f * (kmh - 50) / 100.0f, 0.5f, 1.3f); }
+}  // namespace
+
+float Game::pointsPerPx(float deg, float kmh) { return fAngle(deg) * fSpeed(kmh) * 1.2f; }
+
+float Game::assistPointMul() const {
+  if (physModel != 1) return 1.0f;
+  static const float K[3] = {1.0f, 0.8f, 0.6f};
+  return K[assistLvl > 2 ? 2 : assistLvl];
+}
+
+void Game::resetChain() {
+  pendingScore = 0;
+  multiplier = 1;
+  chainTime = stepTime = 0;
+  lastSide = 0;
+  nearWall = overLimit = false;
+  cur = DriftBreak();
+}
+
+void Game::addMult(float v) {
+  float m = fminf(5.0f, multiplier + v);
+  if (m > multiplier) {
+    multiplier = m;
+    emit(EV_MULT);
+  }
+}
+
+// Scoring 2.0 (MECANICAS.md P1/P2/P3):
+//  points = sideways distance x f(angle) x f(speed) x multiplier
+//  multiplier +0.5 for each 2 s of drift, transition, near the wall, save;
+//  it decays between 0.6 s and 1.2 s without drift; at 1.2 s the chain is
+//  banked with a bonus breakdown.
 void Game::scoring(float dt) {
   const Car& c = car;
   bool scoringDrift = c.drifting && c.speed > 50 && !c.onGrass && c.slip > 0.18f && c.slip < 1.4f;
+  if (breakShow > 0) breakShow -= dt;
   if (scoringDrift) {
-    float deg = c.slip * 57.3f;
-    if (modeDef->driftScoring) pendingScore += c.speed * deg * 0.045f * multiplier * dt;
+    float deg = c.slip * 57.3f, kmh = c.speed * 0.94f;
+    float dist = c.speed * dt;
+    float pts = dist * pointsPerPx(deg, kmh);
+    if (modeDef->driftScoring) {
+      cur.base += pts;
+      pendingScore += pts * multiplier;
+    }
+    cur.sidePx += dist * sinf(c.slip);
+    cur.maxDeg = fmaxf(cur.maxDeg, deg);
+    cur.maxKmh = fmaxf(cur.maxKmh, kmh);
     chainTime += dt;
     driftTime += dt;
     calmTime = 0;
-    int m = 1 + (int)(chainTime / 2.5f);
-    if (m > 5) m = 5;
-    if (m > multiplier) {
-      multiplier = m;
-      emit(EV_MULT);
+    // +0.5 for each 2 s of continuous drift
+    stepTime += dt;
+    if (stepTime >= 2.0f) { stepTime -= 2.0f; addMult(0.5f); }
+    // transition: the slide changes side without straightening
+    float ch = cosf(c.heading), sh = sinf(c.heading);
+    float lat = -c.vel.x * sh + c.vel.y * ch;
+    int side = lat > 0 ? 1 : -1;
+    if (lastSide != 0 && side != lastSide) {
+      cur.trans++;
+      addMult(0.5f);
+      banner("TRANSICAO!", COL_CYAN, 0.8f);
+    }
+    lastSide = side;
+    // near the wall, sideways
+    float gap = (track.wallOff - 5.0f) - fabsf(c.lat);
+    if (!noWalls && gap < 6.0f && !nearWall) {
+      nearWall = true;
+      cur.walls++;
+      addMult(0.5f);
+      banner("RENTE AO MURO!", COL_YELLOW, 0.8f);
+    } else if (gap > 14.0f) {
+      nearWall = false;
+    }
+    // saved: past the limit and back to a controlled angle
+    if (deg > 65) overLimit = true;
+    else if (overLimit && deg < 40) {
+      overLimit = false;
+      cur.saves++;
+      addMult(0.5f);
+      banner("SALVOU!", COL_GREEN, 0.9f);
     }
   } else if (pendingScore > 0) {
     calmTime += dt;
+    stepTime = 0;
     if (c.onGrass) {
-      pendingScore = 0;
-      multiplier = 1;
-      chainTime = 0;
+      resetChain();
       emit(EV_WIPE);
       banner("FORA DA PISTA", COL_RED, 1.2f);
     } else if (c.slip >= 1.4f && c.speed > 20) {
-      pendingScore = 0;
-      multiplier = 1;
-      chainTime = 0;
+      resetChain();
       emit(EV_WIPE);
       banner("RODOU!", COL_RED, 1.2f);
     } else if (calmTime > 1.2f) {
-      lastBanked = (uint32_t)pendingScore;
+      DriftBreak& d = cur;
+      d.lenPts = (uint32_t)(d.sidePx * 0.5f);
+      d.angPts = (uint32_t)(d.maxDeg * 3.5f);
+      d.spdPts = (uint32_t)(d.maxKmh * 1.1f);
+      d.transPts = (uint32_t)(d.trans * 100);
+      d.mult = multiplier;
+      d.assist = assistPointMul();
+      float bonus = (float)(d.lenPts + d.angPts + d.spdPts + d.transPts);
+      d.total = (uint32_t)((pendingScore + bonus * multiplier) * d.assist);
+      lastBanked = d.total;
       totalScore += lastBanked;
+      brk = d;
+      breakShow = 1.6f;
       emit(EV_BANK);
       if (lastBanked > 6000) banner("INSANO!", COL_ORANGE, 1.2f);
       else if (lastBanked > 2500) banner("DRIFT MONSTRO!", COL_YELLOW, 1.1f);
       else if (lastBanked > 800) banner("BELO DRIFT!", COL_GREEN, 1.0f);
-      pendingScore = 0;
-      multiplier = 1;
-      chainTime = 0;
+      resetChain();
+    } else if (calmTime > 0.6f) {
+      multiplier = fmaxf(1.0f, multiplier - 0.5f * dt);  // decay
     }
   } else {
     multiplier = 1;
-    chainTime = 0;
+    chainTime = stepTime = 0;
+    lastSide = 0;
   }
 }
 
@@ -481,6 +728,14 @@ void Game::update(float dt, const Input& inRaw) {
     s.vx *= 0.96f; s.vy *= 0.96f;
     s.r += dt * 7.0f;
   }
+  for (int i = 0; i < MAX_SPARK; i++) {
+    Spark& k = sparks[i];
+    if (k.life <= 0) continue;
+    k.life -= dt;
+    k.x += k.vx * dt; k.y += k.vy * dt; k.h += k.vh * dt;
+    k.vh -= 60 * dt;
+    if (k.h < 0) { k.h = 0; k.vh = -k.vh * 0.4f; }
+  }
 
   // camera with look-ahead
   V2 target = car.pos + car.vel * 0.40f;
@@ -556,20 +811,30 @@ void Game::drawHud(Canvas& g) {
 
   // pending drift score (center top)
   if (pendingScore >= 1) {
-    uint16_t mc = MULT_COL[multiplier];
+    uint16_t mc = MULT_COL[(int)multiplier];
     dkFont(g, DK_FONT_MED);
     g.setTextDatum(textdatum_t::top_center);
     snprintf(buf, sizeof(buf), "+%lu", (unsigned long)pendingScore);
     shadowText(g, buf, scrW / 2, 4, car.drifting ? COL_YELLOW : COL_WHITE);
     dkFont(g, DK_FONT_SMALL);
-    snprintf(buf, sizeof(buf), "DRIFT x%d", multiplier);
+    snprintf(buf, sizeof(buf), "DRIFT x%.1f", multiplier);
     shadowText(g, buf, scrW / 2, 21, mc);
-    // chain bar towards next multiplier
+    // bar towards the next +0.5 (2 s of drift)
     if (multiplier < 5) {
-      float f = fmodf(chainTime, 2.5f) / 2.5f;
+      float f = stepTime / 2.0f;
       g.fillRect(scrW / 2 - 20, 31, 40, 3, COL_PANEL);
       g.fillRect(scrW / 2 - 20, 31, (int)(40 * f), 3, mc);
     }
+  } else if (breakShow > 0) {
+    // short breakdown of the last chain (P2); the phone shows all of it
+    dkFont(g, DK_FONT_SMALL);
+    g.setTextDatum(textdatum_t::top_center);
+    snprintf(buf, sizeof(buf), "%lu +%lu bonus", (unsigned long)brk.base,
+             (unsigned long)(brk.lenPts + brk.angPts + brk.spdPts + brk.transPts));
+    shadowText(g, buf, scrW / 2, 4, COL_GREY);
+    dkFont(g, DK_FONT_MED);
+    snprintf(buf, sizeof(buf), "x%.1f = %lu", brk.mult * brk.assist, (unsigned long)brk.total);
+    shadowText(g, buf, scrW / 2, 14, COL_YELLOW);
   }
 
   // speed (bottom-right)
@@ -581,8 +846,11 @@ void Game::drawHud(Canvas& g) {
   shadowText(g, "km/h", scrW - 2, scrH - 4, COL_GREY);
   // drift angle gauge
   if (car.drifting) {
-    snprintf(buf, sizeof(buf), "ANG %d", (int)(car.slip * 57.3f));
-    shadowText(g, buf, scrW - 2, scrH - 20, COL_ORANGE);
+    // angle colour (P1): grey useless, green ideal 25-50, orange/red at the limit
+    int deg = (int)(car.slip * 57.3f);
+    uint16_t ac = deg < 10 ? COL_GREY : deg < 25 ? COL_YELLOW : deg <= 50 ? COL_GREEN : deg < 65 ? COL_ORANGE : COL_RED;
+    snprintf(buf, sizeof(buf), "ANG %d", deg);
+    shadowText(g, buf, scrW - 2, scrH - 20, ac);
   }
 
   drawMinimap(g, 3, scrH - 31, 44, 28);

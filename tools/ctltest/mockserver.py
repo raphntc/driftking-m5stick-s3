@@ -38,8 +38,13 @@ async def handler(ws):
             i += 1
             await ws.send(json.dumps({"t": "s", "st": 2, "sc": 4321, "pd": 512, "m": 3, "sp": 137, "lap": 2,
                                       "laps": 3, "tm": 1000, "bl": 0, "hi": 9000, "dr": 1}))
+            if i == 1:
+                await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8}))
             if i == 5:
                 await ws.send(json.dumps({"t": "e", "e": "bank", "v": 1234}))
+                await ws.send(json.dumps({"t": "b", "base": 2340, "len": 420, "lm": 52, "ang": 180, "ad": 52,
+                                          "spd": 150, "sk": 138, "tr": 300, "tn": 3, "w": 1, "sv": 0,
+                                          "m": 3.5, "as": 0.8, "tot": 9492}))
             if i % 5 == 0:
                 s = [1.1, 5.8, 7.2, 0.9, 1.0, 2.1, 0.6, random.uniform(0, 4), 0.1]
                 await ws.send(json.dumps({"t": "p", "fps": round(1000 / (sum(s) + 6), 1), "ft": sum(s) + 6,
@@ -56,6 +61,8 @@ async def handler(ws):
             else:
                 if m.startswith('p,'):
                     await ws.send(json.dumps({"t": "o", "v": int(m[2:])}))
+                if m.startswith('assist,'):
+                    await ws.send(json.dumps({"t": "c", "as": int(m[7:]), "ph": 1, "pm": 1.0}))
                 log.write(m + "\n")
             log.flush()
     finally:
