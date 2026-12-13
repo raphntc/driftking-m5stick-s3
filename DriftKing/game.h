@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include "gfx.h"
 #include "render3d.h"
+#include "content.h"
 
 // ---------------------------------------------------------------- input
 struct Input {
@@ -35,7 +36,7 @@ struct Track {
   float curbW = 5;            // curb width
   float wallOff = 58;         // barrier distance from center
   float minX, minY, maxX, maxY;
-  void build();
+  void build(const TrackDef& def);
   // nearest point search near hint index. Returns index of segment start,
   // signed lateral offset (+ = left) and t along segment.
   int nearest(const V2& p, int hint, float& lat, float& t, int window = 14) const;
@@ -79,9 +80,15 @@ struct NetStatus {            // filled by the main sketch, shown on screen
 
 class Game {
  public:
-  static const int LAPS = 3;
-
   void begin(uint32_t highScore);
+  bool setTrack(int idx);     // index into TRACKS (only on the title screen)
+  bool setMode(int idx);      // index into MODES
+  int trackIndex() const { return trackIdx; }
+  int modeIndex() const { return modeIdx; }
+  const TrackDef& trackInfo() const { return *trackDef; }
+  const ModeDef& modeInfo() const { return *modeDef; }
+  int laps() const { return modeDef->laps; }
+  void setHighScore(uint32_t h) { hiScore = h; }
   void update(float dt, const Input& in);
   void render(Canvas& g, const NetStatus& net);
 
@@ -132,6 +139,9 @@ class Game {
   void drawFinish(Canvas& g);
 
   GameState st = ST_TITLE;
+  const TrackDef* trackDef = nullptr;
+  const ModeDef* modeDef = nullptr;
+  int trackIdx = 0, modeIdx = 0;
   Car car;
   V2 cam;                // (unused by 3D view, kept for look-ahead smoothing)
   float camYaw = 0;      // chase camera yaw (follows the direction of travel)

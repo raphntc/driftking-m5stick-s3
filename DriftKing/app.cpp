@@ -142,6 +142,33 @@ static void drawPerfOverlay() {
   canvas.drawString(b, 2, 31);
 }
 
+// ------------------------------------------------------------ recordes
+// Um recorde de pontos e de volta por mapa e modo: chaves "hs_<mapa>_<modo>"
+// e "bl_<mapa>_<modo>" no Preferences. O recorde antigo ("hiscore") vira o do
+// primeiro mapa/modo na primeira vez.
+static uint32_t recordLapMs = 0;
+static void recKey(char* k, size_t n, const char* pre) {
+  snprintf(k, n, "%s_%s_%s", pre, game.trackInfo().id, game.modeInfo().id);
+}
+static void loadRecords() {
+  char k[16];
+  recKey(k, sizeof k, "hs");
+  uint32_t hs = 0;
+  if (prefs.isKey(k)) hs = prefs.getUInt(k, 0);
+  else if (game.trackIndex() == 0 && game.modeIndex() == 0) hs = prefs.getUInt("hiscore", 0);
+  game.setHighScore(hs);
+  recKey(k, sizeof k, "bl");
+  recordLapMs = prefs.getUInt(k, 0);
+}
+static void saveLapRecord() {
+  uint32_t b = game.bestLapMs();
+  if (b == 0 || (recordLapMs && b >= recordLapMs)) return;
+  recordLapMs = b;
+  char k[16];
+  recKey(k, sizeof k, "bl");
+  prefs.putUInt(k, b);
+}
+
 // ------------------------------------------------------------ sound
 static void beep(float freq, uint32_t ms) {
   if (soundOn) M5.Speaker.tone(freq, ms);
@@ -206,13 +233,14 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
 }
 
 static void sendTelemetry() {
-  char buf[160];
+  char buf[220];
   int n = snprintf(buf, sizeof(buf),
                    "{\"t\":\"s\",\"st\":%d,\"sc\":%lu,\"pd\":%lu,\"m\":%d,\"sp\":%d,\"lap\":%d,\"laps\":%d,"
-                   "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d}",
+                   "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d,\"rl\":%lu,\"tk\":%d,\"md\":%d}",
                    (int)game.state(), (unsigned long)game.score(), (unsigned long)game.pending(), game.mult(),
-                   game.speedKmh(), game.lap(), Game::LAPS, (unsigned long)game.raceMs(),
-                   (unsigned long)game.bestLapMs(), (unsigned long)game.highScore(), game.drifting() ? 1 : 0);
+                   game.speedKmh(), game.lap(), game.laps(), (unsigned long)game.raceMs(),
+                   (unsigned long)game.bestLapMs(), (unsigned long)game.highScore(), game.drifting() ? 1 : 0,
+                   (unsigned long)recordLapMs, game.trackIndex(), game.modeIndex());
   ws.broadcastTXT(buf, n);
 }
 
@@ -284,11 +312,16 @@ static void handleEvents() {
   if (ev & (1 << EV_BANK)) { beep(2093, 90); sendEvent("bank", game.lastBank()); }
   if (ev & (1 << EV_WIPE)) { beep(160, 250); sendEvent("wipe", 0); }
   if (ev & (1 << EV_CRASH)) { beep(110, 120); sendEvent("crash", 0); }
-  if (ev & (1 << EV_LAP)) { beep(1568, 150); sendEvent("lap", game.lap()); }
+  if (ev & (1 << EV_LAP)) { beep(1568, 150); sendEvent("lap", game.lap()); saveLapRecord(); }
   if (ev & (1 << EV_FINISH)) {
     beep(2637, 400);
     sendEvent("finish", game.score());
-    if (game.newHigh()) prefs.putUInt("hiscore", game.highScore());
+    saveLapRecord();
+    if (game.newHigh()) {
+      char k[16];
+      recKey(k, sizeof k, "hs");
+      prefs.putUInt(k, game.highScore());
+    }
   }
 }
 
@@ -333,7 +366,8 @@ static void bootSequence() {
   animate(0.10f, "Ligando o motor", 700, false);
   prefs.begin("driftking", false);
   soundOn = prefs.getBool("sound", true);
-  game.begin(prefs.getUInt("hiscore", 0));
+  game.begin(0);
+  loadRecords();
   animate(0.35f, "Montando a pista", 800, false);
   setupNetwork();
   netUp = true;

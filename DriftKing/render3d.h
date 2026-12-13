@@ -7,6 +7,7 @@
 #pragma once
 #include <math.h>
 #include "gfx.h"
+#include "cars.h"
 
 struct Vec3 {
   float x, y, z;
@@ -70,7 +71,10 @@ struct CarPaint {
 };
 
 namespace car3d {
-void build();
+void build();                         // default car (CAR_MODELS[0])
+void build(const CarModel& model);    // rebuilds the mesh if the model changed
+int triangles();                      // size of the current mesh
+int vertices();
 // Draws the car (painter's algorithm, flat shading with camera-relative
 // lights). reflection = mirrored under the ground plane, darkened.
 void draw(Canvas& g, const Cam3D& cam, const CarPose& pose, const CarPaint& paint, bool reflection, const Fog& fog);

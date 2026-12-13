@@ -1,0 +1,71 @@
+# Integração contínua: a cada push compila o firmware do M5StickS3, roda o
+# simulador (testes + capturas + showroom) e testa o controle do celular.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  simulador:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow qrcode
+      - name: Simulador (testes do jogo, capturas e showroom)
+        run: ./sim/run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: |
+            sim/out/*.png
+            sim/out_cars/showroom.png
+
+  controle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: pip install websockets
+      - run: npm install --no-save playwright@1
+      - run: npx playwright install --with-deps chromium
+      - name: Controle confere com o HTML embutido
+        run: |
+          python3 tools/embed_html.py
+          git diff --exit-code DriftKing/controller_html.h
+      - name: Teste do controle (Playwright + servidor falso)
+        run: NODE_PATH=$PWD/node_modules ./tools/ctltest/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controle
+          path: tools/ctltest/out/*.png
+
+  firmware:
+    runs-on: ubuntu-latest
+    env:
+      ESP32_INDEX: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      FQBN: esp32:esp32:m5stack_stamp_s3:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-esp32-3.3.4-m5-0.3.1
+      - name: Núcleo ESP32 e bibliotecas
+        run: |
+          arduino-cli core update-index --additional-urls "$ESP32_INDEX"
+          arduino-cli core install esp32:esp32@3.3.4 --additional-urls "$ESP32_INDEX"
+          arduino-cli lib install "M5Unified@0.3.1" "M5GFX@0.3.1" "WebSockets@2.7.3"
+      - name: Compilar
+        run: arduino-cli compile --fqbn "$FQBN" --output-dir build DriftKing
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: build/*.bin

@@ -154,7 +154,6 @@ Tri T[MAXT];
 int nt = 0;
 uint8_t curWheel = 0;
 Vec3 wheelCtr[3];
-bool built = false;
 
 int addV(float x, float y, float z) {
   if (nv >= MAXV) return MAXV - 1;
@@ -176,30 +175,19 @@ void addQuad(int a, int b, int c, int d, uint8_t m, Vec3 ref) {
   addTri(a, c, d, m, ref);
 }
 
-struct Sec { float x, w, ys, yr, wr, yb; };
-const Sec SEC[] = {
-  {2.15f, 0.70f, 0.42f, 0.45f, 0.46f, 0.28f},   // nose
-  {1.90f, 0.86f, 0.55f, 0.58f, 0.62f, 0.25f},
-  {1.20f, 0.90f, 0.62f, 0.65f, 0.66f, 0.24f},   // front axle
-  {0.55f, 0.90f, 0.66f, 0.69f, 0.66f, 0.24f},   // windshield base
-  {0.00f, 0.88f, 0.68f, 1.08f, 0.56f, 0.24f},   // roof front
-  {-0.85f, 0.88f, 0.70f, 1.06f, 0.58f, 0.24f},  // roof rear
-  {-1.45f, 0.90f, 0.72f, 0.77f, 0.66f, 0.25f},  // rear deck
-  {-2.00f, 0.84f, 0.70f, 0.73f, 0.62f, 0.30f},  // tail
-};
-const int NSEC = sizeof(SEC) / sizeof(SEC[0]);
+const CarModel* M = nullptr;  // model the mesh was built from
 
 uint8_t stripMat(int s, int k) {
   if (k == 7) return M_DARK;
-  if (k == 0 || k == 6) return (s >= 1 && s <= 6) ? M_VINYL : M_BODY;
-  if (k == 2 || k == 4) return (s >= 3 && s <= 5) ? M_GLASS : M_BODY;
-  if (k == 3) return (s == 3 || s == 5) ? M_GLASS : M_BODY;
+  if (k == 0 || k == 6) return (s >= M->vinylA && s <= M->vinylB) ? M_VINYL : M_BODY;
+  if (k == 2 || k == 4) return (s >= M->glassA && s <= M->glassB) ? M_GLASS : M_BODY;
+  if (k == 3) return (s == M->glassA || s == M->glassB) ? M_GLASS : M_BODY;
   return M_BODY;
 }
 
 void addWheel(float cx, float cz, uint8_t id) {
   const int N = 10;
-  const float R = 0.34f, RIM = 0.23f, HW = 0.12f;
+  const float R = M->wheelR, RIM = M->rimR, HW = M->wheelHW;
   float side = cz > 0 ? 1.0f : -1.0f;
   curWheel = id;
   if (id) wheelCtr[id] = {cx, R, cz};
@@ -240,13 +228,17 @@ void sortDraw(Draw* d, int n) {
 
 }  // namespace
 
-void build() {
-  if (built) return;
-  built = true;
+void build() { build(CAR_MODELS[0]); }
+
+void build(const CarModel& model) {
+  if (M == &model) return;
+  M = &model;
+  const CarSection* SEC = model.sec;
+  const int NSEC = model.nsec;
   nv = nt = 0;
   curWheel = 0;
   for (int s = 0; s < NSEC; s++) {
-    const Sec& q = SEC[s];
+    const CarSection& q = SEC[s];
     float mid = (q.yb + q.ys) * 0.5f;
     addV(q.x, q.yb, -0.94f * q.w);
     addV(q.x, mid, -q.w);
@@ -264,25 +256,28 @@ void build() {
       addQuad(s * 8 + k, s * 8 + k2, (s + 1) * 8 + k2, (s + 1) * 8 + k, stripMat(s, k), ref);
     }
   }
-  int nose = addV(SEC[0].x + 0.02f, 0.36f, 0);
-  int tail = addV(SEC[NSEC - 1].x - 0.02f, 0.50f, 0);
+  int nose = addV(SEC[0].x + 0.02f, model.noseY, 0);
+  int tail = addV(SEC[NSEC - 1].x - 0.02f, model.tailY, 0);
   int last = (NSEC - 1) * 8;
   for (int k = 0; k < 8; k++) {
-    addTri(nose, k, (k + 1) & 7, M_DARK, Vec3{1.9f, 0.4f, 0});
-    addTri(tail, last + k, last + ((k + 1) & 7), M_BODY, Vec3{-1.8f, 0.5f, 0});
+    addTri(nose, k, (k + 1) & 7, M_DARK, Vec3{SEC[0].x - 0.25f, 0.4f, 0});
+    addTri(tail, last + k, last + ((k + 1) & 7), M_BODY, Vec3{SEC[NSEC - 1].x + 0.2f, 0.5f, 0});
   }
+  const float* H = model.head;
+  const float* L = model.tail;
   for (int sd = -1; sd <= 1; sd += 2) {
     float x = SEC[0].x + 0.03f;
-    int a = addV(x, 0.36f, sd * 0.62f), b = addV(x, 0.36f, sd * 0.36f);
-    int c = addV(x, 0.43f, sd * 0.38f), d = addV(x, 0.43f, sd * 0.60f);
-    addQuad(a, b, c, d, M_HEAD, Vec3{1.8f, 0.4f, sd * 0.5f});
+    int a = addV(x, H[0], sd * H[2]), b = addV(x, H[0], sd * H[3]);
+    int c = addV(x, H[1], sd * H[4]), d = addV(x, H[1], sd * H[5]);
+    addQuad(a, b, c, d, M_HEAD, Vec3{x - 0.35f, (H[0] + H[1]) * 0.5f, sd * 0.5f});
     x = SEC[NSEC - 1].x - 0.03f;
-    a = addV(x, 0.55f, sd * 0.74f); b = addV(x, 0.55f, sd * 0.30f);
-    c = addV(x, 0.65f, sd * 0.30f); d = addV(x, 0.65f, sd * 0.72f);
-    addQuad(a, b, c, d, M_TAIL, Vec3{-1.8f, 0.6f, sd * 0.5f});
+    a = addV(x, L[0], sd * L[2]); b = addV(x, L[0], sd * L[3]);
+    c = addV(x, L[1], sd * L[4]); d = addV(x, L[1], sd * L[5]);
+    addQuad(a, b, c, d, M_TAIL, Vec3{x + 0.2f, (L[0] + L[1]) * 0.5f + 0.0f, sd * 0.5f});
   }
-  {
-    float x0 = -1.98f, x1 = -1.66f, y0 = 0.97f, y1 = 1.02f, z = 0.88f;
+  if (model.wing) {
+    const float* W = model.wingBox;
+    float x0 = W[0], x1 = W[1], y0 = W[2], y1 = W[3], z = W[4];
     int b0 = addV(x0, y0, -z), b1 = addV(x1, y0, -z), b2 = addV(x1, y0, z), b3 = addV(x0, y0, z);
     int t0 = addV(x0, y1, -z), t1 = addV(x1, y1 + 0.03f, -z), t2 = addV(x1, y1 + 0.03f, z), t3 = addV(x0, y1, z);
     Vec3 c = {(x0 + x1) / 2, (y0 + y1) / 2, 0};
@@ -292,18 +287,23 @@ void build() {
     addQuad(b0, b3, t3, t0, M_CARBON, c);
     addQuad(b0, b1, t1, t0, M_VINYL, c);
     addQuad(b3, b2, t2, t3, M_VINYL, c);
+    const float* S = model.wingStand;
     for (int sd = -1; sd <= 1; sd += 2) {
-      int s0 = addV(-1.86f, 0.72f, sd * 0.45f), s1 = addV(-1.76f, 0.72f, sd * 0.45f);
-      int s2 = addV(-1.76f, 0.97f, sd * 0.45f), s3 = addV(-1.86f, 0.97f, sd * 0.45f);
-      addQuad(s0, s1, s2, s3, M_CARBON, Vec3{-1.8f, 0.85f, sd * 0.30f});
-      addQuad(s0, s1, s2, s3, M_CARBON, Vec3{-1.8f, 0.85f, sd * 0.60f});
+      int s0 = addV(S[0], S[2], sd * S[3]), s1 = addV(S[1], S[2], sd * S[3]);
+      int s2 = addV(S[1], y0, sd * S[3]), s3 = addV(S[0], y0, sd * S[3]);
+      float cx = (S[0] + S[1]) * 0.5f, cy = (S[2] + y0) * 0.5f;
+      addQuad(s0, s1, s2, s3, M_CARBON, Vec3{cx, cy, sd * (S[3] - 0.15f)});
+      addQuad(s0, s1, s2, s3, M_CARBON, Vec3{cx, cy, sd * (S[3] + 0.15f)});
     }
   }
-  addWheel(1.30f, -0.84f, 1);
-  addWheel(1.30f, 0.84f, 2);
-  addWheel(-1.30f, -0.84f, 0);
-  addWheel(-1.30f, 0.84f, 0);
+  addWheel(model.axleF, -model.wheelZ, 1);
+  addWheel(model.axleF, model.wheelZ, 2);
+  addWheel(model.axleR, -model.wheelZ, 0);
+  addWheel(model.axleR, model.wheelZ, 0);
 }
+
+int triangles() { return nt; }
+int vertices() { return nv; }
 
 static inline Vec3 localToWorld(const CarPose& p, float mx, float my, float mz, float cr, float sr, float ch, float sh) {
   float y = my * cr - mz * sr, z = my * sr + mz * cr;

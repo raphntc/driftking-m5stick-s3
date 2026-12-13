@@ -6,6 +6,7 @@
   <img alt="ESP32-S3" src="https://img.shields.io/badge/ESP32--S3-M5StickS3-ff6a0a?style=for-the-badge">
   <img alt="Arduino" src="https://img.shields.io/badge/Arduino-core%203.x-00b4ff?style=for-the-badge&logo=arduino&logoColor=white">
   <img alt="3D por software" src="https://img.shields.io/badge/3D-por%20software-ff2aa8?style=for-the-badge">
+  <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/raphntc/driftking-m5stick-s3/ci.yml?style=for-the-badge&label=CI"></a>
   <img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-3ee55e?style=for-the-badge">
 </p>
 
@@ -188,21 +189,25 @@ DriftKing/
   app.cpp              setup/loop, Wi-Fi, servidor, WebSocket, som, botões, boot
   game.h / game.cpp    jogo: pista, física, pontuação, IA de demonstração, HUD
   game3d.cpp           desenho 3D da corrida (câmera, céu, pista, cenário)
-  render3d.h / .cpp    renderizador 3D: câmera, polígonos, neblina, carro
+  render3d.h / .cpp    renderizador 3D: câmera, polígonos (direto no buffer), neblina, carro
+  content.h / .cpp     mapas, temas visuais e modos de jogo como dados
+  cars.h / .cpp        fichas dos carros (seções da carroceria, rodas, luzes, aerofólio)
   loading.h / .cpp     tela de carregamento 3D
   gfx.h                camada gráfica (M5GFX no aparelho, mock no PC)
   controller_html.h    página do controle embutida (gerada)
 web/controller.html    fonte da página do controle
 tools/embed_html.py    gera controller_html.h a partir do HTML
 tools/banner/          gera docs/banner.png com o próprio renderizador
-sim/                   simulador para PC: testes e capturas de tela
+sim/                   simulador para PC: testes, capturas e showroom dos carros
+tools/ctltest/         teste automático do controle (servidor falso + Playwright)
+.github/workflows/     CI: firmware, simulador e controle a cada push
 docs/                  imagens e planos (PLANO, ROADMAP, MAPAS, TRILHA…)
 ```
 
 ## Desenvolvimento e simulador
 
 ```sh
-./sim/run.sh                         # testes + capturas (g++, python3, Pillow; qrcode é opcional)
+./sim/run.sh                         # testes + capturas + showroom (g++, python3, Pillow; qrcode é opcional)
 python3 tools/embed_html.py          # depois de editar web/controller.html
 ./tools/ctltest/run.sh               # testa o controle (Playwright + servidor falso)
 python3 tools/banner/make_banner.py  # regenera o banner do README
@@ -211,6 +216,24 @@ python3 tools/banner/make_banner.py  # regenera o banner do README
 O simulador roda o jogo sem o hardware. Ele confere se a pista não se
 sobrepõe, faz um "bot" completar as 3 voltas pontuando drifts, testa a pausa e o
 freio de mão, e salva as telas em `sim/out/` e `sim/out_loading/`.
+
+
+### Adicionar um mapa, modo ou carro
+
+Tudo é dado, não código:
+
+- **Mapa:** em `DriftKing/content.cpp`, crie os pontos de controle (circuito
+  fechado, sentido horário) e uma entrada em `TRACKS` com largura, distância do
+  muro e um `Theme` (cores do céu, chão, pista e neblina). O simulador acusa se a
+  pista encostar nela mesma.
+- **Modo:** uma entrada em `MODES` (voltas, se o drift pontua, se o recorde é de
+  pontos ou de tempo).
+- **Carro:** uma ficha em `DriftKing/cars.cpp` (seções da carroceria, eixos,
+  faróis, lanternas, aerofólio e pintura). Rode `./sim/run.sh` e veja o
+  resultado em `sim/out_cars/showroom.png`; o teste reprova carros com mais de
+  420 triângulos.
+
+Os recordes ficam salvos por mapa e por modo.
 
 ## Roadmap
 

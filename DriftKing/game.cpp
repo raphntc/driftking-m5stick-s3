@@ -35,17 +35,6 @@ static const uint16_t COL_GREEN = RGB(60, 230, 90);
 static const uint16_t MULT_COL[6] = {COL_WHITE, COL_WHITE, COL_CYAN, COL_GREEN, COL_YELLOW, COL_ORANGE};
 
 // ============================================================ track
-// Control points of the circuit (world pixels). Closed loop, clockwise.
-static const int16_t CTRL[][2] = {
-  {300, 180},  {620, 160},  {900, 170},  {1130, 220}, {1260, 340},
-  {1250, 480}, {1120, 540}, {960, 500},  {820, 430},  {690, 470},
-  {660, 600},  {760, 700},  {960, 740},  {1180, 760}, {1290, 880},
-  {1220, 1010},{1000, 1050},{700, 1040}, {460, 1000}, {300, 900},
-  {330, 760},  {440, 650},  {420, 520},  {260, 470},  {160, 360},
-  {180, 240},
-};
-static const int NCTRL = sizeof(CTRL) / sizeof(CTRL[0]);
-
 static V2 catmull(const V2& p0, const V2& p1, const V2& p2, const V2& p3, float t) {
   float t2 = t * t, t3 = t2 * t;
   return {0.5f * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
@@ -54,8 +43,13 @@ static V2 catmull(const V2& p0, const V2& p1, const V2& p2, const V2& p3, float 
                   (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)};
 }
 
-void Track::build() {
+void Track::build(const TrackDef& def) {
   const float SPACING = 12.0f;
+  const int16_t (*CTRL)[2] = def.ctrl;
+  const int NCTRL = def.nctrl;
+  halfW = def.halfW;
+  curbW = def.curbW;
+  wallOff = def.wallOff;
   n = 0;
   V2 last;
   bool first = true;
@@ -121,11 +115,28 @@ int Track::nearest(const V2& p, int hint, float& latOut, float& tOut, int window
 // ============================================================ game
 void Game::begin(uint32_t highScore) {
   hiScore = highScore;
-  track.build();
+  setMode(0);
+  setTrack(0);
+  st = ST_TITLE;
+}
+
+bool Game::setTrack(int idx) {
+  if (idx < 0 || idx >= NUM_TRACKS) return false;
+  trackIdx = idx;
+  trackDef = &TRACKS[idx];
+  track.build(*trackDef);
   resetCar();
   cam = car.pos;
   camYaw = car.heading;
-  st = ST_TITLE;
+  skidCount = 0;
+  return true;
+}
+
+bool Game::setMode(int idx) {
+  if (idx < 0 || idx >= NUM_MODES) return false;
+  modeIdx = idx;
+  modeDef = &MODES[idx];
+  return true;
 }
 
 void Game::resetCar() {
@@ -354,7 +365,7 @@ void Game::scoring(float dt) {
   bool scoringDrift = c.drifting && c.speed > 50 && !c.onGrass && c.slip > 0.18f && c.slip < 1.4f;
   if (scoringDrift) {
     float deg = c.slip * 57.3f;
-    pendingScore += c.speed * deg * 0.045f * multiplier * dt;
+    if (modeDef->driftScoring) pendingScore += c.speed * deg * 0.045f * multiplier * dt;
     chainTime += dt;
     driftTime += dt;
     calmTime = 0;
@@ -444,7 +455,7 @@ void Game::update(float dt, const Input& inRaw) {
       if (bestLap == 0 || lt < bestLap) bestLap = lt;
       lapStart = raceTime;
       halfway = false;
-      if (lapNo >= LAPS) {
+      if (lapNo >= laps()) {
         if (pendingScore > 0) { lastBanked = (uint32_t)pendingScore; totalScore += lastBanked; pendingScore = 0; }
         if (totalScore > hiScore) { hiScore = totalScore; gotNewHigh = true; }
         st = ST_FINISH;
@@ -453,7 +464,7 @@ void Game::update(float dt, const Input& inRaw) {
       } else {
         lapNo++;
         emit(EV_LAP);
-        banner(lapNo == LAPS ? "ULTIMA VOLTA" : "VOLTA!", COL_CYAN, 1.2f);
+        banner(lapNo == laps() ? "ULTIMA VOLTA" : "VOLTA!", COL_CYAN, 1.2f);
       }
     }
   } else {
@@ -530,7 +541,7 @@ void Game::drawHud(Canvas& g) {
   // lap + time (top-right)
   dkFont(g, DK_FONT_SMALL);
   g.setTextDatum(textdatum_t::top_right);
-  snprintf(buf, sizeof(buf), "VOLTA %d/%d", lapNo, LAPS);
+  snprintf(buf, sizeof(buf), "VOLTA %d/%d", lapNo, laps());
   shadowText(g, buf, scrW - 3, 2, COL_GREY);
   dkFont(g, DK_FONT_MED);
   fmtTime(buf, sizeof(buf), raceTime - lapStart);

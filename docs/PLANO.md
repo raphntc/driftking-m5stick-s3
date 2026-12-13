@@ -290,7 +290,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 
 - [x] Parte 1 · Medir e acelerar *(código pronto; falta medir no aparelho)*
 - [x] Parte 2 · Controle melhor *(falta testar no celular real)*
-- [ ] Parte 3 · Jogo em dados
+- [x] Parte 3 · Jogo em dados
 - [ ] Parte 4 · Física 2.0
 - [ ] Parte 5 · Menus e oldschool
 - [ ] Parte 6 · Primeiros mapas

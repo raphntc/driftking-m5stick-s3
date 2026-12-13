@@ -23,28 +23,15 @@ inline uint32_t hash32(uint32_t x) {
   return x;
 }
 
-struct Col { float r, g, b; };
-const Col SKY_TOP = {22, 26, 70};
-const Col SKY_MID = {120, 70, 140};
-const Col SKY_LOW = {255, 160, 100};
-const Col GRASS_A = {58, 128, 56};
-const Col GRASS_B = {50, 114, 50};
-const Col ASPH_A = {78, 80, 88};
-const Col ASPH_B = {72, 74, 82};
-const Col CURB_R = {225, 40, 40};
-const Col CURB_W = {240, 240, 240};
-const Col WALL_A = {30, 90, 210};
-const Col WALL_B = {235, 235, 240};
-const Col LINE_C = {210, 210, 200};
+using Col = TCol;
 
-Fog makeFog() {
-  Fog f;
-  f.start = 150;
-  f.end = FAR;
-  f.r = 230; f.g = 160; f.b = 130;
-  return f;
+// fog of the current map (set from the theme every frame)
+Fog FOG;
+void applyTheme(const Theme& th) {
+  FOG.start = th.fogStart;
+  FOG.end = th.fogEnd;
+  FOG.r = (uint8_t)th.fog.r; FOG.g = (uint8_t)th.fog.g; FOG.b = (uint8_t)th.fog.b;
 }
-const Fog FOG = makeFog();
 
 inline uint16_t fogCol(const Col& c, float depth) { return shadeFog(c.r, c.g, c.b, depth, FOG); }
 
@@ -79,6 +66,10 @@ inline Vec3 dirToCam(const Cam3D& c, float x, float y, float z) {
 
 // ------------------------------------------------------------ sky + ground
 void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
+  const Theme& th = *trackDef->theme;
+  const Col SKY_TOP = th.skyTop, SKY_MID = th.skyMid, SKY_LOW = th.skyLow;
+  const Col GRASS_A = th.grassA, GRASS_B = th.grassB;
+  auto rgb = [](const Col& k) { return RGB(c8(k.r), c8(k.g), c8(k.b)); };
   // gradient sky
   for (int y = 0; y < horizon && y < scrH; y++) {
     float f = (float)y / (horizon > 1 ? horizon : 1);
@@ -87,21 +78,21 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
     g.drawFastHLine(0, y, scrW, RGB(c8(a.r + (b.r - a.r) * k), c8(a.g + (b.g - a.g) * k), c8(a.b + (b.b - a.b) * k)));
   }
   // setting sun at a fixed world direction
-  const float SUN = 0.9f;
+  const float SUN = th.sunAngle;
   float da = SUN - c.yaw;
   while (da > 3.14159f) da -= 6.28318f;
   while (da < -3.14159f) da += 6.28318f;
   if (fabsf(da) < 1.2f) {
     int sx = (int)(c.cx + c.focal * tanf(da));
-    g.fillCircle(sx, horizon - 9, 13, RGB(255, 150, 110));
-    g.fillCircle(sx, horizon - 9, 9, RGB(255, 214, 140));
+    g.fillCircle(sx, horizon - 9, 13, rgb(th.sunOuter));
+    g.fillCircle(sx, horizon - 9, 9, rgb(th.sunInner));
   }
   // far mountains (smooth) and near city/tree line (blocky), both locked to
   // the world direction -> parallax when the camera turns
   for (int x = 0; x < scrW; x += 3) {
     float a = c.yaw + atanf((x + 1.5f - c.cx) / c.focal);
     float hm = 9 + 6 * sinf(a * 3.0f) + 4 * sinf(a * 7.0f + 1.3f) + 2 * sinf(a * 13.0f + 2.1f);
-    g.fillRect(x, horizon - (int)hm, 3, (int)hm, RGB(104, 72, 128));
+    g.fillRect(x, horizon - (int)hm, 3, (int)hm, rgb(th.mountains));
   }
   for (int x = 0; x < scrW; x += 2) {
     float a = c.yaw + atanf((x + 1.0f - c.cx) / c.focal);
@@ -109,8 +100,8 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
     uint32_t h = hash32((uint32_t)bucket * 2654435761u);
     if (h % 4 == 0) continue;
     int hb = 2 + (int)(h >> 8) % 9;
-    g.fillRect(x, horizon - hb, 2, hb, RGB(48, 40, 74));
-    if ((h >> 4) % 5 == 0 && hb > 4) g.drawPixel(x, horizon - hb + 2, RGB(255, 210, 120));
+    g.fillRect(x, horizon - hb, 2, hb, rgb(th.city));
+    if ((h >> 4) % 5 == 0 && hb > 4) g.drawPixel(x, horizon - hb + 2, rgb(th.cityLight));
   }
 
   // ground: grass with mowing stripes anchored to the world (speed cue)
@@ -129,6 +120,11 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
 
 // ------------------------------------------------------------ world
 void Game::drawWorld3D(Canvas& g) {
+  const Theme& th = *trackDef->theme;
+  applyTheme(th);
+  const Col ASPH_A = th.asphA, ASPH_B = th.asphB, LINE_C = th.line;
+  const Col CURB_R = th.curbA, CURB_W = th.curbB, WALL_A = th.wallA, WALL_B = th.wallB;
+  const int lampEvery = trackDef->lampEvery ? trackDef->lampEvery : 8;
   // ---- camera rig behind the car
   Cam3D c;
   c.yaw = camYaw;
@@ -237,7 +233,7 @@ void Game::drawWorld3D(Canvas& g) {
     int i = segs[k].i;
     items[ni++] = {segs[k].z, (int16_t)i, IT_WALL_L};
     items[ni++] = {segs[k].z, (int16_t)i, IT_WALL_R};
-    if (i % 8 == 4) {
+    if (i % lampEvery == lampEvery / 2) {
       items[ni++] = {segs[k].z, (int16_t)i, IT_LAMP_L};
       items[ni++] = {segs[k].z, (int16_t)i, IT_LAMP_R};
     }
@@ -275,7 +271,7 @@ void Game::drawWorld3D(Canvas& g) {
         float sd = it.kind == IT_LAMP_L ? 1.0f : -1.0f;
         float o = sd * (track.wallOff + 7);
         Vec3 base = P(i, o, 0), top = P(i, o, 26), arm = P(i, o - sd * 7, 25);
-        uint16_t pc = fogCol(Col{60, 62, 70}, it.z);
+        uint16_t pc = fogCol(th.pole, it.z);
         line3D(g, c, base, top, pc);
         line3D(g, c, top, arm, pc);
         if (arm.z > c.nearZ) {
@@ -284,7 +280,7 @@ void Game::drawWorld3D(Canvas& g) {
           int r = (int)(1.6f * c.focal / arm.z);
           if (r < 1) r = 1;
           if (r > 5) r = 5;
-          g.fillCircle((int)sx, (int)sy, r, fogCol(Col{255, 226, 150}, it.z));
+          g.fillCircle((int)sx, (int)sy, r, fogCol(th.lamp, it.z));
         }
         break;
       }
