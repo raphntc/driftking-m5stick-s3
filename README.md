@@ -1,1 +1,257 @@
-# driftking-m5stick-s3
+<p align="center">
+  <img src="docs/banner.png" alt="DRIFT KING — drift 3D no M5StickS3 com controle pelo celular" width="100%">
+</p>
+
+<p align="center">
+  <img alt="ESP32-S3" src="https://img.shields.io/badge/ESP32--S3-M5StickS3-ff6a0a?style=for-the-badge">
+  <img alt="Arduino" src="https://img.shields.io/badge/Arduino-core%203.x-00b4ff?style=for-the-badge&logo=arduino&logoColor=white">
+  <img alt="3D por software" src="https://img.shields.io/badge/3D-por%20software-ff2aa8?style=for-the-badge">
+  <img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-3ee55e?style=for-the-badge">
+</p>
+
+<p align="center">
+  <b>Jogo de drift em 3D que roda inteiro dentro de um M5StickS3.</b><br>
+  O próprio M5Stick cria uma rede Wi‑Fi e vira o servidor do controle:
+  conecte o celular, abra a página e pilote. Sem internet, sem app.
+</p>
+
+<p align="center">
+  <img src="docs/loading.gif" alt="Tela de carregamento 3D" width="480">
+</p>
+
+---
+
+## Índice
+
+- [Destaques](#destaques)
+- [Do que você precisa](#do-que-você-precisa)
+- [Instalação](#instalação)
+- [Como jogar](#como-jogar)
+- [Como funciona](#como-funciona)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Desenvolvimento e simulador](#desenvolvimento-e-simulador)
+- [Roadmap](#roadmap)
+- [Solução de problemas](#solução-de-problemas)
+- [Licença](#licença)
+
+## Destaques
+
+- 🏎️ **Corrida em 3D** na telinha de 240×135, com câmera atrás do carro que
+  segue a direção do movimento. No drift, o carro aparece de lado na sua frente.
+- 🔧 **Motor 3D próprio, por software**: recorte, preenchimento de polígonos,
+  neblina e um carro low‑poly com rodas que esterçam. Não usa GPU nem
+  biblioteca 3D.
+- 💨 **Física de drift** arcade a 120 Hz: freio de mão, contra‑esterço, combos
+  com multiplicador até **x5**, marcas de pneu e fumaça.
+- 📱 **Controle virtual no celular** pelo Wi‑Fi do M5Stick: volante (toque ou
+  inclinação), acelerador, freio, freio de mão, placar ao vivo e vibração.
+- 🔳 **QR codes na tela** para entrar no Wi‑Fi e abrir o controle sem digitar nada.
+- 🌆 **Tela de carregamento 3D**: carro em destaque, cidade neon, asfalto
+  molhado com reflexo e ronco de motor.
+- 🏆 **Recorde salvo** na memória do M5Stick.
+- 🧪 **Simulador no PC** que roda o jogo sem o hardware, para testes e capturas de tela.
+
+<p align="center">
+  <img src="docs/screens.png" alt="Telas do jogo: título com QR code, largada, drift, HUD e fim de corrida" width="720">
+</p>
+
+<p align="center">
+  <img src="docs/controle.png" alt="Controle virtual no celular" width="600">
+</p>
+
+## Do que você precisa
+
+| | |
+|---|---|
+| **Hardware** | M5StickS3 (ESP32‑S3, 8 MB de flash) e um cabo USB‑C |
+| **Celular** | qualquer smartphone com navegador (Android ou iPhone) |
+| **Software** | Arduino IDE 2.x, PlatformIO ou arduino-cli |
+| **Bibliotecas** | M5Unified ≥ 0.2.8 (traz o M5GFX) e WebSockets (Markus Sattler) |
+
+## Instalação
+
+### Arduino IDE
+
+1. Instale a placa **esp32 by Espressif** (versão 3.x) no Gerenciador de Placas.
+2. Instale as bibliotecas **M5Unified** e **WebSockets** (de Markus Sattler).
+3. Abra `DriftKing/DriftKing.ino`.
+4. Placa **M5StampS3** (mesmo ESP32‑S3 do StickS3), com:
+   - *USB CDC On Boot*: **Enabled**
+   - *Flash Size*: **8MB**
+   - *Partition Scheme*: **8M with spiffs (3MB APP/1.5MB SPIFFS)**
+5. Faça o upload.
+
+### PlatformIO
+
+```sh
+pio run -t upload
+```
+
+### arduino-cli
+
+```sh
+arduino-cli compile -u -p /dev/ttyACM0 \
+  --fqbn "esp32:esp32:m5stack_stamp_s3:CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB" DriftKing
+```
+
+> A senha do Wi‑Fi fica em `AP_PASS`, no arquivo `DriftKing/app.cpp`
+> (mínimo de 8 caracteres). O padrão é `drift1234`.
+
+## Como jogar
+
+1. **Ligue o M5Stick.** Depois da tela de carregamento (o botão A pula), aparece
+   um **QR code do Wi‑Fi** `DriftKing-XXXX`. Aponte a câmera do celular e conecte.
+2. Com o celular na rede, o QR code passa a ser o do endereço
+   **http://192.168.4.1**. Muitos celulares abrem a página sozinhos.
+3. Gire o celular na horizontal e toque em **START**.
+4. Faça **3 voltas** somando o máximo de pontos de drift.
+
+### Controles no celular
+
+| Área | Função |
+|---|---|
+| Volante (lado esquerdo) | arraste para os lados para virar; solte para centralizar |
+| **ACELERA** | acelerador |
+| **FREIO** | freio; parado, dá ré |
+| **FREIO DE MÃO** | trava a traseira e inicia o drift |
+| TOQUE / INCLINAR | troca para direção por inclinação (giroscópio), quando o navegador permite |
+| ⛶ | tela cheia |
+| START / REINICIAR | começa ou recomeça a corrida |
+
+O celular vibra (Android) ao fechar um combo, ao bater, ao perder o drift e a
+cada volta. Placar, combo, velocidade e volta aparecem no topo do controle.
+
+### Botões do M5Stick
+
+| Botão | Clique | Segurar |
+|---|---|---|
+| **A** (frente) | começa a corrida / pula o loading | volta à tela inicial |
+| **B** (lateral) | liga/desliga o som | mostra o FPS |
+
+### Pontuação
+
+- Andar de lado (ângulo acima de ~10°) acima de ~50 km/h gera pontos:
+  **velocidade × ângulo × multiplicador**.
+- Encadear drifts sobe o multiplicador até **x5**. A barrinha abaixo do combo
+  mostra quanto falta para o próximo.
+- Fique 1,2 s sem derrapar e o combo é **somado** ao placar.
+- Sair da pista, bater no muro ou rodar (ângulo acima de ~80°) **perde o combo**
+  que ainda não foi somado.
+
+> **Dica:** entre na curva rápido, dê um toque no freio de mão, contra‑esterce e
+> segure o acelerador para manter o carro de lado.
+
+## Como funciona
+
+```
+ Celular (navegador)                         M5StickS3 (ESP32-S3)
+ ┌──────────────────┐   HTTP :80  (página)   ┌───────────────────────────┐
+ │ controller.html  │ ◄───────────────────── │ WebServer + DNS cativo    │
+ │ volante/pedais   │   WebSocket :81        │ WebSocketsServer          │
+ │                  │ ── "i,steer,gas,..." ─►│   └► Input                │
+ │ placar/vibração  │ ◄── JSON telemetria ── │ Game: física 2D 120 Hz    │
+ └──────────────────┘     e eventos          │ 3D por software → 240x135 │
+                                             └───────────────────────────┘
+```
+
+- **Rede**: o M5Stick é um access point (`DriftKing-XXXX`, IP 192.168.4.1) com
+  DNS cativo, então qualquer endereço leva ao controle. O Wi‑Fi fica sem
+  economia de energia para ter menos latência.
+- **Protocolo**: o celular manda
+  `i,<volante -100..100>,<acelerador 0..100>,<freio 0..100>,<freio de mão 0|1>`
+  na hora em que algo muda e a cada 33 ms (30 Hz). Sem pacotes por 400 ms, todos
+  os comandos são soltos. O M5Stick responde com telemetria JSON a 10 Hz e com
+  eventos (`bank`, `wipe`, `crash`, `lap`, `go`, `finish`...). Se o controle cair
+  no meio da corrida, o jogo pausa.
+- **Física** (`game.cpp`): plana, vista de cima. O carro tem velocidade e
+  direção separadas. A cada passo a velocidade é decomposta em longitudinal e
+  lateral, e a aderência lateral cai com o freio de mão ou quando o ângulo de
+  deslizamento passa de ~13°. É isso que gera o drift.
+- **3D** (`render3d.cpp`, `game3d.cpp`): a câmera fica atrás e acima do carro,
+  olhando à frente. O chão (grama listrada, zebras, asfalto, faixa, marcas de
+  pneu) é desenhado primeiro. Depois vêm muros, postes e o carro, ordenados pela
+  distância (algoritmo do pintor). Polígonos que cruzam a câmera são recortados,
+  e a neblina esconde o horizonte. O carro é uma malha low‑poly de ~350
+  triângulos com sombreamento facetado e luzes relativas à câmera.
+- **Pista**: 26 pontos de controle suavizados por Catmull‑Rom e reamostrados a
+  cada 12 px (cerca de 1,2 km na escala do carro).
+
+## Estrutura do projeto
+
+```
+DriftKing/
+  DriftKing.ino        sketch (vazio; a Arduino IDE precisa dele)
+  app.cpp              setup/loop, Wi-Fi, servidor, WebSocket, som, botões, boot
+  game.h / game.cpp    jogo: pista, física, pontuação, IA de demonstração, HUD
+  game3d.cpp           desenho 3D da corrida (câmera, céu, pista, cenário)
+  render3d.h / .cpp    renderizador 3D: câmera, polígonos, neblina, carro
+  loading.h / .cpp     tela de carregamento 3D
+  gfx.h                camada gráfica (M5GFX no aparelho, mock no PC)
+  controller_html.h    página do controle embutida (gerada)
+web/controller.html    fonte da página do controle
+tools/embed_html.py    gera controller_html.h a partir do HTML
+tools/banner/          gera docs/banner.png com o próprio renderizador
+sim/                   simulador para PC: testes e capturas de tela
+docs/                  imagens e ROADMAP.md
+```
+
+## Desenvolvimento e simulador
+
+```sh
+./sim/run.sh                         # testes + capturas (g++, python3, Pillow; qrcode é opcional)
+python3 tools/embed_html.py          # depois de editar web/controller.html
+python3 tools/banner/make_banner.py  # regenera o banner do README
+```
+
+O simulador roda o jogo sem o hardware. Ele confere se a pista não se
+sobrepõe, faz um "bot" completar as 3 voltas pontuando drifts, testa a pausa e o
+freio de mão, e salva as telas em `sim/out/` e `sim/out_loading/`.
+
+## Roadmap
+
+O plano completo está em **[docs/ROADMAP.md](docs/ROADMAP.md)**. Resumo:
+
+| Próximo | O que vem |
+|---|---|
+| 🧱 Fundação | pista como dado, vários carros, modos, menus no celular, saves, desempenho |
+| 🗺️ Mapas | Serra (touge), Cidade Neon, Porto, Deserto, Gelo, Gymkhana + editor de pistas |
+| 🎮 Modos | Drift Solo com fantasma, Time Attack, Corrida, Batalha tandem, Carreira |
+| 🤖 Adversários | IA com linha de corrida, personalidade, ultrapassagem e drift em dupla |
+| 🏆 Carreira | ligas, chefes, estrelas, créditos, carros e peças |
+| 🔊 Sensação | som de motor contínuo, replay, faíscas, câmera shake |
+
+## Solução de problemas
+
+<details>
+<summary><b>O celular conecta no Wi‑Fi mas a página não abre</b></summary>
+
+Digite `http://192.168.4.1` (com `http://`). Alguns Androids mandam o tráfego
+para os dados móveis quando a rede não tem internet: aceite "manter conexão
+sem internet" ou desligue os dados móveis enquanto joga.
+</details>
+
+<details>
+<summary><b>O botão INCLINAR não funciona no iPhone</b></summary>
+
+O Safari só libera o giroscópio em páginas HTTPS, e o M5Stick serve HTTP. Use o
+volante por toque, que é o padrão.
+</details>
+
+<details>
+<summary><b>A porta USB não aparece para gravar</b></summary>
+
+Confira se *USB CDC On Boot* está **Enabled**, troque o cabo (alguns só
+carregam) e, se preciso, coloque o StickS3 em modo de download conforme a
+documentação da M5Stack.
+</details>
+
+<details>
+<summary><b>O jogo parece lento</b></summary>
+
+Segure o botão **B** para ver o FPS. A otimização de desempenho (DMA, LOD) é a
+primeira etapa do roadmap.
+</details>
+
+## Licença
+
+[MIT](LICENSE) © 2026 Raphael Marques
