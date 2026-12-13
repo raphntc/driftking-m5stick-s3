@@ -151,20 +151,10 @@ um controle, então não trapaceiam.
 
 ---
 
-## Ordem sugerida das próximas entregas
+## Ordem de execução
 
-| Entrega | Conteúdo | Resultado jogável |
-|---|---|---|
-| 1 | medir FPS + 1.4 (DMA/LOD) + 1.1 (pista como dado) | mesmo jogo, mais fluido, pronto para novos mapas |
-| 2 | 1.3 + 1.5 + **Drift Solo** com fantasma | escolher modo pelo celular |
-| 3 | **mapa Serra** + **mapa Cidade Neon** + recorde por mapa | 3 mapas |
-| 4 | 1.2 + IA básica + **Corrida** contra 3 rivais | primeira corrida com adversários |
-| 5 | IA de drift + **Batalha tandem** | duelo de drift contra a IA |
-| 6 | **Carreira v1** (2 ligas, créditos, estrelas) + 1.6 | progressão |
-| 7 | mapas Porto, Deserto, Gelo, Gymkhana + zonas de drift/clipping | 7 mapas |
-| 8 | carros, peças, garagem 3D | personalização |
-| 9 | som de motor, replay, polish | acabamento |
-| 10 | 2 jogadores (ESP‑NOW), editor de pista, OTA | extras |
+A ordem oficial, juntando todos os planos em **15 partes** com versão,
+critério de pronto e dependências, está em **[PLANO.md](PLANO.md)**.
 
 ## Riscos e limites conhecidos
 

@@ -192,7 +192,7 @@ web/controller.html    fonte da página do controle
 tools/embed_html.py    gera controller_html.h a partir do HTML
 tools/banner/          gera docs/banner.png com o próprio renderizador
 sim/                   simulador para PC: testes e capturas de tela
-docs/                  imagens e ROADMAP.md
+docs/                  imagens e planos (PLANO, ROADMAP, MECANICAS, MAPAS…)
 ```
 
 ## Desenvolvimento e simulador
@@ -209,6 +209,7 @@ freio de mão, e salva as telas em `sim/out/` e `sim/out_loading/`.
 
 ## Roadmap
 
+A **ordem de execução em 15 partes** está em **[docs/PLANO.md](docs/PLANO.md)**.
 O plano completo está em **[docs/ROADMAP.md](docs/ROADMAP.md)**, e o plano de
 mecânicas de jogo (física, pontuação, tandem, IA, desafios), baseado em pesquisa
 de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)**. O modo carreira está em

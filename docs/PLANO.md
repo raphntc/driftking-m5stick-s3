@@ -1,0 +1,296 @@
+# DRIFT KING — Plano de execução em partes
+
+Este arquivo junta **todos os planos** em uma fila única de **15 partes**,
+para fazer um pedaço de cada vez. Cada parte:
+
+- é **pequena o bastante** para uma rodada de trabalho;
+- termina com algo **jogável ou visível** e uma **versão** nova;
+- depende só das partes anteriores.
+
+Os códigos entre parênteses apontam para o detalhe em cada plano:
+
+| Código | Plano |
+|---|---|
+| 1.x | [ROADMAP.md](ROADMAP.md) (fundação) |
+| M | [MECANICAS.md](MECANICAS.md) |
+| Mp | [MAPAS.md](MAPAS.md) |
+| K | [CARROS.md](CARROS.md) |
+| C | [CARREIRA.md](CARREIRA.md) |
+| Ct | [CONTROLE.md](CONTROLE.md) |
+| G | [GRAFICOS.md](GRAFICOS.md) |
+
+---
+
+## Visão geral
+
+```mermaid
+flowchart LR
+  subgraph A["Bloco A — Base sólida"]
+    P1[1 Medir e acelerar] --> P2[2 Controle melhor] --> P3[3 Jogo em dados] --> P4[4 Física 2.0]
+  end
+  subgraph B["Bloco B — Conteúdo e cara"]
+    P5[5 Menus e oldschool] --> P6[6 Primeiros mapas] --> P7[7 Montanhas e noite] --> P8[8 Garagem de carros]
+  end
+  subgraph C["Bloco C — Rivais e carreira"]
+    P9[9 Adversários] --> P10[10 Carreira v1] --> P11[11 Duelos] --> P12[12 Cidade viva] --> P13[13 A Coroa]
+  end
+  subgraph D["Bloco D — Depois do 1.0"]
+    P14[14 Som e acabamento] --> P15[15 Extras]
+  end
+  A --> B --> C --> D
+```
+
+| Parte | Nome | Resultado para o jogador | Versão | Tamanho |
+|---|---|---|---|---|
+| 1 | Medir e acelerar | o mesmo jogo, mais fluido | v0.2 | M |
+| 2 | Controle melhor | acelerador analógico, volante ajustável | v0.3 | P |
+| 3 | Jogo em dados | nada muda na tela, mas tudo fica pronto para crescer | v0.4 | M |
+| 4 | Física 2.0 | drift mais gostoso, pontuação nova, fumaça bonita | v0.5 | G |
+| 5 | Menus e oldschool | escolher tudo pelo celular, papel de parede animado | v0.6 | M |
+| 6 | Primeiros mapas | 4 mapas + Drift Solo com fantasma | v0.7 | G |
+| 7 | Montanhas e noite | serra, touge japonês, garagem espiral, noite e chuva | v0.8 | G |
+| 8 | Garagem de carros | 11 carros diferentes para escolher | v0.9 | G |
+| 9 | Adversários | primeira corrida contra a IA, com nitro | v0.10 | G |
+| 10 | Carreira v1 | Lista dos Reis até vencer o 1º rival e ganhar o carro dele | v0.11 | G |
+| 11 | Duelos | tandem, juiz, batalha de touge, rivais 9 a 7 | v0.12 | G |
+| 12 | Cidade viva | trânsito, semáforos, eventos (trem, apagão) | v0.13 | G |
+| 13 | A Coroa | rivais 6 a 1, mapas do Interior | **v1.0** | G |
+| 14 | Som e acabamento | motor, replay, HUD animado | v1.1 | M |
+| 15 | Extras | layouts, temas, pista do dia, sua rua, 2 jogadores | v1.x | — |
+
+**Tamanho:** P = pequeno, M = médio, G = grande. Uma parte G pode ser
+entregue em 2 metades (a e b) se ficar comprida.
+
+---
+
+## Regras de "pronto" (valem para toda parte)
+
+1. ✅ Compila para o M5StickS3 sem erros nossos.
+2. ✅ `./sim/run.sh` passa (**ALL OK**), com os testes novos da parte.
+3. ✅ Capturas novas em `docs/` quando a imagem muda.
+4. ✅ **Teste no aparelho:** FPS ≥ 25 no pior trecho e controle sem atraso
+   perceptível. *Este passo depende de você, com o M5Stick na mão.*
+5. ✅ README, plano e esta lista atualizados; commit com a versão.
+
+> **Como rodamos cada parte:** eu implemento e testo no simulador e você testa
+> no M5Stick e no celular e conta o que achou. Ajustamos e só então passamos para
+> a próxima parte.
+
+---
+
+## Bloco A — Base sólida
+
+### Parte 1 · Medir e acelerar → v0.2
+- **Objetivo:** saber quanto o jogo aguenta no aparelho e ganhar folga.
+- **Itens:**
+  - tempo por etapa no overlay do botão B + gráfico no celular (G1);
+  - buffer duplo + DMA ou envio em faixas (G2, 1.4);
+  - preenchimento por linha em ponto fixo (G2);
+  - verificar se tem PSRAM.
+- **Pronto quando:** você mandar o FPS antes/depois, com ganho visível.
+- **Depende de:** nada. **Precisa do aparelho.**
+
+### Parte 2 · Controle melhor → v0.3
+- **Objetivo:** dirigir com precisão.
+- **Itens:**
+  - acelerador e freio analógicos (Ct1, M2);
+  - sensibilidade, curva, zona morta e retorno do volante (Ct1);
+  - inclinar com botão de zerar (Ct1);
+  - tela sempre acesa e ping na tela (Ct1);
+  - mensagens binárias a 60 Hz e reconexão (Ct9);
+  - **teste de contexto seguro** (inclinar e vibração em Android/iPhone) (Ct9).
+- **Pronto quando:** o Playwright mede < 5 ms do toque ao envio e você consegue
+  segurar um drift só dosando o acelerador.
+- **Depende de:** nada (pode ser feita junto com a 1).
+
+### Parte 3 · Jogo em dados → v0.4
+- **Objetivo:** preparar o terreno; nada muda na tela.
+- **Itens:**
+  - pista como dado: `TrackDef` + `Theme` (Mp1, 1.1);
+  - carro como ficha: `CarModel` + showroom no simulador (K1);
+  - modos como `ModeDef` (1.3);
+  - salvamento de recorde por mapa e modo (1.6);
+  - **CI no GitHub**: compilar e rodar o simulador a cada push.
+- **Pronto quando:** as capturas saem **idênticas** às da v0.3 e o CI fica verde.
+- **Depende de:** 1.
+
+### Parte 4 · Física 2.0 → v0.5
+- **Objetivo:** o drift ficar gostoso.
+- **Itens:**
+  - física nova: dois eixos, curva de pneu, transferência de peso (M1);
+  - pontuação 2.0 com cor do ângulo no HUD (M3);
+  - assistências e dificuldade (M4);
+  - fumaça com transparência e cor por piso, marcas que somem, faíscas e linhas
+    de velocidade (G4).
+- **Pronto quando:** o bot completa a pista com o mesmo tempo ±10%, e você acha
+  o drift melhor que o da v0.4 (teste cego: trocar entre as duas versões).
+- **Depende de:** 2 e 3.
+
+---
+
+## Bloco B — Conteúdo e cara
+
+### Parte 5 · Menus e oldschool → v0.6
+- **Objetivo:** o celular vira o menu, e o jogo ganha cara retrô.
+- **Itens:**
+  - telas do celular: início, modo, mapa, carro e ajustes (Ct4, 1.5);
+  - papel de parede animado (Estrada Infinita e Grade Synthwave), filtro CRT e
+    fonte pixel (Ct2);
+  - modo atração, TOP 10 com iniciais e musiquinhas no M5Stick (Ct6);
+  - céu sem faixas (pontilhado), paleta por mapa e qualidade automática (G3).
+- **Pronto quando:** dá para escolher tudo sem tocar no M5Stick, e o fundo anima
+  sem atrasar o controle.
+- **Depende de:** 3.
+
+### Parte 6 · Primeiros mapas → v0.7
+- **Objetivo:** variedade.
+- **Itens:**
+  - objetos de cenário + **Orla**, **Porto** e **Grade Neon** (Mp2);
+  - sprites escalados, nuvens, estrelas e silhuetas (G7);
+  - zonas de drift e pontos de clipping (M5);
+  - **Drift Solo com fantasma** + desafios por estrelas (M7).
+- **Pronto quando:** 4 mapas jogáveis com FPS ≥ 25, e o fantasma corre junto.
+- **Depende de:** 4 e 5.
+
+### Parte 7 · Montanhas e noite → v0.8
+- **Objetivo:** subidas, descidas e a noite.
+- **Itens:**
+  - altura e largura por ponto: **Zigue‑Zague** e **Garagem Espiral** (Mp3);
+  - **Monte Kiri** (touge) com valeta e medalhas de grampo; a batalha vem na
+    parte 11 (Mp3b);
+  - hora do dia, chuva e neblina (Mp5);
+  - faróis, poças de luz, brilho e asfalto molhado (G6);
+  - câmeras: campo de visão dinâmico, balanço no drift, para‑choque, vista de
+    cima e olhar para trás (G8).
+- **Pronto quando:** descer o Monte Kiri à noite com chuva a ≥ 25 fps.
+- **Depende de:** 6.
+
+### Parte 8 · Garagem de carros → v0.9
+- **Objetivo:** escolher entre vários carros que dirigem diferente.
+- **Itens:**
+  - peças da malha: alargadores, faróis, aerofólios e cambagem (K2);
+  - os **11 carros** com pinturas (K3);
+  - `CarSpec` por carro e classe D→S (K5);
+  - vários carros na física, com colisão entre eles (1.2);
+  - LOD + cache de malha (K4);
+  - rodas girando, suspensão, sombra pelo sol e luz de freio (G5).
+- **Pronto quando:** a folha do showroom está aprovada por você, e 6 carros na pista
+  mantêm ≥ 25 fps.
+- **Depende de:** 3 e 4.
+
+---
+
+## Bloco C — Rivais e carreira
+
+### Parte 9 · Adversários → v0.10
+- **Objetivo:** correr contra alguém.
+- **Itens:**
+  - IA em camadas: linha, velocidade, ultrapassagem e erro humano (M8);
+  - nitro carregado pelo drift (M8);
+  - **modo Corrida** contra 3 a 5 carros.
+- **Pronto quando:** a IA completa 50 corridas no simulador sem travar, e você
+  ganha às vezes e perde às vezes.
+- **Depende de:** 8.
+
+### Parte 10 · Carreira v1 → v0.11
+- **Objetivo:** o coração do jogo: vencer o rival = ganhar o carro dele.
+- **Itens:**
+  - tabelas da carreira + `CareerSave` (C1);
+  - Lista dos Reis no celular + tela de desafio 3D (C2);
+  - eventos da liga com REP, créditos e estrelas (C3);
+  - **batalha contra o rival #10 e ganhar o Lince S** (C4);
+  - garagem com peças e pinturas (C5);
+  - HUD completo no celular: conta‑giros, ângulo, mini‑mapa (Ct3).
+- **Pronto quando:** a partir de uma carreira nova, você vence o Duda e dirige o
+  carro dele, e desligar/ligar mantém tudo.
+- **Depende de:** 9.
+
+### Parte 11 · Duelos → v0.12
+- **Objetivo:** os formatos de duelo de drift.
+- **Itens:**
+  - IA de drift, **tandem** e juiz (M9);
+  - **batalha de touge** no Monte Kiri (Mp3b);
+  - iniciações e superfícies: clutch kick, terra, neve (M6);
+  - mapa **Festival** (Mp8, parte 1);
+  - **rivais 9, 8 e 7** (C6).
+- **Pronto quando:** 4 rivais vencíveis na carreira.
+- **Depende de:** 10.
+
+### Parte 12 · Cidade viva → v0.13
+- **Objetivo:** a cidade ganhar vida.
+- **Itens:**
+  - **trânsito**, raspões e Hora do Rush (Mp4);
+  - **Centro** com semáforos, Sprint A→B e atalhos (Mp6);
+  - **Cidade Neon** e **Elevado**;
+  - eventos vivos: trem, ponte, guindaste e apagão (Mp7);
+  - ordem de desenho correta (G10).
+- **Pronto quando:** a Orla com trânsito roda a ≥ 25 fps, e não há erro de desenho
+  no Elevado.
+- **Depende de:** 9 (os carros da IA) e 7.
+
+### Parte 13 · A Coroa → **v1.0**
+- **Objetivo:** a carreira completa.
+- **Itens:**
+  - Batalha de Pressão e maestria (M10);
+  - mapas do Interior (Canavial, Pátio de Trem, Aeroporto, Deserto, Lago
+    Congelado) + Iroha Duplo, Turnpike, Sete Curvas e Passo Velho;
+  - **rivais 6 a 1 e O Rei** (C7).
+- **Pronto quando:** o "jogador bot" do simulador termina a carreira inteira, sem
+  muro de progressão, e você vence O Rei.
+- **Depende de:** 11 e 12.
+
+---
+
+## Bloco D — Depois do 1.0
+
+### Parte 14 · Som e acabamento → v1.1
+- **Itens:**
+  - som de motor no alto‑falante (ROADMAP Fase 7);
+  - som do motor no celular (Ct8);
+  - HUD animado e transições (G9);
+  - faróis escamoteáveis e suspensão animados (K6);
+  - replay com câmeras de TV + modo foto (G11).
+
+### Parte 15 · Extras (escolher à vontade)
+- Layouts do controle (Ct5) e temas VHS, Fliperama, Painel anos 90 e LCD (Ct7).
+- Gamepad físico, 2º celular, foto, backup da carreira e OTA (Ct10).
+- **Quarto Gigante** (Mp8), **Pista do Dia** (Mp9) e **Sua Rua** com GPX +
+  editor de pista (Mp10).
+- Pós‑jogo: revanches, versões Lenda e Nova Coroa+ (C8).
+- 2 jogadores (ESP‑NOW).
+- Gouraud no carro, texturas e sujeira (G12).
+
+---
+
+## Atalhos (se quiser algo divertido antes)
+
+Algumas partes podem ser adiantadas sem quebrar a ordem:
+
+| Quer… | Faça antes | Requisito mínimo |
+|---|---|---|
+| ver o papel de parede oldschool já | Ct2 sozinho | nenhum (só o celular) |
+| um mapa novo rápido | Grade Neon | Parte 3 |
+| o modo atração com TOP 10 | Ct6 | nenhum |
+
+---
+
+## Progresso
+
+- [ ] Parte 1 · Medir e acelerar
+- [ ] Parte 2 · Controle melhor
+- [ ] Parte 3 · Jogo em dados
+- [ ] Parte 4 · Física 2.0
+- [ ] Parte 5 · Menus e oldschool
+- [ ] Parte 6 · Primeiros mapas
+- [ ] Parte 7 · Montanhas e noite
+- [ ] Parte 8 · Garagem de carros
+- [ ] Parte 9 · Adversários
+- [ ] Parte 10 · Carreira v1
+- [ ] Parte 11 · Duelos
+- [ ] Parte 12 · Cidade viva
+- [ ] Parte 13 · A Coroa (v1.0)
+- [ ] Parte 14 · Som e acabamento
+- [ ] Parte 15 · Extras
+
+**Próximo passo:** Parte 1 (precisa do M5Stick) e, em paralelo, Parte 2 (dá
+para fazer quase toda no simulador e no Playwright).
