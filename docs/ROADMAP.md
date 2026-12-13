@@ -6,7 +6,9 @@ deixa o jogo jogável no fim.
 
 As melhorias de **mecânica** (física de dois eixos, acelerador analógico,
 pontuação 2.0, linha, juiz, tandem, nitro, desafios) estão detalhadas em
-[MECANICAS.md](MECANICAS.md).
+[MECANICAS.md](MECANICAS.md). O **modo carreira** (Lista dos Reis: vencer o
+rival dá o carro dele) está em [CARREIRA.md](CARREIRA.md), e a **modelagem dos
+carros** (11 carros originais no mesmo padrão low‑poly) em [CARROS.md](CARROS.md).
 
 ## Onde estamos
 

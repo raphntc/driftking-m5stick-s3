@@ -211,7 +211,9 @@ freio de mão, e salva as telas em `sim/out/` e `sim/out_loading/`.
 
 O plano completo está em **[docs/ROADMAP.md](docs/ROADMAP.md)**, e o plano de
 mecânicas de jogo (física, pontuação, tandem, IA, desafios), baseado em pesquisa
-de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)**. Resumo:
+de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)**. O modo carreira está em
+**[docs/CARREIRA.md](docs/CARREIRA.md)** e a modelagem dos carros em
+**[docs/CARROS.md](docs/CARROS.md)**. Resumo:
 
 | Próximo | O que vem |
 |---|---|
@@ -219,7 +221,8 @@ de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)
 | 🗺️ Mapas | Serra (touge), Cidade Neon, Porto, Deserto, Gelo, Gymkhana + editor de pistas |
 | 🎮 Modos | Drift Solo com fantasma, Time Attack, Corrida, Batalha tandem, Carreira |
 | 🤖 Adversários | IA com linha de corrida, personalidade, ultrapassagem e drift em dupla |
-| 🏆 Carreira | ligas, chefes, estrelas, créditos, carros e peças |
+| 🏆 Carreira | Lista dos Reis: 10 rivais, vencer o rival dá o carro dele, garagem e peças |
+| 🚗 Carros | 11 carros originais inspirados nos clássicos do drift, mesmo padrão low‑poly, LOD |
 | 🔊 Sensação | som de motor contínuo, replay, faíscas, câmera shake |
 
 ## Solução de problemas
