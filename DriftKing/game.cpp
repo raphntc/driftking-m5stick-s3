@@ -416,6 +416,7 @@ void Game::start() {
   trafficStart();
   lightClock = 0;
   brWas = false;
+  lastLive = 0;
   recN = 0;
   recT = 0;
   soloStars = -1;
@@ -665,6 +666,7 @@ void Game::wallsAndFx(Car& c, const Input& in, float dt, bool player) {
   }
 
 fx:
+  liveCollide(c, player, tt);  // Mp7: the train, the bridge, the container
   // ---- fx (bots leave no skid marks: the pool and the drawing are the player's)
   if (&c == &car) addSkid(c);
   // tyre smoke on asphalt, dust on grass (G4)
@@ -1054,6 +1056,10 @@ void Game::aiDrive(int k, Input& out, float dt) {
   // stuck against a wall or another car: back off, then put back on the line
   if (c.speed < 12) A.stuckT += dt;
   else if (c.speed > 30) A.stuckT = 0;
+  if (track.nlive) {  // Mp7: waiting at the gates or the bridge is not being stuck
+    float d = liveStopAhead(c);
+    if (d >= 0 && d < 120) A.stuckT = 0;
+  }
   if (A.stuckT > 6) {
     int i = c.seg;
     c.pos = track.c[i] + track.nrm[i] * (float)track.lineOff[i];
@@ -1097,7 +1103,7 @@ void Game::aiDrive(int k, Input& out, float dt) {
     }
     if (fabsf(along) < 16 && fabsf(dl) < 13) A.laneWant += (dl > 0 ? -1.0f : 1.0f) * 30.0f * dt;  // alongside: keep off
   }
-  if (ntraf) {  // Mp4: the civil cars are slow, go around them
+  if (ntraf || track.nlive) {  // Mp4: the civil cars are slow, go around them (Mp7: and the container)
     float sh = trafficAvoid(c, 30 + c.speed * 0.45f);
     if (sh != 0) A.laneWant = c.lat + sh - track.lineOff[c.seg];
   }
@@ -1143,6 +1149,10 @@ void Game::aiDrive(int k, Input& out, float dt) {
     if (e < -10) { out.brake = clampf(-e * 0.025f, 0, 1); out.throttle = 0; }
   }
   if (c.rearSlip > 0.3f) out.throttle *= 0.5f;  // drives with grip: catch the slide
+  if (track.nlive) {  // Mp7: the gates are down / the bridge is up: stop before it
+    float d = liveStopAhead(c);
+    if (d >= 0 && d < 20 + fwd * fwd / 200.0f) { out.throttle = 0; out.brake = 1; out.nitro = false; return; }
+  }
   // nitro on the straights
   if (R.nitro > 0.35f && track.lineSpeed((c.seg + 12) % n) > 380 && track.lineSpeed(j) > 380 && c.rearSlip < 0.15f)
     out.nitro = true;
@@ -1290,8 +1300,9 @@ void Game::autopilot(const Car& c, Input& out) {
     int ti = (c.seg + look) % n;
     if (track.bend[ti]) target = target + track.nrm[ti] * (track.bend[ti] * track.halfWAt(ti) * AP_GUT);
   }
+  bool trafBrake = false;
   // Mp6: the shortcut (the player's autopilot only, when asked)
-  const bool brAhead = track.bn && takeShortcut && &c == &car &&
+  const bool brAhead = track.bn && (takeShortcut || detourWanted()) && &c == &car &&
                        (((track.bFrom - c.seg + n) % n) < look + 1 ||
                         (((c.seg - track.bFrom + n) % n) <= (track.bTo - track.bFrom + n) % n && fabsf(c.blat) < track.bHalf + 8 &&
                          c.bseg < track.bn - 3));
@@ -1299,15 +1310,19 @@ void Game::autopilot(const Car& c, Input& out) {
     int bi = (c.onBr || c.bseg > 0) ? c.bseg + 2 + look / 2 : 2;
     target = track.bc[bi < track.bn ? bi : track.bn - 1];
   }
-  bool trafBrake = false;
-  if (ntraf) {  // Mp4: steer past the traffic (close: grazes score)
+  if (track.nlive && !c.onBr && !brAhead) {  // Mp7: closed road ahead: stop before it
+    float d = liveStopAhead(c);
+    float fwd0 = dot(c.vel, V2(cosf(c.heading), sinf(c.heading)));
+    if (d >= 0 && d < 20 + fwd0 * fwd0 / 200.0f) trafBrake = true;
+  }
+  if (ntraf || track.nlive) {  // Mp4: steer past the traffic (close: grazes score); Mp7: the container
     float tdist;
     float sh = trafficAvoid(c, 40 + c.speed * 0.7f, &tdist);
     if (sh != 0) {
       int ti = (c.seg + (int)clampf(tdist / 12.0f + 2, 2, (float)look)) % n;
       target = track.c[ti] + track.nrm[ti] * clampf(c.lat + sh, -track.halfWAt(ti) + 4, track.halfWAt(ti) - 4);
       // too close to get around: brake behind it
-      trafBrake = fabsf(sh) > 5 && tdist < 10 + c.speed * 0.3f;
+      trafBrake = trafBrake || (fabsf(sh) > 5 && tdist < 10 + c.speed * 0.3f);
     }
   }
   V2 d = target - c.pos;

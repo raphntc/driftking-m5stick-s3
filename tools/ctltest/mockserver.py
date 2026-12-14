@@ -103,6 +103,7 @@ async def handler(ws):
                 await ws.send(json.dumps({"t": "e", "e": "gutter", "v": 0}))
                 await ws.send(json.dumps({"t": "e", "e": "medal", "v": 2 * 4 + 3}))
                 await ws.send(json.dumps({"t": "e", "e": "graze", "v": 0}))
+                await ws.send(json.dumps({"t": "e", "e": "live", "v": 4}))
                 await ws.send(json.dumps({"t": "b", "base": 2340, "len": 420, "lm": 52, "ang": 180, "ad": 52,
                                           "spd": 150, "sk": 138, "tr": 300, "tn": 3, "w": 1, "sv": 0, "gz": 2,
                                           "m": 3.5, "as": 0.8, "tot": 9492}))

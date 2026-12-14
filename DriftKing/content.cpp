@@ -220,6 +220,11 @@ static const PropRule PORTO_PROPS[] = {
   {PROP_SHIP, 140, 60, -1, 90, 0},
   {PROP_BUILDING, 13, 3, -1, 70, 30},
 };
+// Mp7: the drawbridge on the north quay (with the detour behind the
+// warehouses) and a crane that lowers a container over a lane
+static const int16_t PORTO_BRANCH[][2] = {{960, 335}, {985, 250}, {1020, 200}, {1080, 180}, {1400, 176},
+                                          {1450, 196}, {1474, 240}, {1480, 300}};
+static const LiveDef PORTO_LIVE[] = {{LIVE_BRIDGE, 139, 40, 16}, {LIVE_CRANE, 600, 22, 8}};
 static const ZoneDef PORTO_ZONES[] = {{325, 445, {350, 610, 960}}, {700, 800, {260, 440, 700}}, {940, 995, {160, 280, 450}}};
 static const ClipDef PORTO_CLIPS[] = {{80}, {294}, {398}, {560}, {653}, {735}, {808}, {945}};
 
@@ -263,6 +268,7 @@ static const PropRule CENTRO_PROPS[] = {
 };
 static const int16_t CENTRO_BRANCH[][2] = {{800, 156}, {1014, 156}, {1228, 156}};
 static const uint16_t CENTRO_LIGHTS[] = {130, 480, 650};
+static const LiveDef CENTRO_LIVE[] = {{LIVE_TRAIN, 690, 34, 28}};  // Mp7: the level crossing on the avenue
 static const ClipDef CENTRO_CLIPS[] = {{66}, {201}, {256}, {317}, {372}, {527}, {747}, {848}};
 
 // ---------------------------------------------------------------- Elevado
@@ -311,6 +317,7 @@ static const PropRule CNEON_PROPS[] = {
   {PROP_BUILDING, 3, 1, 0, 10, 12},
   {PROP_VENDING, 13, 5, 1, 1, 0},
 };
+static const LiveDef CNEON_LIVE[] = {{LIVE_BLACKOUT, 0, 90, 30}};  // Mp7: the lights go out mid-race
 static const ClipDef CNEON_CLIPS[] = {{40}, {150}, {260}, {370}, {470}, {600}, {730}, {880}};
 
 // ---------------------------------------------------------------- Zigue
@@ -445,7 +452,8 @@ const TrackDef TRACKS[] = {
    nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2},
   {"porto", "Porto", PORTO_CTRL, N(PORTO_CTRL), 34, 5, 66, 10, &THEMES[2], PORTO_PROPS, N(PORTO_PROPS),
    PORTO_ZONES, N(PORTO_ZONES), PORTO_CLIPS, N(PORTO_CLIPS), "conteiner808", {6000, 12000, 19000},
-   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2},
+   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2, PORTO_BRANCH, N(PORTO_BRANCH), nullptr, 0, 0, false,
+   PORTO_LIVE, N(PORTO_LIVE)},
   {"neon", "Grade Neon", NEON_CTRL, N(NEON_CTRL), 28, 4, 56, 0, &THEMES[3], NEON_PROPS, N(NEON_PROPS),
    NEON_ZONES, N(NEON_ZONES), NEON_CLIPS, N(NEON_CLIPS), "horizonteroxo", {7000, 14000, 22000}},
   {"zigue", "Zigue-Zague", ZIGUE_CTRL, N(ZIGUE_CTRL), 30, 4, 50, 0, &THEMES[4], ZIGUE_PROPS, N(ZIGUE_PROPS),
@@ -462,12 +470,14 @@ const TrackDef TRACKS[] = {
    nullptr, nullptr, nullptr, 0, false, 0, 0, true},
   {"centro", "Centro", CENTRO_CTRL, N(CENTRO_CTRL), 30, 4, 52, 0, &THEMES[8], CENTRO_PROPS, N(CENTRO_PROPS),
    nullptr, 0, CENTRO_CLIPS, N(CENTRO_CLIPS), "conteiner808", {6000, 12000, 18000},
-   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2, CENTRO_BRANCH, N(CENTRO_BRANCH), CENTRO_LIGHTS, N(CENTRO_LIGHTS), 715},
+   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2, CENTRO_BRANCH, N(CENTRO_BRANCH), CENTRO_LIGHTS, N(CENTRO_LIGHTS), 715, false,
+   CENTRO_LIVE, N(CENTRO_LIVE)},
   {"elevado", "Elevado", ELEV_CTRL, N(ELEV_CTRL), 24, 3, 34, 6, &THEMES[9], ELEV_PROPS, N(ELEV_PROPS),
    nullptr, 0, ELEV_CLIPS, N(ELEV_CLIPS), "horizonteroxo", {6000, 12000, 18000},
    ELEV_H, ELEV_W, nullptr, 0, false, 0, 0, false, 0, nullptr, 0, nullptr, 0, 0, true},
   {"cneon", "Cidade Neon", CNEON_CTRL, N(CNEON_CTRL), 26, 3, 36, 0, &THEMES[10], CNEON_PROPS, N(CNEON_PROPS),
-   nullptr, 0, CNEON_CLIPS, N(CNEON_CLIPS), "neonnachuva", {6000, 12000, 18000}},
+   nullptr, 0, CNEON_CLIPS, N(CNEON_CLIPS), "neonnachuva", {6000, 12000, 18000},
+   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 0, nullptr, 0, nullptr, 0, 0, false, CNEON_LIVE, N(CNEON_LIVE)},
 };
 const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 

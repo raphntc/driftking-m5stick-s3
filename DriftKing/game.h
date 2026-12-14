@@ -96,6 +96,9 @@ struct Track {
   bool deck = false;          // G10: passes over itself
   int16_t crossSeg[24];       // G10: points of the lap over / under another part of it
   int ncross = 0;
+  struct LiveInst { uint8_t kind, period, start; int16_t seg; };
+  LiveInst live[4];           // Mp7
+  int nlive = 0;
 };
 
 // ---------------------------------------------------------------- car
@@ -165,6 +168,7 @@ enum GameEvent : uint8_t {
   EV_CROWD,  // Mp8: the crowd cheers a big combo (x4 and up)
   EV_GRAZE, EV_WEAVE, EV_TOUCH,  // Mp4: a close pass of a traffic car, 3 in a combo, a touch (-50%)
   EV_REDLIGHT, EV_SHORTCUT,      // Mp6: ran a red light drifting, took the shortcut
+  EV_LIVE, EV_TRAIN,             // Mp7: a live event starts (liveKind()), crossed the rails just before the train
 };
 
 struct NetStatus {            // filled by the main sketch, shown on screen
@@ -392,7 +396,17 @@ class Game {
   int lightPhase(int k) const;
   float lightStopDistAt(float s) const { return lightStopDist(s); }  // tests
   bool takeShortcut = false;  // test / demo: the autopilot takes the shortcut
+  bool noDetour = false;      // test: the autopilot waits at the raised bridge
   bool sprintOn() const { return modeDef->sprint && track.sprintEnd > 0; }
+  // Mp7: live events
+  int liveKind() const { return lastLive; }        // the last one that started (LiveKind)
+  float liveT(int k) const;                        // seconds into its cycle (-1 before the first)
+  bool liveStopping(int k) const;                  // the road is closed or about to be (train, bridge)
+  bool liveBlock(int k, float& from, float& to) const;  // closed now: from..to along the lap (px)
+  bool craneDown(int k, int& side, float& y) const;     // container low over a lane (side +1 left)
+  float trainPos(int k) const;                     // train centre across the road (px, + = left)
+  float bridgeAngle(int k) const;                  // 0 down .. 0.9 rad up
+  float blackout() const;                          // 0 lights on .. 1 all out
   static void trafficSize(int kind, float& halfLen, float& halfWid, float& height);
   int initsCount() const { return initsSeen; }  // special drift starts this run (M6)
   // what this run did, for the career's feats (C6)
@@ -594,9 +608,14 @@ class Game {
   float lightStopDist(float s) const;  // Mp6: distance to a red light's stop line ahead (-1 none)
   float lightClock = 0;    // Mp6: the lights' cycle (from the start: the same every run)
   bool brWas = false;      // the player was on the shortcut last frame
+  uint8_t lastLive = 0;
+  void liveCollide(Car& c, bool player, float tt);   // Mp7: closed road, container
+  float liveStopAhead(const Car& c) const;          // distance to a closed road ahead (-1 none)
+  bool detourWanted() const;                        // the bridge is (going) up: take the detour
   void cityStep(int prevSeg, float dt);  // Mp6: red lights run, shortcut taken
   bool crossLine(bool& half, int prevSeg, int seg) const;  // lap / sprint finish line
   void drawTraffic(Canvas& g, const Cam3D& cam, const Fog& fog, int i, float depth, bool night);
+  void drawLive(Canvas& g, const Cam3D& c, int k, float depth, float hRef);  // Mp7: gates, train, bridge, crane
   bool soloRaceOn = false;
   bool lapGrass = false;
   float chainTime = 0;      // time spent drifting in current chain

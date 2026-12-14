@@ -45,7 +45,7 @@ uint8_t VIS[Track::MAXP];
 struct Seg { float z; int16_t i; };
 Seg segs[Track::MAXP];
 
-enum ItemKind : uint8_t { IT_WALL_L, IT_WALL_R, IT_LAMP_L, IT_LAMP_R, IT_CAR, IT_PROP, IT_CLIP, IT_GATE, IT_GHOST, IT_BOT, IT_TRAFFIC, IT_BWALL_L, IT_BWALL_R, IT_SIGNAL, IT_DECK };
+enum ItemKind : uint8_t { IT_WALL_L, IT_WALL_R, IT_LAMP_L, IT_LAMP_R, IT_CAR, IT_PROP, IT_CLIP, IT_GATE, IT_GHOST, IT_BOT, IT_TRAFFIC, IT_BWALL_L, IT_BWALL_R, IT_SIGNAL, IT_DECK, IT_LIVE };
 struct Item { float z; int16_t idx; uint8_t kind; };
 const int MAX_ITEMS = Track::MAXP * 2 + 96;
 const int MAX_PROP_ITEMS = 56;  // MAPAS.md: up to ~40-50 visible objects
@@ -326,6 +326,27 @@ static void shadowOf(Canvas& g, const Cam3D& c, const Car& k, V2 off, float y) {
 }
 
 void Game::drawWorld3D(Canvas& g) {
+  // Mp7: the blackout puts the city's lights out (the theme, for this frame)
+  const float bo = track.nlive ? blackout() : 0.0f;
+  Theme saved;
+  if (bo > 0) {
+    saved = live;
+    const TCol off{20, 18, 26};
+    live.cityLight = off;
+    live.lamp = off;
+    live.extra = TCol{40, 30, 50};
+    live.skyLow = TCol{live.skyLow.r * 0.35f, live.skyLow.g * 0.35f, live.skyLow.b * 0.35f};
+    live.skyMid = TCol{live.skyMid.r * 0.5f, live.skyMid.g * 0.5f, live.skyMid.b * 0.5f};
+    live.line = TCol{live.line.r * 0.4f, live.line.g * 0.4f, live.line.b * 0.4f};
+    live.curbA = TCol{live.curbA.r * 0.35f, live.curbA.g * 0.35f, live.curbA.b * 0.35f};
+    for (TCol* t : {&live.asphA, &live.asphB, &live.wallA, &live.wallB, &live.grassA, &live.grassB, &live.city, &live.curbB})
+      *t = TCol{t->r * 0.45f, t->g * 0.45f, t->b * 0.5f};
+    live.skyTop = TCol{2, 2, 6};
+    live.fog = TCol{4, 4, 8};
+    live.fogStart = 25;
+    live.fogEnd = 190;
+    live.light = 2;
+  }
   const Theme& th = live;
   static const float FAR_K[3] = {0.62f, 0.8f, 1.0f};
   applyTheme(th, FAR_K[quality > 2 ? 2 : quality]);
@@ -424,9 +445,18 @@ void Game::drawWorld3D(Canvas& g) {
     fillPoly3D(g, c, q, 4, col);
   };
   const bool hilly = track.hilly;
+  // Mp7: the open bridge shows the water; the train's rails cross the road
+  int brSeg = -1;
+  for (int L = 0; L < track.nlive; L++)
+    if (track.live[L].kind == LIVE_BRIDGE && bridgeAngle(L) > 0.02f) brSeg = track.live[L].seg;
   for (int k = 0; k < ns; k++) {
     int i = segs[k].i, j = (i + 1) % n;
     float z = segs[k].z;
+    if (brSeg >= 0 && ((i - brSeg + 3 + n) % n) < 6) {
+      float w = track.wallAt(i) + 2;
+      quad(i, j, w, w, -w, -w, -8, fogCol(Col{20, 52, 86}, z));
+      continue;
+    }
     float hi = track.halfWAt(i), hj = track.halfWAt(j);
     float ci1 = hi + track.curbW, cj1 = hj + track.curbW;
     // a strip of hillside next to the road hides the flat ground plane where the road is off its level
@@ -467,6 +497,25 @@ void Game::drawWorld3D(Canvas& g) {
           q[0] = P(i, o0, 0); q[1] = P(i, o1, 0); q[2] = P(j, o1, 0); q[3] = P(j, o0, 0);
           fillPoly3D(g, c, q, 4, fogCol(Col{236, 236, 230}, z));
         }
+      }
+    }
+    for (int L = 0; L < track.nlive; L++) {
+      if (track.live[L].kind != LIVE_TRAIN || i != track.live[L].seg) continue;
+      float w = track.wallAt(i) + 170;
+      V2 tg = track.c[j] - track.c[i];
+      float tl = sqrtf(tg.x * tg.x + tg.y * tg.y);
+      if (tl < 1e-3f) continue;
+      tg = tg * (1.0f / tl);
+      const V2 o = track.c[i], nm = track.nrm[i];
+      auto Wp = [&](float across, float along) {
+        V2 p = o + nm * across + tg * along;
+        return c.toCam(Vec3{p.x, track.h[i] - hRef + 0.05f, p.y});
+      };
+      q[0] = Wp(w, -5); q[1] = Wp(w, 5); q[2] = Wp(-w, 5); q[3] = Wp(-w, -5);
+      fillPoly3D(g, c, q, 4, fogCol(Col{110, 104, 96}, z));  // concrete pad and ballast
+      for (int r = -1; r <= 1; r += 2) {
+        q[0] = Wp(w, r * 2.6f - 0.5f); q[1] = Wp(w, r * 2.6f + 0.5f); q[2] = Wp(-w, r * 2.6f + 0.5f); q[3] = Wp(-w, r * 2.6f - 0.5f);
+        fillPoly3D(g, c, q, 4, fogCol(Col{60, 58, 62}, z));
       }
     }
     if (i == 0 || (sprintOn() && i == track.sprintEnd)) {  // checkered start/finish line
@@ -616,6 +665,10 @@ void Game::drawWorld3D(Canvas& g) {
       if (!(track.bgap[k] & 1) && !(track.bgap[k + 1] & 1)) items[ni++] = {m.z, (int16_t)k, IT_BWALL_L};
       if (!(track.bgap[k] & 2) && !(track.bgap[k + 1] & 2)) items[ni++] = {m.z, (int16_t)k, IT_BWALL_R};
     }
+  for (int L = 0; L < track.nlive && ni < MAX_ITEMS - 30; L++) {  // Mp7
+    int i = track.live[L].seg;
+    if (track.live[L].kind != LIVE_BLACKOUT && VIS[i] && CC[i].z > -60) items[ni++] = {CC[i].z, (int16_t)L, IT_LIVE};
+  }
   for (int L = 0; L < track.nlights && ni < MAX_ITEMS - 30; L++) {
     int i = track.lightSeg[L];
     if (VIS[i] && CC[i].z > 2) items[ni++] = {CC[i].z, (int16_t)L, IT_SIGNAL};
@@ -671,6 +724,7 @@ void Game::drawWorld3D(Canvas& g) {
       case IT_WALL_R: {
         float sd = it.kind == IT_WALL_L ? 1.0f : -1.0f;
         if (track.gap[i] & (sd > 0 ? 1 : 2)) break;  // Mp6: open where the shortcut leaves
+        if (brSeg >= 0 && ((i - brSeg + 3 + n) % n) < 6) break;  // Mp7: on the raised leaves
         float o = sd * track.wallAt(i), oj = sd * track.wallAt(j);
         if (th.wallStyle == WALL_NEON) {  // lines of light instead of a wall
           line3D(g, c, P(i, o, 0.2f), P(j, oj, 0.2f), fogCol(sd > 0 ? WALL_A : WALL_B, it.z));
@@ -785,6 +839,9 @@ void Game::drawWorld3D(Canvas& g) {
         }
         break;
       }
+      case IT_LIVE:
+        drawLive(g, c, i, it.z, hRef);
+        break;
       case IT_SIGNAL: {  // Mp6: pole on the right, arm over the road, three lamps
         int s0 = track.lightSeg[i];
         float hw = track.halfWAt(s0);
@@ -923,4 +980,108 @@ void Game::drawWorld3D(Canvas& g) {
     }
   }
   dkProf.mark(PF_FX);
+  if (bo > 0) live = saved;
+}
+
+// ---- Mp7: the live events of a map, drawn as one item at their point
+void Game::drawLive(Canvas& g, const Cam3D& c, int k, float depth, float hRef) {
+  const Track::LiveInst& L = track.live[k];
+  const int i = L.seg, n = track.n, j = (i + 1) % n;
+  V2 tg = track.c[j] - track.c[i];
+  float tl = sqrtf(tg.x * tg.x + tg.y * tg.y);
+  if (tl < 1e-3f) return;
+  tg = tg * (1.0f / tl);
+  const V2 o = track.c[i], nm = track.nrm[i];
+  const float gy = track.h[i] - hRef;  // the road's level in camera units
+  const float hw = track.halfWAt(i), wo = track.wallAt(i);
+  Cam3D cg = c;
+  cg.pos.y -= gy;  // world y = 0 on the road there
+  auto W = [&](V2 p, float y) { return c.toCam(Vec3{p.x, gy + y, p.y}); };
+  const bool stopping = liveStopping(k);
+  const bool blinkOn = fmodf(time * 2.5f, 1.0f) < 0.5f;
+  Vec3 q[4];
+  if (L.kind == LIVE_TRAIN || L.kind == LIVE_BRIDGE) {
+    // gates: a pole on each side, the arm across its half of the road
+    float t = liveT(k);
+    float down = 0;  // 0 up .. 1 across the road
+    if (t >= 0) {
+      float tEnd = L.kind == LIVE_TRAIN ? 10.0f : 19.0f;
+      down = t < 1.5f ? t / 1.5f : (t < tEnd - 1 ? 1.0f : (t < tEnd ? tEnd - t : 0.0f));
+    }
+    for (int sd = -1; sd <= 1; sd += 2) {
+      int gs = (i + (L.kind == LIVE_TRAIN ? -sd * 2 : -sd * 5) + n) % n;  // before the rails for each direction
+      V2 base = track.c[gs] + track.nrm[gs] * (sd * (hw + track.curbW + 2));
+      line3D(g, c, W(base, 0), W(base, 8), fogCol(Col{220, 220, 220}, depth));
+      if (stopping && depth < 220) {
+        Vec3 lp = W(base, 8.5f);
+        if (lp.z > c.nearZ) {
+          float sx, sy;
+          c.project(lp, sx, sy);
+          int r = (int)(c.focal * 0.9f / lp.z) + 1;
+          g.fillCircle((int)sx, (int)sy, r, ((sd > 0) == blinkOn) ? RGB(255, 30, 20) : RGB(60, 10, 8));
+        }
+      }
+      float ang = down * 1.5708f;
+      V2 dirIn = track.nrm[gs] * (-sd);
+      float len = hw + 1;
+      V2 tip = base + dirIn * (len * sinf(ang));
+      float ty = 7 + len * cosf(ang);
+      Vec3 a0 = W(base, 7), a1 = W(tip, ty);
+      line3D(g, c, a0, a1, fogCol(Col{240, 40, 40}, depth));
+      line3D(g, c, W(base, 6.5f), W(tip, ty - 0.5f), fogCol(Col{250, 250, 250}, depth));
+    }
+  }
+  if (L.kind == LIVE_TRAIN) {
+    float x = trainPos(k);
+    if (x < -1e3f) return;
+    static const TCol LOCO{236, 190, 40}, CARR{70, 96, 130};
+    for (int m = 0; m < 4; m++) {
+      float cx = x + (1.5f - m) * 26;  // the loco leads (+ across)
+      V2 p = o + nm * cx;
+      drawBox(g, cg, FOG, p.x, p.y, nm.x, nm.y, 24, 10, 0.6f, m == 0 ? 15 : 13, m == 0 ? LOCO : CARR, live.sunAngle);
+    }
+    return;
+  }
+  if (L.kind == LIVE_BRIDGE) {
+    float a = bridgeAngle(k);
+    int s0 = (i - 3 + n) % n, s1 = (i + 3) % n;
+    for (int leaf = 0; leaf < 2; leaf++) {
+      int hs = leaf ? s1 : s0;
+      V2 hinge = track.c[hs], toMid = o - hinge;
+      float len = sqrtf(toMid.x * toMid.x + toMid.y * toMid.y);
+      if (len < 1e-3f) continue;
+      V2 dir = toMid * (1.0f / len);
+      V2 nh = track.nrm[hs];
+      float w = track.wallAt(hs);
+      V2 far = hinge + dir * (len * cosf(a));
+      float fy = len * sinf(a);
+      q[0] = W(hinge + nh * w, 0); q[1] = W(hinge - nh * w, 0); q[2] = W(far - nh * w, fy); q[3] = W(far + nh * w, fy);
+      fillPoly3D(g, c, q, 4, fogCol(leaf ? live.asphA : live.asphB, depth));
+      if (a > 0.05f) {  // the leaf's edge, seen from below
+        q[0] = W(far + nh * w, fy); q[1] = W(far - nh * w, fy); q[2] = W(far - nh * w, fy - 2); q[3] = W(far + nh * w, fy - 2);
+        fillPoly3D(g, c, q, 4, fogCol(Col{180, 60, 40}, depth));
+      }
+      static const TCol TOWER{150, 60, 44};
+      for (int sd = -1; sd <= 1; sd += 2) {
+        V2 tp = hinge + nh * (sd * (w + 5));
+        drawBox(g, cg, FOG, tp.x, tp.y, dir.x, dir.y, 6, 6, 0, 22, TOWER, live.sunAngle);
+      }
+    }
+    return;
+  }
+  if (L.kind == LIVE_CRANE) {
+    int side;
+    float y;
+    craneDown(k, side, y);
+    static const TCol LEG{230, 180, 30}, BOX{40, 110, 170}, BOX2{200, 80, 40};
+    for (int sd = -1; sd <= 1; sd += 2) {
+      V2 p = o + nm * (sd * (wo + 7));
+      drawBox(g, cg, FOG, p.x, p.y, tg.x, tg.y, 4, 4, 0, 48, LEG, live.sunAngle);
+    }
+    drawBox(g, cg, FOG, o.x, o.y, nm.x, nm.y, 2 * (wo + 9), 4, 46, 3, LEG, live.sunAngle, true);
+    V2 cp = o + nm * (side * hw * 0.5f);
+    int cyc = (int)((lightClock - L.start) / (L.period > 0 ? L.period : 1));
+    drawBox(g, cg, FOG, cp.x, cp.y, tg.x, tg.y, 26, hw * 0.9f, y, 10, (cyc & 2) ? BOX2 : BOX, live.sunAngle);
+    line3D(g, c, W(cp, y + 10), W(cp, 46), fogCol(Col{30, 30, 30}, depth));
+  }
 }

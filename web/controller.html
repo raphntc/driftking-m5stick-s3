@@ -454,6 +454,8 @@ function ev(m){
     case 'graze':vib(15);toast('RASPÃO! +0,5x','#0df');break;
     case 'weave':vib([20,30,20,30,40]);toast('COSTURA! 3 RASPÕES','#f4c');music.cheer();break;
     case 'red':vib([30,30,60]);toast('FUROU O SINAL! BÔNUS','#f33');break;
+    case 'live':vib([60,40,60]);toast(['','TREM! A CANCELA VAI DESCER','A PONTE ESTÁ SUBINDO: DESVIO!','GUINDASTE BAIXANDO UM CONTÊINER','APAGÃO! SÓ OS FARÓIS'][m.v]||'!','#fa0');break;
+    case 'train':vib([30,30,30,30,120]);toast('NO ÚLTIMO SEGUNDO! +BÔNUS','#ffd600');break;
     case 'short':vib(20);toast('ATALHO!','#0df');break;
     case 'touch':vib(90);toast('ENCOSTOU NO TRÂNSITO: -50%','#f80');break;
     case 'crowd':vib([20,20,20,20,20]);toast('A TORCIDA FOI À LOUCURA!','#f4c');music.cheer();break;

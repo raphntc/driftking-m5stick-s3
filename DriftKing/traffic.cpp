@@ -134,6 +134,18 @@ void Game::trafficStep(float dt) {
     // red light ahead (Centro): stop before the line
     float stop = lightStopDist(t.s);
     if (stop >= 0 && stop < 70) vT = stop < 18 + hl ? 0 : fminf(vT, (stop - 18 - hl) * 1.4f);
+    for (int q = 0; q < track.nlive; q++) {  // Mp7: the container over its lane
+      int side;
+      float cy;
+      if (track.live[q].kind != LIVE_CRANE || (liveT(q) < 0 || liveT(q) > 8.5f)) continue;
+      craneDown(q, side, cy);
+      float d = track.sd[track.live[q].seg] - fmodf(t.s, track.len);
+      if (d < -track.len * 0.5f) d += track.len;
+      if (t.offT * side > 0 && d > 0 && d < 90) {
+        vT = fminf(vT, fmaxf(0.0f, d - 24 - hl) * 1.4f);
+        if (t.blinkT <= 0) t.blinkT = 0.6f;  // and tries the other lane
+      }
+    }
     if (t.blinkT > 0) {
       t.blinkT -= dt;
       if (t.blinkT <= 0) {
@@ -259,7 +271,7 @@ void Game::trafficCollide(Car& c, bool player) {
 // a lateral shift (px, + = left) that takes a car past the traffic ahead of it
 float Game::trafficAvoid(const Car& c, float lookPx, float* dist) const {
   if (dist) *dist = 1e9f;
-  if (!ntraf) return 0;
+  if (!ntraf && !track.nlive) return 0;
   V2 fc(cosf(c.heading), sinf(c.heading));
   if (c.speed > 20) fc = c.vel * (1.0f / c.speed);  // where it is going (drifting: not where it points)
   float best = 1e9f, shift = 0;
@@ -278,6 +290,21 @@ float Game::trafficAvoid(const Car& c, float lookPx, float* dist) const {
     float want = roomL > roomR ? tl + hw + 8.5f : tl - hw - 8.5f;
     shift = want - c.lat;
     if (dist) *dist = along - hl;
+  }
+  for (int k = 0; k < track.nlive && !c.onBr; k++) {  // Mp7: the container over a lane
+    int side;
+    float y;
+    if (track.live[k].kind != LIVE_CRANE) continue;
+    craneDown(k, side, y);
+    float t = liveT(k);
+    if (t < 0 || t > 8.5f) continue;  // up, or about to come down too late to matter
+    float along = track.sd[track.live[k].seg] - track.sd[c.seg];
+    if (along < -track.len * 0.5f) along += track.len;
+    if (along < -18 || along > lookPx || along > best) continue;
+    if (c.lat * side < -3) continue;  // already in the free lane
+    best = along;
+    shift = -side * track.halfWAt(c.seg) * 0.5f - c.lat;  // the middle of the free lane
+    if (dist) *dist = along + 40;  // it does not move: go around it, never wait behind it
   }
   return shift;
 }

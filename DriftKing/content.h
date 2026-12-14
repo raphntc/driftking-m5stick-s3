@@ -60,6 +60,17 @@ struct HairpinDef { uint16_t at; uint8_t deg; uint8_t kmh; };
 
 // A circuit: Catmull-Rom control points (world units, closed loop,
 // clockwise) plus widths, scenery spacing and theme.
+// Mp7: something that happens on the map during the race, again and again:
+// a train at a level crossing, a drawbridge going up, a crane lowering a
+// container over a lane, the city's lights going out
+enum LiveKind : uint8_t { LIVE_TRAIN = 1, LIVE_BRIDGE, LIVE_CRANE, LIVE_BLACKOUT };
+struct LiveDef {
+  uint8_t kind;
+  uint16_t at;      // where, in 1/1000 of the lap (not used by the blackout)
+  uint8_t period;   // seconds between two
+  uint8_t start;    // seconds from the start to the first one
+};
+
 struct TrackDef {
   const char* id;               // short id used in save keys
   const char* name;
@@ -94,6 +105,8 @@ struct TrackDef {
   uint8_t nlights = 0;
   uint16_t sprintEnd = 0;       // Mp6: Sprint A->B finish, in 1/1000 of the lap (0 = no sprint)
   bool deck = false;            // G10: the road passes over itself (viaduct): depth buffer, pillars
+  const LiveDef* live = nullptr;  // Mp7: live events
+  uint8_t nlive = 0;
 };
 
 // How a race is played and won.

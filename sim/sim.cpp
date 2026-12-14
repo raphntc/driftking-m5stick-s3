@@ -821,6 +821,99 @@ int main(int argc, char** argv) {
       if (cost.medRatio() > 1.6) { printf("FAIL: the Elevado over 1.6x of Por do Sol\n"); fails++; }
     }
 
+    // ---- Mp7: live events. The train at the Centro's level crossing, the
+    // Porto's drawbridge (detour or wait) and crane, the Cidade Neon blackout.
+    // Nobody goes through a closed road, the races end, the city goes dark.
+    {
+      struct LiveRun { const char* map; int mode; bool detour; };
+      int rmode = -1, smode = -1, dmode = -1;
+      for (int m = 0; m < NUM_MODES; m++) {
+        if (MODES[m].race && !MODES[m].sprint) rmode = m;
+        if (MODES[m].sprint) smode = m;
+        if (!MODES[m].race && !MODES[m].duel && !MODES[m].traffic && dmode < 0) dmode = m;
+      }
+      const LiveRun RUNS[] = {{"centro", smode, false}, {"porto", rmode, true}, {"porto", rmode, false}, {"cneon", dmode, false}};
+      for (const LiveRun& R : RUNS) {
+        int k = 0;
+        while (k < NUM_TRACKS && strcmp(TRACKS[k].id, R.map) != 0) k++;
+        game.setRivals(1, R.mode == dmode ? 0 : 3, 0);
+        game.toTitle();
+        game.setMode(R.mode);
+        game.setTrack(k);
+        game.noDetour = !R.detour;
+        game.start();
+        const Track& tk = game.track;
+        float ts = 0, inBlock = 0, detourT = 0, waitT = 0, lumOn = 0, lumOff = 0;
+        int evLive = 0, kinds = 0, trainBonus = 0, crashes = 0, shots = 0, nOn = 0, nOff = 0;
+        auto lum = [&]() {
+          double s = 0;
+          for (int y = 0; y < 100; y++)
+            for (int x = 0; x < 240; x += 2) {
+              uint16_t p = canvas.fb[y * 240 + x];
+              s += ((p >> 11) << 3) + (((p >> 5) & 63) << 2) + ((p & 31) << 3);
+            }
+          return (float)(s / (100 * 120 * 3));
+        };
+        while (game.state() != ST_FINISH && ts < 260) {
+          game.update(dt, game.demoInput());
+          ts += dt;
+          uint32_t ev = game.takeEvents();
+          if (ev & (1u << EV_LIVE)) { evLive++; kinds |= 1 << game.liveKind(); }
+          if (ev & (1u << EV_TRAIN)) trainBonus++;
+          if (ev & (1u << EV_CRASH)) crashes++;
+          if (game.state() != ST_RACE) continue;
+          for (int q = 0; q <= game.botCount(); q++) {  // nobody inside a closed stretch
+            const Car& c = q ? game.bot(q - 1) : game.testCar();
+            if (c.onBr) continue;
+            for (int L = 0; L < tk.nlive; L++) {
+              float f, t;
+              if (!game.liveBlock(L, f, t)) continue;
+              float s = tk.sd[c.seg], d = s - (f + t) * 0.5f;
+              if (d > tk.len / 2) d -= tk.len;
+              if (d < -tk.len / 2) d += tk.len;
+              if (fabsf(d) < (t - f) * 0.5f - 2) inBlock += dt;
+            }
+          }
+          const Car& c = game.testCar();
+          bool stopping = false;
+          for (int L = 0; L < tk.nlive; L++) stopping |= tk.live[L].kind == LIVE_BRIDGE && game.liveStopping(L);
+          if (stopping && c.onBr) detourT += dt;
+          if (c.speed < 3) waitT += dt;
+          if (((int)(ts * 120) % 24) == 0) {
+            for (int L = 0; L < tk.nlive; L++) {
+              const Track::LiveInst& Lv = tk.live[L];
+              int d = (Lv.seg - c.seg + tk.n) % tk.n;
+              char nm[48] = "";
+              if (Lv.kind == LIVE_TRAIN && d < 22 && fabsf(game.trainPos(L)) < 90 && !(shots & 1)) { snprintf(nm, 48, "20_%s_trem", R.map); shots |= 1; }
+              if (Lv.kind == LIVE_BRIDGE && !R.detour && d < 16 && game.bridgeAngle(L) > 0.6f && !(shots & 2)) { snprintf(nm, 48, "20_%s_ponte", R.map); shots |= 2; }
+              int side; float y;
+              if (Lv.kind == LIVE_CRANE && d > 3 && d < 16 && game.craneDown(L, side, y) && !(shots & 4)) { snprintf(nm, 48, "20_%s_guindaste", R.map); shots |= 4; }
+              if (nm[0]) dump(out, nm, net);
+            }
+            float bo = game.blackout();
+            if (tk.nlive && tk.live[0].kind == LIVE_BLACKOUT && (bo == 1 || bo == 0) && (nOn + nOff) < 400) {
+              game.render(canvas, net);
+              if (bo > 0) { lumOff += lum(); nOff++; if (!(shots & 8) && game.liveT(0) > 5) { dump(out, "20_cneon_apagao", net); shots |= 8; } }
+              else { lumOn += lum(); nOn++; }
+            }
+          }
+        }
+        game.noDetour = false;
+        printf("live  %-6s%s: race %.1fs, place %d, events %d (kinds %x), inside a closed road %.1fs, on the detour %.1fs, "
+               "stopped %.1fs, train bonus %d, crashes %d", R.map, R.detour ? "" : (strcmp(R.map, "porto") ? "" : " (waits)"),
+               game.raceMs() / 1000.0f, game.place(), evLive, kinds, inBlock, detourT, waitT, trainBonus, crashes);
+        if (nOff) printf(", blackout brightness x%.2f", (lumOff / nOff) / (lumOn / fmaxf(1, nOn)));
+        printf("\n");
+        if (game.state() != ST_FINISH) { printf("FAIL: %s with live events not finished\n", R.map); fails++; }
+        if (!evLive) { printf("FAIL: no live event on %s\n", R.map); fails++; }
+        if (inBlock > 0.2f) { printf("FAIL: a car went through the closed road on %s\n", R.map); fails++; }
+        if (!strcmp(R.map, "porto") && R.detour && detourT < 2) { printf("FAIL: no detour around the raised bridge\n"); fails++; }
+        if (!strcmp(R.map, "porto") && !R.detour && waitT < 2) { printf("FAIL: nobody waited at the raised bridge\n"); fails++; }
+        if (!strcmp(R.map, "porto") && !(kinds & (1 << LIVE_CRANE))) { printf("FAIL: the crane never moved\n"); fails++; }
+        if (!strcmp(R.map, "cneon") && (!nOff || lumOff / nOff > 0.75f * lumOn / fmaxf(1, nOn))) { printf("FAIL: the blackout does not darken the city\n"); fails++; }
+      }
+    }
+
     // ---- Mp6: Sprint A->B across the Centro against 3 rivals, with and
     // without the shortcut: it ends at B (not a lap), the shortcut is road
     // (no wall hit on it) and saves time
@@ -829,7 +922,7 @@ int main(int argc, char** argv) {
     if (sprint < 0) { printf("FAIL: no sprint mode\n"); fails++; }
     else {
       int k = firstTrackOf(sprint);
-      float tm[2] = {};
+      float tm[2] = {}, tj[2] = {};  // tj: time to just past the shortcut's exit (before the train)
       game.setRivals(1, 3, 0);
       for (int sc = 0; sc < 2; sc++) {
         game.toTitle();
@@ -846,6 +939,7 @@ int main(int argc, char** argv) {
           if (ev & (1u << EV_SHORTCUT)) took++;
           const Car& c = game.testCar();
           if (c.onBr) { onBrT++; if (ev & (1u << EV_CRASH)) crash++; }
+          if (!tj[sc] && !c.onBr && c.seg > game.track.bTo + 20 && c.seg < game.track.bTo + 60) tj[sc] = ts;
           if (sc && c.onBr && c.bseg > game.track.bn / 2 && !shot) { dump(out, "18_centro_atalho", net); shot = 1; }
           if (!sc && shot < 2 && game.state() == ST_RACE && (game.track.lightSeg[1] - c.seg + game.track.n) % game.track.n == 7) {
             dump(out, "18_centro_semaforo", net);
@@ -864,7 +958,9 @@ int main(int argc, char** argv) {
         if (crash) { printf("FAIL: wall hits on the shortcut\n"); fails++; }
       }
       game.takeShortcut = false;
-      if (tm[1] > tm[0] - 3) { printf("FAIL: the shortcut does not save time (%.1f vs %.1f)\n", tm[1], tm[0]); fails++; }
+      printf("sprint: time to the shortcut's exit %.1fs around vs %.1fs through\n", tj[0], tj[1]);
+      if (!tj[0] || !tj[1] || tj[1] > tj[0] - 3) { printf("FAIL: the shortcut does not save time (%.1f vs %.1f)\n", tj[1], tj[0]); fails++; }
+      if (tm[1] > tm[0]) { printf("FAIL: the shortcut loses the sprint (%.1f vs %.1f)\n", tm[1], tm[0]); fails++; }
     }
 
     // ---- Parte 9: race against the AI (MECANICAS 6.4)

@@ -943,6 +943,9 @@ static void handleEvents() {
   // Mp6: a cidade
   if (ev & (1u << EV_REDLIGHT)) { beep(1568, 40); sendEvent("red", 0); }
   if (ev & (1u << EV_SHORTCUT)) sendEvent("short", 0);
+  // Mp7: eventos vivos
+  if (ev & (1u << EV_LIVE)) { beep(880, 120); sendEvent("live", game.liveKind()); }
+  if (ev & (1u << EV_TRAIN)) { beep(1760, 80); sendEvent("train", 0); }
   if (ev & (1u << EV_HEAT)) {
     beep(game.duelHeat(game.duelHeatsDone() - 1).you >= game.duelHeat(game.duelHeatsDone() - 1).him ? 1760 : 440, 250);
     sendDuel();
