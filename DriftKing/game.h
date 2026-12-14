@@ -340,6 +340,15 @@ class Game {
   int carHits() const { return hits; }  // car-to-car contacts since the start
   float crowd() const { return crowdHype; }
   int initsCount() const { return initsSeen; }  // special drift starts this run (M6)
+  // what this run did, for the career's feats (C6)
+  struct RunStats {
+    uint32_t bestBank = 0;  // biggest banked combo
+    int8_t bestZone = -1;   // most stars in a drift zone (-1 none)
+    uint8_t maxTrans = 0;   // most transitions in one combo
+    uint8_t cleanLaps = 0;  // laps without touching the grass
+    float proxS = 0;        // tandem: seconds glued to the leader (proximity > 50%)
+  };
+  const RunStats& runStats() const { return runSt; }
   // opponents' level (0 easy, 1 normal, 2 hard) and number: 3..5 in the
   // race (M8), 0..5 in the drift (0 = alone, with the ghost and the stars)
   void setRivals(int level, int count, int driftCount = -1) {
@@ -374,6 +383,9 @@ class Game {
   };
   void setLineup(const Lineup& l) { lineup = l; }
   void clearLineup() { lineup.n = 0; }
+  // career time attack: a race alone against the clock
+  void setSoloRace(bool on) { soloRaceOn = on; }
+  bool soloRace() const { return soloRaceOn; }
   void setPlayerSpec(const CarSpec* sp) { if (sp) { pspec = *sp; pspecOn = true; } else pspecOn = false; }
   const CarSpec& specOf(const Car& c) const { return (&c == &car && pspecOn) ? pspec : CAR_MODELS[c.model].spec; }
   // career: the challenge screen (CARREIRA.md 2) on the title: the rival's
@@ -507,6 +519,9 @@ class Game {
   bool gotNewHigh = false;
   float multiplier = 1;     // 1..5 in 0.5 steps (P3)
   float crowdHype = 0;      // Mp8: seconds of cheering left (Festival)
+  RunStats runSt;
+  bool soloRaceOn = false;
+  bool lapGrass = false;
   float chainTime = 0;      // time spent drifting in current chain
   float stepTime = 0;       // continuous drift since the last +0.5
   int lastSide = 0;         // side of the slide (-1/+1) for transitions

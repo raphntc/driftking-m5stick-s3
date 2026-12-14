@@ -172,7 +172,7 @@ atrapalha.
 | S3 | Chiptune no M5Stick (menus e modo atração) | o M5Stick toca o tema no modo atração |
 | S4 | **Sua trilha** (arquivos do celular) com filtro reativo | — |
 | S5 | Faixas por região: phonk brasileiro (Porto Brasa) e eurobeat (touge) primeiro | cada região com 2 faixas |
-| S6 | Temas dos rivais, tema "Coroa", vinhetas de vitória/derrota, subir um tom na última volta, camada de tensão no tandem/touge | — |
+| S6 | Temas dos rivais, tema "Coroa", vinhetas de vitória/derrota, subir um tom na última volta, camada de tensão no tandem/touge | Parte 11: vinhetas de vitória e derrota e os temas de Duda, Mika, Barbosa e Iara no chiptune do M5; camada de tensão (zumbido e coração) no celular. Faltam o tema "Coroa" e os outros rivais |
 | S7 | **Rádios oldschool** com chiado entre estações | — |
 | S8 | Mini editor de faixas + créditos da comunidade | — |
 

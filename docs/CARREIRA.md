@@ -225,6 +225,29 @@ cerca de 15 minutos de corrida. O save é gravado e relido igual.
 
 ---
 
+**Parte 11 (v0.12), C6:** mais três rivais jogáveis, cada um com uma liga de 4
+eventos (os eventos 4 a 15) e dois **feitos**:
+
+| Rival | Batalha | Liga | REP / vitórias | Feitos |
+|---|---|---|---|---|
+| #9 Mika Sato (Kitsune G) | Drift Orla · Tandem Festival · desempate Drift Grade Neon | Drift Attack no Festival, Tandem na Orla, Trem da Garagem, Copa Classe D no Festival | 1.200 / 2 | combo de 5.000; 3 estrelas numa zona |
+| #8 Barbosa (Daimyo X) | Corrida Porto · Contrarrelógio Pôr do Sol (2:04) · desempate Corrida Zigue‑Zague | Racha no Porto, Contrarrelógio no Pôr do Sol, Drift Attack na Grade Neon, Copa Classe C na Zigue‑Zague | 2.500 / 2 | vencer no Porto; volta sem grama |
+| #7 Iara Vento (Lince SX) | Tandem Orla · Tandem Monte Kiri · Corrida Zigue‑Zague | Tandem no Festival, Touge no Monte Kiri, Drift Attack no Monte Kiri, Racha da Zigue‑Zague | 4.000 / 2 | 10 s colado num tandem; 3 transições num combo |
+
+Formatos novos: `CF_TANDEM`, `CF_TOUGE` (duelos de 2 baterias contra 1 rival)
+e `CF_TIME` (sozinho contra o relógio: estrelas por tempo, ou o tempo do rival
+na batalha). Duelo vencido = 3 estrelas (2 se precisou de MAIS UMA). Os
+feitos são lidos das estatísticas da corrida (`Game::RunStats`: maior combo,
+melhor zona, mais transições num combo, voltas sem grama, segundos colado no
+líder) e ficam em `CareerSave::feats`, que ocupa 2 bytes de enchimento: o save
+continua com 324 bytes e um save da Parte 10 abre igual. No celular, a ficha do
+rival lista os feitos com ✓/✗, e um feito novo aparece como aviso.
+
+No simulador, o piloto automático parte de uma carreira nova e vence Duda (19
+min), Mika (13 min), Barbosa (11 min) e Iara (10 min), sempre usando o melhor
+carro da garagem que o evento permite. Isso dá cerca de 55 minutos e 30
+estrelas.
+
 ## 9. Etapas de implementação
 
 | # | Etapa | Depende de | Pronto quando |

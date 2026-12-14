@@ -61,16 +61,22 @@
   até o ×5, sobe 2 tons na última volta e "para a fita" quando você perde o
   drift. Dá para usar **sua trilha** (um arquivo do celular) com o mesmo filtro.
   O M5Stick toca chiptune no modo atração e vinhetas na largada, na volta mais
-  rápida e no recorde.
-- 🗺️ **7 mapas cheios de curva** (16 a 26 por volta, com S, grampos e
+  rápida, no recorde, na vitória e na derrota de um duelo, e cada rival tem um
+  tema curto na tela de desafio. No duelo, o celular soma uma **camada de
+  tensão** (zumbido grave e coração) que cresce quando os carros se colam.
+- 🗺️ **8 mapas cheios de curva** (16 a 28 por volta, com S, grampos e
   chicanes): Pôr do Sol, **Orla** (praia, coqueiros, quiosques e prédios),
   **Porto** (contêineres, guindastes e navio), **Grade Neon** (synthwave com
   grade no chão) e três com **subidas e descidas**: **Zigue‑Zague** (serra com
   grampos em cascata), **Monte Kiri** (touge estreito à noite, com valeta e
-  medalhas de grampo) e **Garagem Espiral** (rampas em hélice). Céu com nuvens,
-  estrelas e silhuetas que acompanham a curva.
+  medalhas de grampo) e **Garagem Espiral** (rampas em hélice). E o
+  **Festival**: gincana num estacionamento, com arquibancadas cheias, tendas e
+  fumaça colorida; a torcida pula e dispara flashes num combo ×4. O Zigue‑Zague
+  tem um **trecho de terra** que escorrega mais. Céu com nuvens, estrelas e
+  silhuetas que acompanham a curva.
 - 🌧️ **Hora do dia e clima**: dia, tarde ou noite, seco, chuva (menos aderência,
-  spray e asfalto molhado com reflexo) ou neblina. À noite, faróis iluminam o
+  spray e asfalto molhado com reflexo), neblina ou **neve** (chão branco, flocos
+  e aderência pela metade). À noite, faróis iluminam o
   asfalto, postes fazem poças de luz e as lâmpadas brilham.
 - 🎥 **Câmeras**: atrás (o campo de visão abre com a velocidade e a câmera
   balança para fora no drift), para‑choque e de cima, e um botão para **olhar
@@ -85,10 +91,16 @@
   **escamoteáveis** que levantam à noite, faróis redondos, aerofólio GT ou em
   arco, kit aerodinâmico e cambagem. No celular, a tela **GARAGEM** mostra os
   atributos e troca a pintura (carroceria, vinil e 6 padrões).
-- 🎯 **Dois modos**: **Drift**, nos mapas só de curvas (Orla, Grade Neon,
-  Garagem Espiral e Monte Kiri), em que **ganha quem fizer mais pontos**; e
-  **Corrida**, nos mapas com retas (Pôr do Sol, Porto Brasa, Zigue‑Zague e
-  Monte Kiri), em que **ganha quem chegar primeiro**.
+- 🎯 **Modos**: **Drift**, nos mapas só de curvas (Orla, Grade Neon,
+  Garagem Espiral, Monte Kiri e Festival), em que **ganha quem fizer mais
+  pontos**; **Corrida**, nos mapas com retas (Pôr do Sol, Porto Brasa,
+  Zigue‑Zague e Monte Kiri), em que **ganha quem chegar primeiro**; **Tandem**,
+  duas baterias contra um rival trocando de líder e perseguidor, com um juiz que
+  dá nota de linha, ângulo e estilo (e proximidade para quem persegue); e
+  **Touge**, gato e rato na descida do Monte Kiri, em que o perseguidor ganha a
+  diferença e quem ultrapassa leva vantagem.
+- 🦶 **Iniciações**: clutch kick (tire e pise de novo no acelerador), pêndulo,
+  freio de mão, freio e power over; as técnicas valem bônus no multiplicador.
 - 🚦 **Rivais no Drift**: de 1 a 5 carros que também derrapam e pontuam pela
   mesma conta que você (o nível decide o quanto eles emendam os drifts), com
   **colisão** entre os carros (batida forte quebra o combo). Rodas giram (as de trás patinam no drift), a carroceria mergulha na freada,
@@ -105,8 +117,10 @@
   rival numa batalha de 3 rodadas (corrida, drift e desempate) e, vencendo,
   **o carro dele é seu**. Na garagem da carreira dá para comprar peças (motor,
   turbo, pneus, suspensão, esterço e diferencial) que sobem o índice do carro
-  até o limite da classe, e trocar a pintura. Hoje o #10 Duda e o Lince S estão
-  prontos. O progresso fica salvo no M5Stick.
+  até o limite da classe, e trocar a pintura. Hoje 4 rivais estão prontos: #10
+  Duda, #9 Mika (drift e tandem), #8 Barbosa (corrida e contrarrelógio) e #7
+  Iara (tandem), cada um com sua liga e com **feitos** que ele pede antes de
+  aceitar o desafio. O progresso fica salvo no M5Stick.
 - ⏱️ **Painel do carro no celular**: conta‑giros com a marcha, ângulo do drift
   e mini‑mapa com você e os rivais.
 - 👻 **Drift sozinho com fantasma**: o melhor percurso do mapa corre junto com
@@ -316,6 +330,8 @@ DriftKing/
   app.cpp              setup/loop, Wi-Fi, servidor, WebSocket, som, botões, boot
   game.h / game.cpp    jogo: pista, física, pontuação, IA de demonstração, HUD
   game3d.cpp           desenho 3D da corrida (câmera, céu, pista, cenário)
+  duel.cpp             duelos: tandem com juiz, touge, baterias e IA perseguidora
+  palette.h            cores do HUD (compartilhadas por game.cpp e duel.cpp)
   scenery.h / .cpp     objetos de cenário (sprites escalados e caixas 3D)
   render3d.h / .cpp    renderizador 3D: câmera, polígonos (direto no buffer), neblina
   carmesh.cpp          gerador das malhas dos carros, níveis de detalhe, cache e desenho

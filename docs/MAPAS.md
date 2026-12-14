@@ -251,7 +251,7 @@ Grade Neon são bônus por estrelas.
 | Mp5 | Hora do dia, faróis à noite, chuva e neblina | mesma pista em 4 horários |
 | Mp6 | Centro com semáforos + Sprint A→B + atalhos | — |
 | Mp7 | Eventos vivos: trem, ponte, guindaste, apagão | — |
-| Mp8 | **Quarto Gigante** e Festival | — |
+| Mp8 | **Quarto Gigante** e Festival | Festival feito na Parte 11 (gincana no estacionamento, arquibancadas, tendas, fumaça colorida, torcida que vibra num combo ×4); falta o Quarto Gigante |
 | Mp9 | **Pista do Dia** (gerador com semente) | 365 sementes passam no teste de pista válida |
 | Mp10 | **Sua Rua** (GPX) + editor de pista no navegador | importar uma rota real e correr nela |
 

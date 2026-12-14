@@ -362,6 +362,32 @@ Cada mapa ganha de 6 a 10 desafios de 3 estrelas:
 M1 vem primeiro porque quase tudo depende dele: contra‑esterço, transições,
 IA de drift e tandem só ficam bons com dois eixos e transferência de peso.
 
+**Como ficaram M6 e M9 (Parte 11, v0.12):**
+
+- **M6:** o carro guarda o que o piloto fez antes do drift. Tirar o pé e pisar
+  de novo em menos de 0,45 s acima de 40 km/h é um **clutch kick**: por 0,3 s a
+  traseira perde 70% da aderência e ganha um empurrão de giro. Ao começar um
+  drift, ele é classificado como embreagem, pêndulo (troca de lado do volante
+  em até 0,6 s), freio (freou em até 0,4 s) ou power over (acelerador no fundo
+  abaixo de 120 km/h); essas iniciações valem +0,5 no multiplicador e um aviso
+  na tela, e no tandem somam até 16 pontos no Estilo. A **terra** é um trecho do
+  mapa (`TrackDef::dirtFrom/dirtTo`, em % da volta; hoje no Zigue‑Zague): 80% da
+  aderência, um pouco mais de arrasto, poeira no lugar de fumaça, e o combo
+  continua valendo. A **neve** é o clima 3: aderência de 55%, céu e chão claros,
+  neve nas zebras e flocos caindo.
+- **M9:** em `duel.cpp`. **Tandem:** duas baterias de 1 volta; o rival lidera a
+  primeira. O juiz mede de cada carro a Linha (tempo derrapando nas curvas), o
+  Ângulo (médio, ideal 38° e penalidade acima de 55°) e o Estilo (transições,
+  velocidade, iniciações, menos 15 por saída da pista ou rodada). Nota =
+  40% Linha + 35% Ângulo + 25% Estilo. O perseguidor vale 45% juiz + 40%
+  proximidade (110 px ou menos, medida nas curvas) + 15% de ângulo igual ao do
+  líder, e perde Estilo por batida. Diferença menor que 4 pontos dá **MAIS UMA**
+  (mais duas baterias). **Touge:** o perseguidor ganha a diferença em segundos
+  na linha de chegada; ultrapassar e segurar a frente por 1,5 s encerra a
+  bateria com 5 s para quem passou, e abrir 900 px também. A IA perseguidora
+  segura uma distância que diminui com a habilidade (22 px a mais de 50 px) e
+  freia se chegar perto demais.
+
 ### Como testar cada entrega
 
 O simulador (`./sim/run.sh`) ganha testes de mecânica:

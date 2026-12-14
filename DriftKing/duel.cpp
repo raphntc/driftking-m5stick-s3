@@ -143,6 +143,7 @@ void Game::duelStep(float dt) {
       if (lc.drifting && cc.drifting) match = 1 - clampd(fabsf(lc.slip - cc.slip) * 57.3f / 30.0f, 0, 1);
       else match = lc.drifting == cc.drifting ? 1.0f : 0.0f;
       JudgeAcc& J = jdg[C];
+      if (C == 0 && prox > 0.5f) runSt.proxS += dt;
       J.proxT += dt;
       J.proxSum += prox * dt;
       J.matchSum += match * prox * dt;
@@ -226,7 +227,9 @@ void Game::endHeat(int passBy) {
   memcpy(keep, heats, sizeof keep);
   int hd = heatsDone;
   bool om = oneMore, lead = !duelLead;
+  RunStats rs = runSt;  // the feats count over the whole duel
   start();
+  runSt = rs;
   memcpy(heats, keep, sizeof keep);
   heatsDone = hd;
   heatNo = hd;

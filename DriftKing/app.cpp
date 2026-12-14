@@ -663,7 +663,7 @@ static int jstr(char* b, size_t n, const char* s) {
 }
 
 static void sendCareer(const char* msg = "") {
-  static char buf[4096];
+  static char buf[6144];
   const int N = sizeof buf;
   int cur = career::current(cs);
   int n = snprintf(buf, N, "{\"t\":\"k\",\"rep\":%lu,\"cr\":%lu,\"car\":%d,\"cur\":%d,\"beat\":%u,\"prize\":%d,\"boost\":%d,"
@@ -673,6 +673,13 @@ static void sendCareer(const char* msg = "") {
   n += jstr(buf + n, N - n, msg);
   n += snprintf(buf + n, N - n, ",\"open\":");
   n += jstr(buf + n, N - n, CAREER_OPENING);
+  // feitos: nomes e os ja cumpridos (bits)
+  n += snprintf(buf + n, N - n, ",\"fe\":%u,\"fn\":[", cs.feats);
+  for (int f = 0; f < FT_COUNT; f++) {
+    if (f) buf[n++] = ',';
+    n += jstr(buf + n, N - n, FEAT_NAMES[f]);
+  }
+  buf[n++] = ']';
   // a Lista dos Reis: n, nome, estilo, carro, classe, casa, REP, vitorias pedidas/feitas, feito, pode, jogavel, rodadas
   n += snprintf(buf + n, N - n, ",\"riv\":[");
   for (int r = 0; r < NUM_RIVALS && n < N - 400; r++) {
@@ -689,7 +696,7 @@ static void sendCareer(const char* msg = "") {
     int nr = d.nround == 3 ? 3 : 2;
     for (int k = 0; k < nr; k++)
       n += snprintf(buf + n, N - n, "%s[%d,\"%s\"]", k ? "," : "", d.round[k].fmt, TRACKS[career::findTrack(d.round[k].track)].name);
-    n += snprintf(buf + n, N - n, "],%d,%d]", d.firstEvent, d.nEvents);
+    n += snprintf(buf + n, N - n, "],%d,%d,%u]", d.firstEvent, d.nEvents, d.needFeats);
   }
   // o rival atual: frases
   if (cur < NUM_RIVALS) {
@@ -735,11 +742,11 @@ static void sendBattle() {
   const RivalDef& d = RIVALS[battle.rival < 0 ? 0 : battle.rival];
   int nr = d.nround == 3 ? 3 : 2;
   int n = snprintf(buf, sizeof buf, "{\"t\":\"kb\",\"r\":%d,\"round\":%d,\"you\":%d,\"them\":%d,\"done\":%d,\"won\":%d,\"res\":[%d,%d,%d],"
-                   "\"fmt\":[%d,%d,%d],\"yv\":[%lu,%lu,%lu],\"hv\":[%lu,%lu,%lu],\"nr\":%d}",
+                   "\"fmt\":[%d,%d,%d],\"yv\":[%lu,%lu,%lu],\"hv\":[%lu,%lu,%lu],\"nr\":%d,\"nf\":%u}",
                    battle.rival, battle.round, battle.you, battle.them, battle.done, battle.won, battle.res[0], battle.res[1],
                    battle.res[2], d.round[0].fmt, d.round[1].fmt, d.round[2].fmt, (unsigned long)battle.youVal[0],
                    (unsigned long)battle.youVal[1], (unsigned long)battle.youVal[2], (unsigned long)battle.himVal[0],
-                   (unsigned long)battle.himVal[1], (unsigned long)battle.himVal[2], nr);
+                   (unsigned long)battle.himVal[1], (unsigned long)battle.himVal[2], nr, battle.newFeats);
   ws.broadcastTXT(buf, n);
 }
 
@@ -757,6 +764,7 @@ static void showRival(int r) {
            TRACKS[career::findTrack(d.home)].name);
   if (game.state() == ST_FINISH) game.toTitle();
   game.showChallenge(m, p, chTop, d.name, chSub, d.taunt);
+  if (r < 4) jingle(SONG_RIVAL0 + r);  // o tema do rival (S6)
 }
 
 // sai da carreira: volta o carro, a pintura e os rivais do jogo livre
@@ -833,9 +841,11 @@ static void careerFinish() {
   if (careerEv >= 0) {
     career::Outcome o = career::finishEvent(game, cs, careerEv);
     saveCareer();
-    char buf[200];
-    int n = snprintf(buf, sizeof buf, "{\"t\":\"ko\",\"ev\":%d,\"place\":%d,\"stars\":%d,\"pts\":%lu,\"rep\":%lu,\"cr\":%lu,\"won\":%d,\"first\":%d}",
-                     careerEv, o.place, o.stars, (unsigned long)o.points, (unsigned long)o.rep, (unsigned long)o.credits, o.won, o.first);
+    char buf[240];
+    int n = snprintf(buf, sizeof buf, "{\"t\":\"ko\",\"ev\":%d,\"place\":%d,\"stars\":%d,\"pts\":%lu,\"rep\":%lu,\"cr\":%lu,\"won\":%d,\"first\":%d,"
+                     "\"ms\":%lu,\"nf\":%u}",
+                     careerEv, o.place, o.stars, (unsigned long)o.points, (unsigned long)o.rep, (unsigned long)o.credits, o.won, o.first,
+                     (unsigned long)game.raceMs(), o.newFeats);
     ws.broadcastTXT(buf, n);
     sendCareer();
   } else if (careerBattle) {
@@ -843,6 +853,7 @@ static void careerFinish() {
     careerBattle = false;
     saveCareer();
     sendBattle();
+    battle.newFeats = 0;  // avisados uma vez
     sendCareer();
     if (battle.done && battle.won) revealAt = millis() + 4500;
   }
@@ -930,7 +941,8 @@ static void handleEvents() {
     sendDuel();
   }
   if (ev & (1 << EV_FINISH)) {
-    if (soundOn && musicM5) jingle(game.newHigh() || game.topRank() >= 0 ? SONG_RECORD : SONG_FINISH);
+    if (soundOn && musicM5 && (game.duel() || careerBattle)) jingle(game.place() == 1 ? SONG_WIN : SONG_LOSE);  // S6
+    else if (soundOn && musicM5) jingle(game.newHigh() || game.topRank() >= 0 ? SONG_RECORD : SONG_FINISH);
     else beep(2637, 400);
     sendEvent("finish", game.score());
     if (game.duel()) sendDuel();

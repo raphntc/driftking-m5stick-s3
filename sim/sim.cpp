@@ -961,15 +961,23 @@ int main(int argc, char** argv) {
     // the league until Duda accepts (events in turn, repeating if needed);
     // a lost battle costs REP, so it is back to the league before a new try
     int evNo = 0;
-    auto league = [&](int rv) {
-      for (int k = 0; k < 16 && !career::canChallenge(cs, rv); k++) {
-        int ev = evNo++ % RIVALS[rv].nEvents;
-        if (!career::eventAllows(ev, cs, cs.car)) continue;
-        career::setupEvent(game, cs, ev, cs.car);
+    auto league = [&](int rv, int atLeast = 0) {
+      for (int k = 0; k < 16 && (k < atLeast || !career::canChallenge(cs, rv)); k++) {
+        int ev = RIVALS[rv].firstEvent + evNo++ % RIVALS[rv].nEvents;
+        // the best car of the garage the event allows
+        int use = -1;
+        for (int m = 0; m < NUM_CAR_MODELS; m++)
+          if (career::eventAllows(ev, cs, m) && (use < 0 || career::carIndex(cs, m) > career::carIndex(cs, use))) use = m;
+        if (use < 0) continue;
+        career::setupEvent(game, cs, ev, use);
         if (!play()) { printf("FAIL: career event %d not finished\n", ev); fails++; break; }
         career::Outcome o = career::finishEvent(game, cs, ev);
-        printf("  %-24s place %d points %6u stars %d won %d -> +%u REP +%u cr (REP %u, %u cr)\n", CAREER_EVENTS[ev].name, o.place,
-               o.points, o.stars, o.won, o.rep, o.credits, cs.rep, cs.credits);
+        printf("  %-30s %-8s place %d points %6u time %5.1f stars %d won %d -> +%u REP +%u cr (REP %u, %u cr)%s\n", CAREER_EVENTS[ev].name,
+               CAR_MODELS[use].id, o.place, o.points, game.raceMs() / 1000.0, o.stars, o.won, o.rep, o.credits, cs.rep, cs.credits,
+               o.newFeats ? " +FEITO" : "");
+        if (getenv("DKFEAT")) printf("    run: bank %u zone %d trans %d clean %d prox %.1f\n", game.runStats().bestBank, game.runStats().bestZone,
+                                     game.runStats().maxTrans, game.runStats().cleanLaps, game.runStats().proxS);
+        if (o.newFeats) for (int f = 0; f < FT_COUNT; f++) if (o.newFeats >> f & 1) printf("    feito: %s\n", FEAT_NAMES[f]);
         // spend: the cheapest part that fits
         for (int p = 0; p < 6; p++) if (career::buyPart(cs, cs.car, p) == 0) printf("  bought %s %d -> ID %d\n", PART_NAMES[p], cs.parts[cs.car][p], career::carIndex(cs, cs.car));
       }
@@ -1039,6 +1047,52 @@ int main(int argc, char** argv) {
       printf("  challenge screen: draw x%.2f of Por do Sol\n", dc.ratio());
       if (dc.ratio() > 1.6) { printf("FAIL: the challenge screen is too heavy\n"); fails++; }
       game.hideChallenge();
+    }
+    // ---- C6: rivals #9 Mika, #8 Barbosa and #7 Iara (tandem, time attack,
+    // feats), each in his league and battle, with the best car of the garage
+    if (!fails) {
+      cs.car = (uint8_t)lince;
+      for (int rv = 1; rv <= 3 && !fails; rv++) {
+        const RivalDef& R = RIVALS[rv];
+        double t0 = simT;
+        int tr = 0;
+        bool won = false;
+        while (!won && tr < 8) {
+          league(rv, tr ? 2 : 0);  // after a defeat, two events of the league to earn parts
+          if (!career::canChallenge(cs, rv)) {
+            printf("FAIL: %s never accepts (REP %u/%u, wins %d/%d, feats %s)\n", R.name, cs.rep, R.rep, career::leagueWins(cs, rv),
+                   R.needWins, career::featsDone(cs, rv) ? "ok" : "missing");
+            fails++;
+            break;
+          }
+          int use = cs.car;
+          for (int m = 0; m < NUM_CAR_MODELS; m++)
+            if (career::owns(cs, m) && career::carIndex(cs, m) > career::carIndex(cs, use)) use = m;
+          tr++;
+          career::Battle b;
+          b.rival = (int8_t)rv;
+          while (!b.done) {
+            career::setupRound(game, cs, b, use);
+            game.start();
+            if (!play()) { printf("FAIL: %s round not finished\n", R.name); fails++; break; }
+            career::finishRound(game, cs, b);
+            static const char* FN[5] = {"corrida", "drift", "tandem", "touge", "contrarrelogio"};
+            printf("  %s try %d round %d (%s, %s): you %u him %u -> %s\n", R.name, tr, b.round, FN[R.round[b.round - 1].fmt],
+                   CAR_MODELS[use].id, b.youVal[b.round - 1], b.himVal[b.round - 1], b.res[b.round - 1] ? "voce" : "rival");
+          }
+          if (fails) break;
+          won = b.won;
+        }
+        int m = career::findModel(R.car);
+        printf("  #%d %s beaten %d after %d tries, %.0f min (total %.0f); garage has the %s %d\n", R.no, R.name, won, tr, simT - t0, simT,
+               CAR_MODELS[m].name, career::owns(cs, m));
+        if (!won || !career::owns(cs, m) || career::current(cs) != rv + 1) { printf("FAIL: %s not beaten\n", R.name); fails++; }
+        else if (simT - t0 > 45) { printf("FAIL: %.0f min to beat %s (aim 15-30)\n", simT - t0, R.name); fails++; }
+        career::takePrize(cs, rv % 3);
+      }
+      printf("  career: %d rivals beaten, feats %04x, %d stars, %.0f minutes of racing\n", career::current(cs), cs.feats,
+             career::totalStars(cs), simT);
+      if (career::current(cs) < 4) { printf("FAIL: 4 rivals are not beatable in the career\n"); fails++; }
     }
     career::leave(game);
     game.toTitle();

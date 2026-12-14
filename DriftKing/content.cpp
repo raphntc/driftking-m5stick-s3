@@ -315,7 +315,7 @@ static const PropRule FEST_PROPS[] = {
   {PROP_CONE, 3, 1, 0, 2, 2},
   {PROP_KIOSK, 23, 15, 1, 60, 20},
 };
-static const ZoneDef FEST_ZONES[] = {{298, 437, {500, 880, 1400}}, {552, 605, {180, 300, 480}}, {672, 810, {550, 950, 1500}}};
+static const ZoneDef FEST_ZONES[] = {{298, 437, {500, 800, 1200}}, {552, 605, {180, 280, 420}}, {672, 810, {500, 820, 1200}}};
 static const ClipDef FEST_CLIPS[] = {{185}, {315}, {360}, {415}, {575}, {650}, {690}, {760}};
 
 #define N(a) (uint8_t)(sizeof(a) / sizeof(a[0]))

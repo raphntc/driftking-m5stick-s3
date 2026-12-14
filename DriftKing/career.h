@@ -11,7 +11,22 @@
 
 class Game;
 
-enum CareerFormat : uint8_t { CF_RACE = 0, CF_DRIFT };  // who crosses first / who scores more
+// who crosses first / who scores more / the judge in a tandem (two heats,
+// roles swapped) / cat and mouse downhill / alone against the clock
+enum CareerFormat : uint8_t { CF_RACE = 0, CF_DRIFT, CF_TANDEM, CF_TOUGE, CF_TIME };
+
+// Feats (CARREIRA.md 2): goals with the face of a rival, asked before he
+// accepts the challenge. Kept as bits in the save.
+enum Feat : uint8_t {
+  FT_COMBO5K = 0,  // one combo of 5.000 points
+  FT_ZONE3,        // 3 stars in a drift zone
+  FT_PORTO_WIN,    // win a race in the Porto
+  FT_CLEAN_LAP,    // a race lap without touching the grass
+  FT_PROX10,       // 10 s glued to the leader in a tandem
+  FT_TRANS3,       // 3 transitions in one combo
+  FT_COUNT
+};
+extern const char* const FEAT_NAMES[FT_COUNT];
 
 struct CareerEvent {
   const char* name;
@@ -20,10 +35,10 @@ struct CareerEvent {
   uint8_t rivals;        // 0 = alone (drift attack: stars by points)
   uint8_t level;         // AI level 0..2
   uint8_t maxCls;        // class limit (CarClass), 255 = none
-  uint32_t goal[3];      // drift alone: points for 1, 2 and 3 stars
+  uint32_t goal[3];      // drift alone: points for 1, 2 and 3 stars; time attack: ms for 1, 2, 3 stars
 };
 
-struct RivalRound { uint8_t fmt; const char* track; };
+struct RivalRound { uint8_t fmt; const char* track; uint32_t target = 0; };  // target: time attack, ms to beat
 
 struct RivalDef {
   uint8_t no;            // place in the list (10 .. 1)
@@ -35,7 +50,8 @@ struct RivalDef {
   uint8_t nround;        // 2: best of 2 + decider, 3: best of 3
   uint32_t rep;          // REP to challenge
   uint8_t needWins;      // league events won to challenge
-  const char* need;      // the other feat, in words ("" = none)
+  const char* need;      // the feats, in words ("" = none)
+  uint16_t needFeats;    // the feats, bits of Feat
   const char* taunt;     // before the battle
   const char* respect;   // after you win
   const char* hint;      // after 3 defeats in a row
@@ -64,6 +80,7 @@ struct CareerSave {
   uint8_t prizeRival;
   uint8_t repBoost;         // events left with +20% REP (prize chip)
   uint8_t story;            // story cards seen: bit 0 opening, bit 1+i rival i
+  uint16_t feats;           // bit f = Feat done (C6: in what was padding, v1 saves read as 0)
   uint32_t rep, credits;
   uint32_t evWon;           // bit e = event e won at least once
   uint8_t evStars[32];      // best stars per event
@@ -98,6 +115,7 @@ int buyPaint(CareerSave& s, int model, const CarPaint& p);  // 0 ok, 1 no credit
 int leagueWins(const CareerSave& s, int rival);
 int totalStars(const CareerSave& s);
 bool canChallenge(const CareerSave& s, int rival);
+bool featsDone(const CareerSave& s, int rival);   // all the feats the rival asks
 bool eventAllows(int ev, const CareerSave& s, int model);  // class limit
 
 // ---- running an event
@@ -105,7 +123,11 @@ struct Outcome {
   bool won = false, first = false;   // won it / for the first time
   int place = 0, stars = 0;
   uint32_t points = 0, rep = 0, credits = 0;
+  uint16_t newFeats = 0;             // feats done for the first time in this run
 };
+// the feats a finished run did (from the game's run stats); adds them to the
+// save and returns the new ones
+uint16_t checkFeats(const Game& g, CareerSave& s, uint8_t fmt, const char* track);
 bool setupEvent(Game& g, const CareerSave& s, int ev, int model);
 Outcome finishEvent(Game& g, CareerSave& s, int ev);
 
@@ -115,7 +137,8 @@ struct Battle {
   uint8_t round = 0, you = 0, them = 0;
   int8_t res[3] = {-1, -1, -1};     // 1 you, 0 him
   bool done = false, won = false;
-  uint32_t youVal[3] = {}, himVal[3] = {};  // points, or time in ms (race)
+  uint32_t youVal[3] = {}, himVal[3] = {};  // points, time in ms (race, time attack), judge x10 (tandem), heats (touge)
+  uint16_t newFeats = 0;
 };
 bool setupRound(Game& g, const CareerSave& s, Battle& b, int model);
 void finishRound(Game& g, CareerSave& s, Battle& b);

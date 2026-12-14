@@ -119,7 +119,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.screenshot({ path: out + '/ctl_menu.png' });
   await p.locator('#s_home button[data-go=modes]').click();
   await p.waitForTimeout(200);
-  check(await p.locator('#l_md button').count() === 2, 'dois modos vindos do M5Stick (Drift e Corrida)');
+  check(await p.locator('#l_md button').count() === 3, 'tres modos vindos do M5Stick (Drift, Corrida e Tandem)');
   await p.locator('#l_md button').nth(0).click();
   await p.waitForTimeout(150);
   const dmaps = await p.locator('#l_tr button').count();
@@ -321,6 +321,31 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.locator('#c_gau button[data-v="1"]').click();
   await p.locator('#cfgok').click();
 
+  // duelo (Parte 11): tandem com o perseguidor, camada de tensao e resultado por baterias
+  await p.locator('#menub').click();
+  await p.locator('#s_home button[data-go=modes]').click();
+  await p.waitForTimeout(300);
+  await p.locator('#l_md button').nth(2).click();
+  await p.waitForTimeout(200);
+  check(await p.locator('#l_tr button').count() === 3, 'Tandem: os mapas de curvas');
+  await p.locator('#l_tr button').nth(0).click();
+  await p.waitForTimeout(200);
+  await p.locator('#race').click();
+  await p.waitForTimeout(700);
+  check(log().includes(',2,') && await p.evaluate(() => document.body.classList.contains('duel')), 'telemetria do duelo liga o painel');
+  check((await p.locator('#dul').innerText()).includes('PERSEGUIDOR') && (await p.evaluate(() => window.dkStatText('duv'))) === '72%', 'perseguidor com a proximidade');
+  check(await p.evaluate(() => window.dkTension()) > 0.5, 'camada de tensao sobe com a proximidade');
+  check((await p.locator('#res').innerText()).includes('VOCÊ VENCEU O DUELO'), 'resultado do duelo por baterias');
+  await p.screenshot({ path: out + '/ctl_duel.png' });
+  await p.locator('#menub').click();
+  await p.locator('#s_home button[data-go=modes]').click();
+  await p.waitForTimeout(300);
+  await p.locator('#l_md button').nth(0).click();
+  await p.waitForTimeout(150);
+  await p.locator('#l_tr button').nth(0).click();
+  await p.waitForTimeout(150);
+  while (await p.locator('#menu').isVisible()) await p.locator('#mback').click();
+
   // carreira (Parte 10): Lista dos Reis, liga, batalha, premio e garagem
   await p.locator('#menub').click();
   await p.locator('#s_home button[data-go=car]').click();
@@ -346,6 +371,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.locator('#kbody button[data-e="0"]').click();
   await p.waitForTimeout(400);
   check(log().includes('kev,0') && await p.locator('#kpop').isVisible() && (await p.locator('#kpopc').innerText()).includes('+150 REP'), 'evento: resultado com REP e creditos');
+  check((await p.locator('#kpopc').innerText()).includes('Feito: vencer uma corrida no Porto'), 'evento: feito novo no resultado');
   await p.locator('#kpopc button[data-a=ok]').click();
   await p.locator('#ktab button[data-v=lista]').click();
   await p.locator('#kbody button[data-r="0"]').click();
@@ -361,6 +387,13 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   check(log().includes('kprize,2') && (await p.locator('#kbody').innerText()).includes('VENCIDO'), 'premio escolhido e Duda vencido');
   check((await p.locator('#kpopc').innerText()).includes('Kenji'), 'proximo rei (Kenji) se apresenta');
   await p.locator('#kpopc button').click();
+  await p.locator('#kbody button[data-r="1"]').click();
+  await p.waitForTimeout(200);
+  {
+    const card = await p.locator('#kbody .kcard').innerText();
+    check(card.includes('✓ feito: 1 combo de 5.000 pontos') && card.includes('✗ feito: 3 estrelas numa zona de drift')
+      && card.includes('Tandem (Festival)') && card.includes('Contrarrelógio'), 'feitos do rival com ✓/✗ e rodadas de tandem, touge e contrarrelogio');
+  }
   await p.locator('#ktab button[data-v=gar]').click();
   await p.waitForTimeout(150);
   await p.locator('#kbody #kgcars button[data-v="2"]').click();

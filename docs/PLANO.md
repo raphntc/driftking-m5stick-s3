@@ -342,6 +342,30 @@ entregue em 2 metades (a e b) se ficar comprida.
   - temas dos rivais, vinhetas e camada de tensão no tandem e no touge (S6).
 - **Pronto quando:** 4 rivais vencíveis na carreira.
 - **Depende de:** 10.
+- **Feito:** `duel.cpp` com o **Tandem** (duas baterias com os papéis
+  trocados; o juiz dá nota de Linha, Ângulo e Estilo, e o perseguidor ganha
+  pela proximidade e por imitar o ângulo do líder) e o **Touge** no Monte Kiri
+  (gato e rato: o perseguidor ganha a diferença de tempo, e quem passa e segura
+  a frente leva 5 s). Empate pede "MAIS UMA" com mais duas baterias. A IA
+  persegue mantendo a distância, e o celular mostra LÍDER/PERSEGUIDOR com a
+  proximidade ou a diferença, e o resultado por bateria. **M6:** clutch kick
+  (tirar e pisar duas vezes no acelerador joga a traseira), iniciações
+  reconhecidas (embreagem, pêndulo, freio, power over: +0,5 no multiplicador),
+  um **trecho de terra** no Zigue‑Zague (marrom, sem faixa, poeira, menos
+  aderência) e a **neve** como novo clima (céu e chão brancos, flocos, aderência
+  de 55%). O mapa **Festival** é uma pista de gincana num estacionamento, com
+  arquibancadas cheias, tendas, fumaça colorida e uma torcida que pula e dispara
+  flashes num combo ×4, com som no M5 e no celular. Na carreira, **Mika (#9),
+  Barbosa (#8) e Iara (#7)** são jogáveis, cada um com uma liga de 4 eventos
+  (Drift Attack, tandem, touge, contrarrelógio e corridas) e **feitos** pedidos
+  antes do desafio (combo de 5.000, 3 estrelas numa zona, vencer no Porto, volta
+  sem grama, 10 s colado num tandem, 3 transições num combo). O save continua com
+  324 bytes: os feitos ocupam 2 bytes que eram enchimento, e um save da Parte 10
+  abre sem perder nada. **S6:** vinhetas de vitória e derrota no M5, um tema
+  curto para cada um dos 4 primeiros rivais na tela de desafio, e uma camada de
+  tensão no celular (zumbido grave e batida de coração que crescem com a
+  proximidade). No simulador, o piloto automático vence os 4 rivais em cerca de
+  55 minutos de corrida a partir de uma carreira nova. Falta jogar no aparelho.
 
 ### Parte 12 · Cidade viva → v0.13
 - **Objetivo:** a cidade ganhar vida.
@@ -455,7 +479,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 8 · Garagem de carros (falta aprovar o showroom e medir o FPS no aparelho)
 - [x] Parte 9 · Adversários (falta jogar no aparelho)
 - [x] Parte 10 · Carreira v1 (falta jogar no aparelho)
-- [ ] Parte 11 · Duelos
+- [x] Parte 11 · Duelos (falta jogar no aparelho)
 - [ ] Parte 12 · Cidade viva
 - [ ] Parte 13 · A Coroa (v1.0)
 - [ ] Parte 14 · Som e acabamento

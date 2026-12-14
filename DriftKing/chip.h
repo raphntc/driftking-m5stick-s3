@@ -14,7 +14,12 @@ struct ChipSong {
   bool loop;
 };
 
-enum ChipSongId { SONG_ATTRACT = 0, SONG_GO, SONG_BEST, SONG_RECORD, SONG_FINISH, SONG_COUNT };
+enum ChipSongId {
+  SONG_ATTRACT = 0, SONG_GO, SONG_BEST, SONG_RECORD, SONG_FINISH,
+  SONG_WIN, SONG_LOSE,  // duel / rival battle: won, lost (S6)
+  SONG_RIVAL0,          // the rivals' themes on the challenge screen: #10, #9, #8, #7
+  SONG_COUNT = SONG_RIVAL0 + 4
+};
 extern const ChipSong CHIP_SONGS[SONG_COUNT];
 
 class ChipPlayer {

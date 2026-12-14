@@ -21,7 +21,8 @@ CATALOG = {"t": "l", "tr": [["sol", "Por do Sol", "Entardecer", "horizonteroxo",
                             ["zigue", "Zigue-Zague", "Tarde na serra", "valetaturbo", 0],
                             ["kiri", "Monte Kiri", "Noite no Monte Kiri", "descidadekiri", 3],
                             ["garagem", "Garagem Espiral", "Garagem a noite", "neonnachuva", 0]],
-           "md": [["da", "Drift", 3, 0, [1, 3, 5, 6]], ["corrida", "Corrida", 3, 1, [0, 2, 4, 5]]],
+           "md": [["da", "Drift", 3, 0, [1, 3, 5, 6]], ["corrida", "Corrida", 3, 1, [0, 2, 4, 5]],
+                  ["tandem", "Tandem", 1, 0, [1, 3, 6], 1]],
            "car": [["proto", "Prototipo DK", "C", "ff680a", "0ad2ff", 0, [10, 10, 10, 10, 10, 10]],
                    ["pardal", "Pardal R", "D", "ece4e4", "1a1a20", 1, [8, 9, 11, 11, 10, 9]],
                    ["lince", "Lince S", "D", "d61c28", "f5f5f5", 0, [9, 9, 10, 10, 11, 10]],
@@ -65,10 +66,11 @@ MAP = {"t": "mm", "tk": 0, "p": sum([[125 + int(110 * math.cos(a / 24 * 6.283)),
 # carreira falsa: 2 rivais (Duda jogavel), 2 eventos, 1 carro
 CAREER = {"t": "k", "rep": 1000, "cr": 900, "car": 1, "cur": 0, "beat": 0, "prize": 0, "boost": 0, "story": 0,
           "stars": 5, "pc": [800, 1800, 3500], "ppc": 300, "msg": "", "open": "Dez reis mandam na noite.",
+          "fe": 1, "fn": ["1 combo de 5.000 pontos", "3 estrelas numa zona de drift", "vencer uma corrida no Porto"],
           "riv": [[10, "Duda", "agressivo", 2, "D", "Por do Sol", 1000, 3, 3, "", 1, 1,
                    [[0, "Por do Sol"], [1, "Orla"], [0, "Zigue-Zague"]], 0, 2],
                   [9, "Kenji", "preciso", 3, "S", "Monte Kiri", 3000, 0, 0, "vencer Duda", 0, 0,
-                   [[1, "Monte Kiri"], [1, "Monte Kiri"]], 0, 0]],
+                   [[2, "Festival"], [3, "Monte Kiri"], [4, "Por do Sol"]], 0, 0, 3]],
           "rc": {"taunt": "Volta pra garagem.", "story": "Duda nunca perdeu no Por do Sol.", "hint": "", "loss": 0},
           "ev": [["Racha do Por do Sol", 0, "Por do Sol", 3, "", 3, 1, [0, 0, 0]],
                  ["Drift Attack na Orla", 1, "Orla", 0, "", 2, 1, [12000, 20000, 32000]]],
@@ -88,7 +90,8 @@ async def handler(ws):
             await ws.send(json.dumps({"t": "s", "st": 2, "sc": 4321, "pd": 512, "m": 3, "sp": 137, "lap": 2,
                                       "laps": 3, "tm": 1000, "bl": 0, "hi": 9000, "dr": 1,
                                       "ps": 2 if RACE["on"] else 0, "pn": 6, "nt": 100,
-                                      "g": 3, "rp": 6200, "an": -38, "xy": [125 + int(110 * math.cos(i / 20)), 60 + int(55 * math.sin(i / 20)), 200, 100, 60, 30]}))
+                                      "g": 3, "rp": 6200, "an": -38,
+                                      "du": 1 if RACE.get("duel") else 0, "dl": 0, "hn": 1, "gs": 8, "px": 72, "xy": [125 + int(110 * math.cos(i / 20)), 60 + int(55 * math.sin(i / 20)), 200, 100, 60, 30]}))
             if i == 1:
                 await ws.send(json.dumps(MAP))
                 await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8, "sl": 0, "mu": 1}))
@@ -129,6 +132,7 @@ async def handler(ws):
                         CATALOG["pt"] = [c[3], c[4], c[5]]
                     CATALOG["sel"] = a
                     RACE["on"] = CATALOG["md"][a[1]][3] == 1
+                    RACE["duel"] = len(CATALOG["md"][a[1]]) > 5
                     await ws.send(json.dumps(CATALOG))
                 if m.startswith('pt,'):
                     a = m.split(',')
@@ -137,6 +141,9 @@ async def handler(ws):
                     await ws.send(json.dumps(CATALOG))
                 if m == 'start' and RACE["on"]:
                     await ws.send(json.dumps(RESULT))
+                if m == 'start' and RACE.get("duel"):
+                    await ws.send(json.dumps({"t": "du", "k": 1, "w": 1, "om": 0, "ty": 1230, "th": 1010,
+                                              "h": [[612, 480, 0, 70, 66, 58, 74, 0], [618, 530, 1, 72, 70, 61, 0, 0]]}))
                 if m.startswith('ai,'):
                     RACE["ai"] = [int(x) for x in m.split(',')[1:4]]
                     await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8, "sl": 0, "mu": 1, "hr": 0, "wx": 0,
@@ -170,7 +177,7 @@ async def handler(ws):
                     CAREER["msg"] = ""
                 if m.startswith('kev,'):
                     await ws.send(json.dumps({"t": "ko", "ev": int(m[4:]), "won": 1, "place": 1, "pts": 0, "stars": 3,
-                                              "rep": 150, "cr": 400, "first": 0}))
+                                              "rep": 150, "cr": 400, "first": 0, "ms": 61200, "nf": 4}))
                 if m.startswith('kbat,') or m == 'knext':
                     rnd = RACE.get("kb", 0)
                     res = [1, -1, -1] if rnd == 0 else [1, 1, -1]

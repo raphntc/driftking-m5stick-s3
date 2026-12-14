@@ -373,7 +373,7 @@ void Game::resetCar() {
 void Game::start() {
   if (topPending >= 0) enterInitials("DK ");
   resetCar();
-  spawnBots(duelKind ? 1 : (modeDef->race ? aiCount : driftRivals));
+  spawnBots(duelKind ? 1 : (modeDef->race ? (soloRaceOn ? 0 : aiCount) : driftRivals));
   if (duelKind) {  // the rival leads the first heat: you see his line first
     heatNo = heatsDone = duelWin = 0;
     oneMore = false;
@@ -403,6 +403,8 @@ void Game::start() {
   memset(medalsBest, 0, sizeof(medalsBest));
   memset(zoneStarsBest, 0, sizeof(zoneStarsBest));
   zonesHit = clipsHit = zoneLastStars = initsSeen = 0;
+  runSt = RunStats();
+  lapGrass = false;
   recN = 0;
   recT = 0;
   soloStars = -1;
@@ -1415,6 +1417,8 @@ void Game::scoring(float dt) {
       d.total = (uint32_t)((pendingScore + bonus * multiplier) * d.assist);
       lastBanked = d.total;
       totalScore += lastBanked;
+      if (lastBanked > runSt.bestBank) runSt.bestBank = lastBanked;
+      if (d.trans > runSt.maxTrans) runSt.maxTrans = (uint8_t)(d.trans > 255 ? 255 : d.trans);
       brk = d;
       breakShow = 1.6f;
       emit(EV_BANK);
@@ -1504,6 +1508,7 @@ void Game::lineMarkers(float dt, bool drifting, float pts) {
   zoneDone |= 1u << zoneActive;
   if (stars > zoneStarsBest[zoneActive]) zoneStarsBest[zoneActive] = stars;
   zoneLastStars = stars;
+  if (stars > runSt.bestZone) runSt.bestZone = (int8_t)stars;
   zoneLastPts = fail ? 0 : zonePts;
   zoneActive = -1;
   zonesHit++;
@@ -1696,6 +1701,7 @@ void Game::update(float dt, const Input& inRaw) {
     if (modeDef->race && pendingScore > pend0)  // drift fills the nitro
       rac[0].nitro = fminf(1, rac[0].nitro + (pendingScore - pend0) / 2500.0f);
     int n = track.n;
+    if (car.onGrass) lapGrass = true;
     if (car.seg > n * 2 / 5 && car.seg < n * 3 / 5) halfway = true;
     if (halfway && prevSeg > n * 9 / 10 && car.seg < n / 10) {
       float lt = raceTime - lapStart;
@@ -1706,6 +1712,8 @@ void Game::update(float dt, const Input& inRaw) {
       }
       lapStart = raceTime;
       halfway = false;
+      if (!lapGrass && runSt.cleanLaps < 255) runSt.cleanLaps++;
+      lapGrass = false;
       if (lapNo >= laps()) {
         if (duelKind) {  // a duel heat ends when both are over the line (duelStep)
           if (rac[0].finish == 0) rac[0].finish = time;
