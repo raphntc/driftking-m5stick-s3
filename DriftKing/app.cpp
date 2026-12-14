@@ -669,7 +669,7 @@ static int jstr(char* b, size_t n, const char* s) {
 }
 
 static void sendCareer(const char* msg = "") {
-  static char buf[10240];
+  static char buf[14336];  // 40 events, 10 rivals, 14 feats, the garage
   const int N = sizeof buf;
   int cur = career::current(cs);
   int n = snprintf(buf, N, "{\"t\":\"k\",\"rep\":%lu,\"cr\":%lu,\"car\":%d,\"cur\":%d,\"beat\":%u,\"prize\":%d,\"boost\":%d,"
@@ -679,6 +679,8 @@ static void sendCareer(const char* msg = "") {
   n += jstr(buf + n, N - n, msg);
   n += snprintf(buf + n, N - n, ",\"open\":");
   n += jstr(buf + n, N - n, CAREER_OPENING);
+  n += snprintf(buf + n, N - n, ",\"end\":");
+  n += jstr(buf + n, N - n, CAREER_ENDING);
   // feitos: nomes e os ja cumpridos (bits)
   n += snprintf(buf + n, N - n, ",\"fe\":%lu,\"fn\":[", (unsigned long)cs.feats);
   for (int f = 0; f < FT_COUNT; f++) {
@@ -771,7 +773,7 @@ static void showRival(int r) {
            TRACKS[career::findTrack(d.home)].name);
   if (game.state() == ST_FINISH) game.toTitle();
   game.showChallenge(m, p, chTop, d.name, chSub, d.taunt);
-  if (r < 4) jingle(SONG_RIVAL0 + r);  // o tema do rival (S6)
+  if (r < NUM_RIVALS && r < 10) jingle(SONG_RIVAL0 + r);  // o tema do rival (S6); O Rei: a Coroa
 }
 
 // sai da carreira: volta o carro, a pintura e os rivais do jogo livre
@@ -868,6 +870,7 @@ static void careerFinish() {
     battle.mastery = 0;
     sendCareer();
     if (battle.done && battle.won) revealAt = millis() + 4500;
+    if (battle.done && battle.won && battle.rival == NUM_RIVALS - 1) jingle(SONG_CROWN);  // a coroa e sua
   }
 }
 

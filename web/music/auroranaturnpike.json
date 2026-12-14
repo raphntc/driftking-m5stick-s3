@@ -1,0 +1,42 @@
+{
+  "id": "auroranaturnpike",
+  "name": "Aurora na Turnpike",
+  "style": "eurobeat (touge, Turnpike e serras)",
+  "bpm": 158,
+  "swing": 0,
+  "ch": [
+    {"i": "kick", "v": 0.9, "p": {"a": "x . . . x . . . x . . . x . . ."}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "clap", "v": 0.5, "p": {"a": ". . . . x . . . . . . . x . . ."}, "o": "_ _ a a a a a a a a a a a a a a"},
+    {"i": "hat", "L": 2, "v": 0.15, "p": {"a": ". . x . . . x . . . x . . . x .", "r": ". . x . . . x . . . x . x x x x"}, "o": "a a a r a a a r a a a r a a a r"},
+    {"i": "bass", "w": "sawtooth", "v": 0.55, "p": {
+      "e": "E2 . E3 . E2 . E3 . E2 . E3 . E2 . E3 .",
+      "c": "C2 . C3 . C2 . C3 . C2 . C3 . C2 . C3 .",
+      "d": "D2 . D3 . D2 . D3 . D2 . D3 . D2 . D3 .",
+      "b": "B1 . B2 . B1 . B2 . B1 . B2 . D#2 . B2 ."},
+      "o": "e c d b e c d b e c d b e c d b"},
+    {"i": "pad", "v": 0.15, "p": {
+      "e": "E3+G3+B3 - - - - - - - - - - - - - - -",
+      "c": "C3+E3+G3 - - - - - - - - - - - - - - -",
+      "d": "D3+F#3+A3 - - - - - - - - - - - - - - -",
+      "b": "B2+D#3+F#3 - - - - - - - - - - - - - - -"},
+      "o": "_ _ _ _ e c d b e c d b e c d b"},
+    {"i": "brass", "L": 2, "v": 0.2, "p": {
+      "e": "E4+G4+B4 . . E4+G4+B4 . . E4+G4+B4 - . . . . . . . .",
+      "c": "E4+G4+C5 . . E4+G4+C5 . . E4+G4+C5 - . . . . . . . .",
+      "d": "F#4+A4+D5 . . F#4+A4+D5 . . F#4+A4+D5 - . . . . . . . .",
+      "b": "F#4+B4+D#5 . . F#4+B4+D#5 . . F#4+B4+D#5 - . . . . F#4+B4+D#5 - . ."},
+      "o": "_ _ _ _ e c d b e c d b e c d b"},
+    {"i": "lead", "L": 3, "w": "square", "v": 0.1, "p": {
+      "1": "B5 - A5 - G5 - F#5 - E5 - - - G5 - B5 -",
+      "2": "C6 - B5 - A5 - G5 - E5 - - - G5 - C6 -",
+      "3": "D6 - C6 - B5 - A5 - F#5 - - - A5 - D6 -",
+      "4": "D#6 - - - B5 - - - F#5 - - - D#5 - - -"},
+      "o": "_ _ _ _ 1 2 3 4 _ _ _ _ 1 2 3 4"},
+    {"i": "arp", "L": 4, "v": 0.07, "p": {
+      "e": "E5 G5 B5 E6 B5 G5 E5 G5 B5 E6 B5 G5 E5 G5 B5 G5",
+      "c": "C5 E5 G5 C6 G5 E5 C5 E5 G5 C6 G5 E5 C5 E5 G5 E5",
+      "d": "D5 F#5 A5 D6 A5 F#5 D5 F#5 A5 D6 A5 F#5 D5 F#5 A5 F#5",
+      "b": "B4 D#5 F#5 B5 F#5 D#5 B4 D#5 F#5 B5 F#5 D#5 B4 D#5 F#5 D#5"},
+      "o": "e c d b e c d b e c d b e c d b"}
+  ]
+}

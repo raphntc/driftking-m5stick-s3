@@ -1,0 +1,42 @@
+{
+  "id": "lagodecristal",
+  "name": "Lago de Cristal",
+  "style": "synthwave gelada (drift, Lago Congelado)",
+  "bpm": 112,
+  "swing": 0,
+  "ch": [
+    {"i": "kick", "v": 0.85, "p": {"a": "x . . . . . . . x . . . . . . .", "f": "x . . . . . . . x . . . x . x ."}, "o": "a a a f a a a f a a a f a a a f"},
+    {"i": "snare", "v": 0.4, "p": {"a": ". . . . x . . . . . . . x . . ."}, "o": "_ _ a a a a a a a a a a a a a a"},
+    {"i": "hat", "L": 2, "v": 0.08, "p": {"a": ". . x . . . x . . . x . . . x ."}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "bass", "w": "triangle", "v": 0.5, "p": {
+      "a": "A1 . A2 . A1 . A2 . A1 . A2 . A1 . A2 .",
+      "f": "F1 . F2 . F1 . F2 . F1 . F2 . F1 . F2 .",
+      "c": "C2 . C3 . C2 . C3 . C2 . C3 . C2 . C3 .",
+      "g": "G1 . G2 . G1 . G2 . G1 . G2 . E1 . E2 ."},
+      "o": "a f c g a f c g a f c g a f c g"},
+    {"i": "pad", "v": 0.14, "p": {
+      "a": "A3+C4+E4 - - - - - - - - - - - - - - -",
+      "f": "F3+A3+C4 - - - - - - - - - - - - - - -",
+      "c": "G3+C4+E4 - - - - - - - - - - - - - - -",
+      "g": "G3+B3+D4 - - - - - - - - E3+G#3+B3 - - - - - -"},
+      "o": "a f c g a f c g a f c g a f c g"},
+    {"i": "keys", "L": 2, "v": 0.12, "p": {
+      "a": "E5 . . A5 . . C6 . . A5 . . E5 . . .",
+      "f": "F5 . . A5 . . C6 . . A5 . . F5 . . .",
+      "c": "E5 . . G5 . . C6 . . G5 . . E5 . . .",
+      "g": "D5 . . G5 . . B5 . . G5 . . E5 . G#5 ."},
+      "o": "_ _ _ _ a f c g a f c g a f c g"},
+    {"i": "arp", "L": 3, "v": 0.06, "p": {
+      "a": "A5 E5 C5 E5 A5 E5 C5 E5 A5 E5 C5 E5 A5 E5 C6 E5",
+      "f": "A5 F5 C5 F5 A5 F5 C5 F5 A5 F5 C5 F5 A5 F5 C6 F5",
+      "c": "G5 E5 C5 E5 G5 E5 C5 E5 G5 E5 C5 E5 G5 E5 C6 E5",
+      "g": "G5 D5 B4 D5 G5 D5 B4 D5 G#5 E5 B4 E5 G#5 E5 B5 E5"},
+      "o": "a f c g a f c g a f c g a f c g"},
+    {"i": "lead", "L": 4, "w": "sine", "v": 0.1, "p": {
+      "1": "E5 - - - - - D5 - C5 - - - B4 - - -",
+      "2": "C5 - - - - - D5 - E5 - - - F5 - - -",
+      "3": "G5 - - - - - E5 - C5 - - - D5 - E5 -",
+      "4": "D5 - - - - - - - B4 - - - G#4 - - -"},
+      "o": "_ _ _ _ 1 2 3 4 _ _ _ _ 1 2 3 4"}
+  ]
+}

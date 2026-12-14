@@ -166,6 +166,9 @@ async def handler(ws):
                     await ws.send(json.dumps(cfg))
                 if m == 'kget':
                     await ws.send(json.dumps(CAREER))
+                if m == 'kendtest':  # teste: a carreira terminada (O Rei vencido)
+                    CAREER.update({"cur": 10, "beat": 1023, "story": 2047, "rc": {}, "end": "A coroa e sua."})
+                    await ws.send(json.dumps(CAREER))
                 if m.startswith('kstory,'):
                     CAREER["story"] |= 1 << int(m[7:])
                 if m.startswith('kpart,'):

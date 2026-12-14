@@ -410,6 +410,24 @@ entregue em 2 metades (a e b) se ficar comprida.
 - **Pronto quando:** o "jogador bot" do simulador termina a carreira inteira, sem
   muro de progressão, e você vence O Rei.
 - **Depende de:** 11 e 12.
+- **Feito:** **M10:** a **Batalha de Pressão** (duas baterias, uma barra que
+  cai para quem fica para trás, mais rápido se o da frente está de lado;
+  batida, grama e rodada tiram um pedaço, e zerou perdeu) e a **maestria** de
+  cada carro (5 níveis por XP: esterço, potência, combo começando em ×1,5 e
+  nitro mais longo). O save da carreira foi para a versão 2 (400 bytes) e
+  converte o antigo. **Mapas:** Canavial (terra), Pátio de Trem (com trem),
+  Aeroporto, Deserto (a areia não corta o combo), Lago Congelado (gelo com
+  metade da aderência), Iroha Duplo, Turnpike, Sete Curvas (Sprint A→B) e
+  Passo Velho, com 9 objetos novos. **C7:** os rivais #6 a #1 e O Rei, com
+  ligas de 4 eventos, batalhas de corrida, drift, tandem, touge e pressão, e 8
+  feitos novos (juiz, clips seguidos, nitro, drift longo, Monte Kiri, classe
+  A, Lago e pressão); o cartão final **O NOVO REI**. **S5/S6:** quatro faixas
+  novas no celular (Poeira Vermelha, Trilho de Ferro, Lago de Cristal e Aurora
+  na Turnpike), os temas de Theo, Nina, Kenji, Orca e Rex e o tema **"Coroa"**
+  no M5Stick. No simulador, o bot joga a carreira inteira do Pardal R até O
+  Rei, vencendo cada rival na primeira tentativa, em 188 minutos de corrida
+  (nenhum rival passa de 37). Os testes de nível da IA agora passam por todos
+  os mapas nos três níveis.
 
 ---
 
@@ -501,7 +519,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 10 · Carreira v1 (falta jogar no aparelho)
 - [x] Parte 11 · Duelos (falta jogar no aparelho)
 - [x] Parte 12 · Cidade viva (falta medir o FPS no aparelho)
-- [ ] Parte 13 · A Coroa (v1.0)
+- [x] Parte 13 · A Coroa (v1.0)
 - [ ] Parte 14 · Som e acabamento
 - [ ] Parte 15 · Extras
 - [ ] Parte 16 · Vitrine do projeto (README completo, banners e trailer)

@@ -396,6 +396,21 @@ vermelho do Centro em drift vale +600 × mult, e cruzar a cancela do trem no
 último segundo, +1.000 × mult. O detalhamento do combo no celular mostra os
 raspões.
 
+**Como ficou M10 (Parte 13, v1.0):** a **Batalha de Pressão** é um duelo de
+2 baterias (líder e perseguidor trocam). Cada carro tem uma barra de 100%. Quem
+fica atrás (por mais de um comprimento de segmento) perde `1 + distância/50` %
+por segundo, ×1,5 se o da frente estiver em drift. Uma batida (velocidade cai
+mais de 25 de uma vez) tira 12%, entrar na grama 10% e rodar 15%. Ficar mais
+de 400 px atrás zera a barra. A bateria acaba quando uma barra zera ou na
+chegada. O resultado é a soma das barras que sobraram, e uma diferença menor
+que 5 pede **MAIS UMA!** O celular mostra as duas barras e a tensão sobe com a
+sua. A **maestria** dá XP a cada carro (pontos de estilo / 100) em 5 níveis
+(0, 60, 160, 320 e 560 XP): nível 2 esterça 4% mais, nível 3 tem 3% mais
+potência (sem mudar a classe), nível 4 começa o combo em ×1,5 e nível 5 tem um
+nitro que dura 30% a mais. A garagem do celular mostra o nível, as estrelas,
+o XP e o próximo bônus. O save da carreira passou para a versão 2 (400 bytes),
+e um save da versão 1 é convertido quando carrega.
+
 ### Como testar cada entrega
 
 O simulador (`./sim/run.sh`) ganha testes de mecânica:

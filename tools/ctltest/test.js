@@ -191,7 +191,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   check(log().includes('pm,1'), 'avisa o M5Stick que o celular toca a musica');
 
   // Parte 6: faixas de phonk, musica do mapa, camadas pelo combo, fita parando
-  for (const id of ['orlaproibida', 'conteiner808']) {
+  for (const id of ['orlaproibida', 'conteiner808', 'poeiravermelha', 'trilhodeferro', 'lagodecristal', 'auroranaturnpike']) {
     const r = await p.evaluate(async id => { const s = await window.dkMusic.load(id); return s.bars + ' ' + s.ch.length; }, id);
     check(r.startsWith('16 '), 'faixa de phonk ' + id + ': ' + r);
   }
@@ -415,6 +415,15 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.waitForTimeout(200);
   check(log().includes('kpaint,1,1e4096,1a1a20,1') && log().includes('kcar,1'), 'pintura e USAR NA CARREIRA');
   await p.screenshot({ path: out + '/ctl_career_gar.png' });
+  // Parte 13: O Rei vencido -> o cartao do final (bit 11 da historia)
+  await p.locator('#ktab button[data-v=lista]').click();
+  await p.evaluate(() => window.dkSend('kendtest'));
+  await p.waitForTimeout(400);
+  check(await p.locator('#kpop').isVisible() && (await p.locator('#kpopc').innerText()).includes('O NOVO REI'), 'final da carreira: O NOVO REI');
+  await p.screenshot({ path: out + '/ctl_career_fim.png' });
+  await p.locator('#kpopc button').click();
+  await p.waitForTimeout(250);
+  check(log().includes('kstory,11') && !(await p.locator('#kpop').isVisible()), 'final visto (kstory,11)');
   while (await p.locator('#menu').isVisible()) await p.locator('#mback').click();
 
   // tema Grade Synthwave + CRT

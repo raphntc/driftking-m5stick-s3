@@ -1,0 +1,31 @@
+{
+  "id": "poeiravermelha",
+  "name": "Poeira Vermelha",
+  "style": "phonk brasileiro (corrida, Interior)",
+  "bpm": 130,
+  "swing": 0.08,
+  "ch": [
+    {"i": "kick", "v": 0.95, "p": {"a": "x . . x . . x . . . x . . x . .", "f": "x . . x . . x . x . x . x x x x"}, "o": "a a a f a a a f a a a f a a a f"},
+    {"i": "snare", "v": 0.45, "p": {"a": ". . . . x . . . . . . . x . . ."}, "o": "_ _ a a a a a a a a a a a a a a"},
+    {"i": "rim", "L": 2, "v": 0.3, "p": {"a": ". . x . . x . . x . . x . x . ."}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "hat", "L": 2, "v": 0.1, "p": {"a": "x x . x x x . x x x . x x x . x"}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "b808", "v": 0.6, "p": {
+      "d": "D1 - - - - - D2 - - - D1 - - - - -",
+      "f": "F1 - - - - - F2 - - - F1 - - - - -",
+      "g": "G1 - - - - - G2 - - - G1 - - - A1 -",
+      "c": "C2 - - - - - C1 - - - C2 - A#1 - A1 -"},
+      "o": "d f g c d f g c d f g c d f g c"},
+    {"i": "cowbell", "L": 3, "v": 0.26, "p": {
+      "d": "D5 . . F5 . . A5 . . G5 . . F5 . D5 .",
+      "f": "F5 . . A5 . . C6 . . A5 . . G5 . F5 .",
+      "g": "G5 . . A#5 . . D6 . . C6 . . A#5 . G5 .",
+      "c": "C6 . . A5 . . G5 . . F5 . . E5 . C5 ."},
+      "o": "_ _ _ _ d f g c d f g c d f g c"},
+    {"i": "lead", "L": 4, "w": "square", "v": 0.08, "p": {
+      "1": "A4 - - - G4 - F4 - - - E4 - D4 - - -",
+      "2": "F4 - - - G4 - A4 - - - C5 - A4 - - -",
+      "3": "D5 - - - C5 - A#4 - - - A4 - G4 - - -",
+      "4": "A4 - - - - - - - E4 - - - C#4 - - -"},
+      "o": "_ _ _ _ 1 2 3 4 _ _ _ _ 1 2 3 4"}
+  ]
+}

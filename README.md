@@ -62,9 +62,12 @@
   drift. Dá para usar **sua trilha** (um arquivo do celular) com o mesmo filtro.
   O M5Stick toca chiptune no modo atração e vinhetas na largada, na volta mais
   rápida, no recorde, na vitória e na derrota de um duelo, e cada rival tem um
-  tema curto na tela de desafio. No duelo, o celular soma uma **camada de
+  tema curto na tela de desafio (o do Rei é a fanfarra **"Coroa"**, que toca
+  de novo quando você o vence). Cada região tem as suas faixas no celular:
+  phonk brasileiro no Interior, phonk industrial no Pátio e no Aeroporto,
+  synthwave gelada no Lago e eurobeat nos touges. No duelo, o celular soma uma **camada de
   tensão** (zumbido grave e coração) que cresce quando os carros se colam.
-- 🗺️ **11 mapas cheios de curva** (16 a 28 por volta, com S, grampos e
+- 🗺️ **20 mapas cheios de curva** (16 a 28 por volta, com S, grampos e
   chicanes): Pôr do Sol, **Orla** (praia, coqueiros, quiosques e prédios),
   **Porto** (contêineres, guindastes e navio), **Grade Neon** (synthwave com
   grade no chão) e três com **subidas e descidas**: **Zigue‑Zague** (serra com
@@ -76,7 +79,14 @@
   silhuetas que acompanham a curva. Na cidade: o **Centro** (quarteirões com
   esquinas de 90°, semáforos e um atalho pelo meio do quarteirão), o
   **Elevado** (via expressa que passa por cima de si mesma) e a **Cidade
-  Neon** (avenidas apertadas à noite).
+  Neon** (avenidas apertadas à noite). No **Interior**: o **Canavial** (estrada
+  de terra entre a cana), o **Pátio de Trem** (vagões, contêineres e um trem
+  que cruza a pista), o **Aeroporto** (pista larga entre hangares), o
+  **Deserto** (cânion com cactos; a areia desliza mas não corta o combo) e o
+  **Lago Congelado** (gelo com metade da aderência). E mais quatro touges:
+  **Iroha Duplo** (outono, 7 grampos com medalha), **Turnpike** (curvas
+  rápidas ao amanhecer), **Sete Curvas** (sete grampos, do ponto A ao B) e
+  **Passo Velho** (estreito, entre bambus e lanternas).
 - 🚕 **Cidade viva**: **trânsito** com seta, freio e sinal vermelho; raspar
   num carro em drift dá bônus, e 3 raspões fazem a **costura**. **Eventos
   vivos**: o trem fecha a cancela no Centro (passe no último segundo), a ponte
@@ -106,7 +116,8 @@
   duas baterias contra um rival trocando de líder e perseguidor, com um juiz que
   dá nota de linha, ângulo e estilo (e proximidade para quem persegue); e
   **Touge**, gato e rato na descida do Monte Kiri, em que o perseguidor ganha a
-  diferença e quem ultrapassa leva vantagem; **Hora do Rush**, Drift
+  diferença e quem ultrapassa leva vantagem; **Pressão**, duas baterias com
+  uma barra que cai para quem fica para trás (zerou, perdeu); **Hora do Rush**, Drift
   Attack no meio do trânsito; e **Sprint A→B**, do ponto A ao ponto B do
   Centro, com atalho.
 - 🦶 **Iniciações**: clutch kick (tire e pise de novo no acelerador), pêndulo,
@@ -127,10 +138,13 @@
   rival numa batalha de 3 rodadas (corrida, drift e desempate) e, vencendo,
   **o carro dele é seu**. Na garagem da carreira dá para comprar peças (motor,
   turbo, pneus, suspensão, esterço e diferencial) que sobem o índice do carro
-  até o limite da classe, e trocar a pintura. Hoje 4 rivais estão prontos: #10
-  Duda, #9 Mika (drift e tandem), #8 Barbosa (corrida e contrarrelógio) e #7
-  Iara (tandem), cada um com sua liga e com **feitos** que ele pede antes de
-  aceitar o desafio. O progresso fica salvo no M5Stick.
+  até o limite da classe, e trocar a pintura. Os **dez rivais** estão prontos,
+  do #10 Duda até **O Rei**: cada um com sua liga de 4 eventos, sua batalha
+  (corrida, drift, tandem, touge, contrarrelógio e pressão) e os **feitos** que
+  ele pede antes de aceitar o desafio (nota de juiz 70, 5 clips seguidos,
+  vencer com nitro, drift de 300 m, 3 vitórias com carro classe A…). O Rei
+  pede todos os rivais vencidos e 30 estrelas. Cada carro ganha **maestria**
+  (5 níveis) conforme você pontua com ele. O progresso fica salvo no M5Stick.
 - ⏱️ **Painel do carro no celular**: conta‑giros com a marcha, ângulo do drift
   e mini‑mapa com você e os rivais.
 - 👻 **Drift sozinho com fantasma**: o melhor percurso do mapa corre junto com
@@ -393,7 +407,11 @@ cada nível fica 3–8% mais rápido que o anterior. Na cidade, a Hora do Rush
 roda em 4 mapas (a Orla com trânsito custa no máximo 1,6× o Pôr do Sol, e o
 placar se repete igual), o Elevado é desenhado sem nenhum quadro com erro na
 pista, o Sprint termina no ponto B e o atalho economiza tempo, e nos eventos
-vivos ninguém fica dentro de uma via fechada. O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
+vivos ninguém fica dentro de uma via fechada (o trem do Pátio também). Na
+carreira, o bot parte do Pardal R e joga **a carreira inteira**: as dez ligas,
+os feitos e as dez batalhas, até vencer O Rei, sempre com o melhor carro da
+garagem que o evento permite e sem nenhum rival passando de 45 minutos de
+corrida. O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
 lado, em 3/4 com faróis abertos, de trás freando, de cima e nos 3 níveis de
 detalhe.
 

@@ -24,6 +24,14 @@ enum Feat : uint8_t {
   FT_CLEAN_LAP,    // a race lap without touching the grass
   FT_PROX10,       // 10 s glued to the leader in a tandem
   FT_TRANS3,       // 3 transitions in one combo
+  FT_JUDGE70,      // C7: a judge's note of 70 in a tandem
+  FT_CLIP5,        // 5 clipping points in a row
+  FT_NITRO3,       // win a race lighting the nitro 3 times
+  FT_DRIFT300,     // one drift of 300 m
+  FT_KIRI16K,      // 16.000 points in a descent of the Monte Kiri
+  FT_CLASSA3,      // win 3 races with a class A car
+  FT_ICE_X45,      // a x4.5 combo on the Lago Congelado
+  FT_PRESS50,      // win a pressure battle without losing half the bar
   FT_COUNT
 };
 extern const char* const FEAT_NAMES[FT_COUNT];
@@ -60,7 +68,8 @@ struct RivalDef {
   float pace, mistake, aggr;           // race AI
   float driftSkill, driftThr;          // drift AI: how clean he links drifts, how hard he pushes
   uint8_t firstEvent, nEvents;         // his league (index into CAREER_EVENTS)
-  bool playable;                       // battle formats ready (tandem, judge... come later)
+  bool playable;                       // battle formats ready
+  uint8_t needStars;                   // stars of the whole career to challenge (O Rei)
 };
 
 extern const RivalDef RIVALS[];          // index 0 = #10 (the first one)
@@ -69,6 +78,7 @@ extern const CareerEvent CAREER_EVENTS[];
 extern const int NUM_CAREER_EVENTS;
 extern const char* const PART_NAMES[6];
 extern const char* const CAREER_OPENING;  // story card of a new career
+extern const char* const CAREER_ENDING;   // story card after O Rei
 
 // what is saved (Preferences, key "cr2"; a "cr1" save of version 1 is
 // converted when it is loaded, see career::upgrade)
@@ -81,8 +91,8 @@ struct CareerSave {
   uint8_t prize;            // 1 = a prize chip to choose
   uint8_t prizeRival;
   uint8_t repBoost;         // events left with +20% REP (prize chip)
-  uint8_t story;            // story cards seen: bit 0 opening, bit 1+i rival i (bit 7: the ending)
-  uint16_t storyHi;         // story cards seen, rivals 7..9 (bit 0 = rival 7)
+  uint8_t story;            // story cards seen: bit 0 opening, bit 1+i rival i (rivals 0..6)
+  uint16_t storyHi;         // story cards seen, rivals 7..9 (bits 0..2), the ending (bit 3)
   uint32_t feats;           // bit f = Feat done
   uint32_t rep, credits;
   uint32_t evWon[2];        // bit e = event e won at least once
@@ -91,7 +101,8 @@ struct CareerSave {
   uint8_t parts[16][6];     // part level 0..3 per car
   CarPaint paint[16];       // paint per car
   uint16_t xp[16];          // M10: mastery of each car (style points / 100)
-  uint8_t pad[4];
+  uint8_t aWins;            // C7: races won with a class A car
+  uint8_t pad[3];
 };
 
 namespace career {

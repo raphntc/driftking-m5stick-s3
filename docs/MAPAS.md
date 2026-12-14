@@ -107,6 +107,31 @@ mas os nomes, as curvas e o cenário são nossos.
 
 ---
 
+### Como ficaram o Interior e os touges (Parte 13, v1.0)
+
+Nove mapas novos, cada um com o seu tema de céu e luz, objetos próprios e a
+sua faixa no celular:
+
+| Mapa | Como é | Detalhe |
+|---|---|---|
+| **Canavial** | estrada de terra entre paredes de cana, à tarde | a pista inteira é terra (pouca aderência, poeira) |
+| **Pátio de Trem** | pátio de manobras ao anoitecer, vagões e contêineres | 9 postes de luz e um **trem** que cruza a pista (evento vivo) |
+| **Aeroporto** | pista larga (46 px) entre hangares, cones de gincana | o mapa mais largo: drifts longos em alta |
+| **Deserto** | cânion com rochas e cactos, retas até o horizonte | a **areia** fora da pista desliza mas não corta o combo (e freia menos) |
+| **Lago Congelado** | um oval de gelo à noite, cercado de pinheiros | **gelo**: metade da aderência; drifts lentos e longos |
+| **Iroha Duplo** | descida de outono com bordos vermelhos e amarelos | 7 grampos com medalha e placa |
+| **Turnpike** | serra aberta ao amanhecer, curvas rápidas e longas | o touge mais rápido, com relevo |
+| **Sete Curvas** | sete grampos seguidos, floresta de cedros | Sprint A→B (chegada em 68% da volta), 7 grampos com medalha |
+| **Passo Velho** | estrada estreita (20 px) de bambu e lanternas ao anoitecer | as lanternas acendem à noite; a pista mais estreita do jogo |
+
+Objetos novos (sprites e caixas de colisão): cana, hangar, rocha (mesa),
+cacto, pinheiro, bordo (vermelho e amarelo), bambu, lanterna e vagão. O
+`TrackDef` ganhou `grip` (aderência em %, o gelo usa 50) e `sandOff` (a areia
+do Deserto). No simulador, o piloto automático termina os nove, faz combos em
+todos, e o mais pesado (Iroha Duplo) custa 1,37× o Pôr do Sol para desenhar.
+As pistas foram desenhadas com um polígono de cantos arredondados e um teste
+de que nenhum trecho encosta em outro (`check` do construtor de pistas).
+
 ## 2. Trânsito
 
 ### Como funciona
@@ -259,7 +284,7 @@ struct TrackDef {
 | Porto Brasa | #10 Duda (Orla), #8 Barbosa (Porto), #6 Theo (Centro), #1 O Rei (Cidade Neon) |
 | Serra | #7 Iara (Zigue‑Zague) |
 | Touge | #4 Kenji (Monte Kiri, batalha de touge na descida); Iroha Duplo, Turnpike, Sete Curvas e Passo Velho liberados ao vencer o Kenji |
-| Interior | #5 Nina (Deserto), #3 Tom (Aeroporto), #2 Rex (Lago Congelado) |
+| Interior | #5 Nina (Deserto), #3 Tom (Porto, Pátio e Aeroporto), #2 Rex (Lago Congelado) — na Parte 13 as ligas desses rivais correm nos mapas do Interior e nos touges novos |
 | Fora do comum | #9 Mika (Festival); Pista do Dia e Sua Rua no pós‑jogo |
 
 Vencer o rival de uma região libera o mapa seguinte dela. O Quarto Gigante e a

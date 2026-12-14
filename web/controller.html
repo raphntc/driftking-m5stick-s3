@@ -747,7 +747,7 @@ const menu=(()=>{
   function initials(pos){$('inipos').textContent=pos;open('ini');renderIni();}
   return {open,back,close,initials,isOpen:()=>$('menu').classList.contains('show'),set cfgFrom(v){cfgFrom=v;},get cfgFrom(){return cfgFrom;}};
 })();
-window.dkMenu=menu;window.dkHud=m=>{lastTel=m;hud(m);};
+window.dkSend=s=>send(s);window.dkMenu=menu;window.dkHud=m=>{lastTel=m;hud(m);};
 $('mback').onclick=()=>menu.back();
 function item(list,i,title,sub,on,cb){const b=document.createElement('button');b.className='mb'+(on?' sel':'');
   b.innerHTML=title+'<small>'+sub+'</small>';b.onclick=()=>{blip(880);cb(i);};list.appendChild(b);}
@@ -883,7 +883,8 @@ const career=(()=>{
     $('ktab').querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v===tab));
     $('kbody').innerHTML=tab==='lista'?lista():tab==='liga'?liga():gar();
     if(!(K.story&1))pop('<h4>A LISTA DOS REIS</h4><div>'+esc(K.open)+'</div><button class="mb go" data-a="story0">BORA</button>');
-    else if(tab==='lista'&&K.cur<10&&K.rc.story&&!(K.story>>(1+K.cur)&1))pop('<h4>#'+K.riv[K.cur][0]+' '+esc(K.riv[K.cur][1])+'</h4><div>'+esc(K.rc.story)+'</div><div class="q">“'+esc(K.rc.taunt)+'”</div><button class="mb go" data-a="story'+(1+K.cur)+'">VAMOS VER</button>');}
+    else if(tab==='lista'&&K.cur<10&&K.rc.story&&!(K.story>>(1+K.cur)&1))pop('<h4>#'+K.riv[K.cur][0]+' '+esc(K.riv[K.cur][1])+'</h4><div>'+esc(K.rc.story)+'</div><div class="q">“'+esc(K.rc.taunt)+'”</div><button class="mb go" data-a="story'+(1+K.cur)+'">VAMOS VER</button>');
+    else if(K.cur>=10&&K.end&&!(K.story>>11&1))pop('<h4>👑 O NOVO REI</h4><div>'+esc(K.end)+'</div><button class="mb go" data-a="story11">A COROA É MINHA</button>');}
   $('ktab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);tab=b.dataset.v;render();});
   $('kbody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);const d=b.dataset;
     if(d.r!==undefined){selR=+d.r===selR?-1:+d.r;if(selR>=0)send('kview,'+selR);render();}

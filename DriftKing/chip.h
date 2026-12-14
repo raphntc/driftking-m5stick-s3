@@ -17,8 +17,9 @@ struct ChipSong {
 enum ChipSongId {
   SONG_ATTRACT = 0, SONG_GO, SONG_BEST, SONG_RECORD, SONG_FINISH,
   SONG_WIN, SONG_LOSE,  // duel / rival battle: won, lost (S6)
-  SONG_RIVAL0,          // the rivals' themes on the challenge screen: #10, #9, #8, #7
-  SONG_COUNT = SONG_RIVAL0 + 4
+  SONG_RIVAL0,          // the rivals' themes on the challenge screen: #10 .. #1
+  SONG_CROWN = SONG_RIVAL0 + 9,  // #1 O Rei: the "Coroa" theme, also the end of the career
+  SONG_COUNT = SONG_RIVAL0 + 10
 };
 extern const ChipSong CHIP_SONGS[SONG_COUNT];
 

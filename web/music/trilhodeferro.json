@@ -1,0 +1,37 @@
+{
+  "id": "trilhodeferro",
+  "name": "Trilho de Ferro",
+  "style": "phonk industrial (corrida, Patio e Aeroporto)",
+  "bpm": 136,
+  "swing": 0.03,
+  "ch": [
+    {"i": "kick", "v": 0.95, "p": {"a": "x . . . x . . . x . . . x . . .", "f": "x . . . x . . . x . . . x . x x"}, "o": "a a a f a a a f a a a f a a a f"},
+    {"i": "clap", "v": 0.55, "p": {"a": ". . . . x . . . . . . . x . . x"}, "o": "_ a a a a a a a a a a a a a a a"},
+    {"i": "hat", "L": 2, "v": 0.12, "p": {"a": ". x x x . x x x . x x x . x x x", "r": "x x x x x x x x x x x x x x x x"}, "o": "a a a r a a a r a a a r a a a r"},
+    {"i": "rim", "L": 3, "v": 0.28, "p": {"a": "x . . x . . x . . x . . x . . ."}, "o": "a a a a a a a a a a a a a a a a"},
+    {"i": "bass", "w": "sawtooth", "v": 0.5, "p": {
+      "e": "E1 E1 . E2 E1 . E1 E2 E1 E1 . E2 E1 . G1 A1",
+      "c": "C2 C2 . C3 C2 . C2 C3 C2 C2 . C3 C2 . B1 A1",
+      "g": "G1 G1 . G2 G1 . G1 G2 G1 G1 . G2 G1 . A1 B1",
+      "b": "B1 B1 . B2 B1 . B1 B2 B1 B1 . B2 A#1 . A1 G1"},
+      "o": "e c g b e c g b e c g b e c g b"},
+    {"i": "pad", "L": 2, "v": 0.12, "p": {
+      "e": "E3+G3+B3 - - - - - - - - - - - - - - -",
+      "c": "C3+E3+G3 - - - - - - - - - - - - - - -",
+      "g": "D3+G3+B3 - - - - - - - - - - - - - - -",
+      "b": "D#3+F#3+B3 - - - - - - - - - - - - - - -"},
+      "o": "e c g b e c g b e c g b e c g b"},
+    {"i": "arp", "L": 4, "v": 0.07, "p": {
+      "e": "E5 B4 G4 E5 B4 G4 E5 B4 G4 E5 B4 G4 E5 B4 G5 B4",
+      "c": "E5 C5 G4 E5 C5 G4 E5 C5 G4 E5 C5 G4 E5 C5 G5 C5",
+      "g": "D5 B4 G4 D5 B4 G4 D5 B4 G4 D5 B4 G4 D5 B4 G5 B4",
+      "b": "D#5 B4 F#4 D#5 B4 F#4 D#5 B4 F#4 D#5 B4 F#4 D#5 B4 F#5 B4"},
+      "o": "_ _ _ _ e c g b e c g b e c g b"},
+    {"i": "lead", "L": 5, "w": "sawtooth", "v": 0.09, "p": {
+      "1": "E5 - - - D5 - B4 - - - G4 - A4 - B4 -",
+      "2": "G5 - - - E5 - C5 - - - E5 - D5 - C5 -",
+      "3": "B4 - - - D5 - G5 - - - F#5 - D5 - B4 -",
+      "4": "D#5 - - - - - - - F#5 - - - B5 - - -"},
+      "o": "_ _ _ _ _ _ _ _ 1 2 3 4 1 2 3 4"}
+  ]
+}

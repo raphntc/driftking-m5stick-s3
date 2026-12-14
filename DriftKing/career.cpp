@@ -6,6 +6,10 @@
 
 const char* const PART_NAMES[6] = {"Motor", "Turbo", "Pneus", "Suspensao", "Esterco", "Diferencial"};
 
+const char* const CAREER_ENDING =
+    "O Fera V8 do Rei agora tem a sua pintura. A Lista dos Reis tem um nome novo no topo, e o celular nao para de tocar: "
+    "todo mundo quer um duelo com o novo Rei na Cidade Neon.";
+
 const char* const CAREER_OPENING =
     "Voce chega a cidade com o Pardal R, um hatch que ninguem leva a serio. A cidade tem uma Lista dos Reis, "
     "e quem esta no topo nunca perdeu um duelo na Cidade Neon. Vence um rival, o carro dele e seu.";
@@ -33,17 +37,48 @@ const CareerEvent CAREER_EVENTS[] = {
   {"Touge no Monte Kiri", CF_TOUGE, "kiri", 1, 1, 255, {0, 0, 0}},
   {"Drift Attack no Monte Kiri", CF_DRIFT, "kiri", 0, 1, 255, {9000, 14000, 19000}},
   {"Racha da Zigue-Zague", CF_RACE, "zigue", 4, 2, 255, {0, 0, 0}},
+  // Liga Tecnica (rival #6 Theo): the judge, the line, the clipping points
+  {"Tandem no Aeroporto", CF_TANDEM, "aero", 1, 1, 255, {0, 0, 0}},
+  {"Drift Attack no Aeroporto", CF_DRIFT, "aero", 0, 1, 255, {6000, 9500, 14000}},
+  {"Trem do Lago Congelado", CF_DRIFT, "lago", 3, 1, 255, {0, 0, 0}},
+  {"Copa Classe C no Canavial", CF_RACE, "cana", 4, 1, CLS_C, {0, 0, 0}},
+  // Liga do Deserto (rival #5 Nina): long straights, nitro, pressure
+  {"Racha no Deserto", CF_RACE, "deserto", 4, 0, 255, {0, 0, 0}},
+  {"Pressao no Canavial", CF_PRESSURE, "cana", 1, 0, 255, {0, 0, 0}},
+  {"Drift Attack na Garagem", CF_DRIFT, "garagem", 0, 1, 255, {7000, 10500, 15000}},
+  {"Copa Classe B no Patio", CF_RACE, "patio", 4, 1, CLS_B, {0, 0, 0}},
+  // Liga da Serra Noturna (rival #4 Kenji): the touges
+  {"Touge no Iroha", CF_TOUGE, "iroha", 1, 1, 255, {0, 0, 0}},
+  {"Descida noturna do Kiri", CF_DRIFT, "kiri", 0, 2, 255, {10000, 15000, 22000}},
+  {"Tandem nas Sete Curvas", CF_TANDEM, "sete", 1, 2, 255, {0, 0, 0}},
+  {"Pressao na Turnpike", CF_PRESSURE, "turnpike", 1, 1, 255, {0, 0, 0}},
+  // Liga da Velocidade (rival #3 Orca): class A
+  {"Copa Classe A no Porto", CF_RACE, "porto", 4, 1, CLS_A, {0, 0, 0}},
+  {"Copa Classe A na Turnpike", CF_RACE, "turnpike", 4, 1, CLS_A, {0, 0, 0}},
+  {"Copa Classe A no Patio", CF_RACE, "patio", 4, 1, CLS_A, {0, 0, 0}},
+  {"Drift Attack no Passo Velho", CF_DRIFT, "passo", 0, 2, 255, {3000, 8000, 15000}},
+  // Liga da Fumaca (rival #2 Rex): ice, sand and smoke
+  {"Drift Attack no Lago Congelado", CF_DRIFT, "lago", 0, 2, 255, {2000, 3500, 6000}},
+  {"Pressao no Deserto", CF_PRESSURE, "deserto", 1, 1, 255, {0, 0, 0}},
+  {"Trem do Iroha", CF_DRIFT, "iroha", 4, 2, 255, {0, 0, 0}},
+  {"Racha no Canavial", CF_RACE, "cana", 4, 0, 255, {0, 0, 0}},
+  // Liga da Coroa (rival #1 O Rei): a bit of everything, at the top level
+  {"Racha na Turnpike", CF_RACE, "turnpike", 5, 2, 255, {0, 0, 0}},
+  {"Tandem no Iroha", CF_TANDEM, "iroha", 1, 2, 255, {0, 0, 0}},
+  {"Pressao na Zigue-Zague", CF_PRESSURE, "zigue", 1, 1, 255, {0, 0, 0}},
+  {"Drift Attack nas Sete Curvas", CF_DRIFT, "sete", 0, 2, 255, {12000, 20000, 28000}},
 };
 
 const char* const FEAT_NAMES[FT_COUNT] = {
   "1 combo de 5.000 pontos", "3 estrelas numa zona de drift", "vencer uma corrida no Porto",
   "1 volta de corrida sem tocar na grama", "10 s colado no lider num tandem", "3 transicoes num combo",
+  "nota de juiz 70 num tandem", "5 clipping points seguidos", "vencer uma corrida usando nitro 3 vezes", "1 drift de 300 m",
+  "16.000 pontos numa descida do Monte Kiri", "vencer 3 corridas com um carro classe A", "combo x4,5 no Lago Congelado",
+  "vencer uma pressao sem perder 50% da barra",
 };
 const int NUM_CAREER_EVENTS = sizeof(CAREER_EVENTS) / sizeof(CAREER_EVENTS[0]);
 
-// The Lista dos Reis (CARREIRA.md 2). Only the formats that exist today make
-// a rival playable: race and drift (tandem, judge and pressure come in the
-// next parts).
+// The Lista dos Reis (CARREIRA.md 2): all ten playable since Parte 13.
 const RivalDef RIVALS[] = {
   {10, "Duda \"Careca\"", "novato falastrao, freia tarde e erra muito", "lince", "sol",
    {{CF_RACE, "sol"}, {CF_DRIFT, "orla"}, {CF_RACE, "zigue"}}, 2, 1000, 3, "", 0,
@@ -73,30 +108,48 @@ const RivalDef RIVALS[] = {
    "A Iara cola demais e bate quando voce freia cedo: lidere com transicoes limpas.",
    "Iara aprendeu a andar colada descendo a serra atras do pai. Diz que o para-choque dos outros e o mapa dela.",
    {40, 120, 220}, {250, 250, 250}, PT_RACING, 0.74f, 0.12f, 0.6f, 1.0f, 0.92f, 12, 4, true},
-  {6, "Theo \"Professor\" Lange", "tecnico, linha perfeita, odeia erro", "toro", "neon",
-   {{CF_DRIFT, "neon"}, {CF_DRIFT, "garagem"}, {CF_RACE, "sol"}}, 2, 6500, 0,
-   "nota de juiz 70; 5 clipping points seguidos", 0, "A linha nao mente.", "", "", "",
-   {235, 235, 235}, {20, 20, 20}, PT_HOODROOF, 0.84f, 0.05f, 0.5f, 1.05f, 0.92f, 0, 0, false},
-  {5, "Nina Raio", "agressiva na reta, usa nitro no limite", "kumo", "zigue",
-   {{CF_RACE, "zigue"}, {CF_RACE, "porto"}, {CF_RACE, "sol"}}, 2, 9000, 0,
-   "vencer usando nitro 3 vezes; 1 drift de 300 m", 0, "Pisca e eu sumi.", "", "", "",
-   {120, 20, 200}, {255, 220, 0}, PT_FRONT, 0.86f, 0.08f, 0.95f, 1.0f, 0.92f, 0, 0, false},
+  {6, "Theo \"Professor\" Lange", "tecnico, linha perfeita, odeia erro", "toro", "cneon",
+   {{CF_TANDEM, "aero"}, {CF_DRIFT, "neon"}, {CF_TANDEM, "orla"}}, 2, 6500, 2,
+   "nota de juiz 70 num tandem; 5 clipping points seguidos", (1 << FT_JUDGE70) | (1 << FT_CLIP5),
+   "A linha nao mente. O juiz tambem nao.", "Nota dez. Pode levar o Toro, ele gosta de quem acerta o apex.",
+   "O Theo nunca erra a linha, mas tem pouco angulo: no tandem, abuse do angulo e das transicoes.",
+   "Theo da aula de fisica de dia e de drift de noite, na Cidade Neon. Anota cada apex num caderno.",
+   {235, 235, 235}, {20, 20, 20}, PT_HOODROOF, 0.72f, 0.06f, 0.5f, 1.0f, 0.92f, 16, 4, true, 0},
+  {5, "Nina Raio", "agressiva na reta, usa nitro no limite", "kumo", "deserto",
+   {{CF_RACE, "deserto"}, {CF_PRESSURE, "cana"}, {CF_RACE, "turnpike"}}, 2, 9000, 2,
+   "vencer usando nitro 3 vezes; 1 drift de 300 m", (1 << FT_NITRO3) | (1 << FT_DRIFT300),
+   "Pisca e eu sumi.", "Voce foi mais rapido que o meu nitro. O Kumo e seu.",
+   "A Nina gasta o nitro cedo: segure o seu para a ultima reta.",
+   "Nina cresceu no Deserto, onde a reta acaba no horizonte. Dizem que ela tira o pe so para abastecer.",
+   {120, 20, 200}, {255, 220, 0}, PT_FRONT, 0.66f, 0.08f, 0.95f, 1.0f, 0.92f, 20, 4, true, 0},
   {4, "Kenji Mori", "lenda do touge, desce a noite sem errar", "raijin", "kiri",
-   {{CF_DRIFT, "kiri"}, {CF_DRIFT, "kiri"}, {CF_RACE, "kiri"}}, 3, 13000, 0,
-   "20.000 pontos numa descida do Monte Kiri a noite", 0, "A montanha escolhe quem desce.", "", "", "",
-   {245, 245, 245}, {20, 20, 20}, PT_DOOR, 0.88f, 0.03f, 0.6f, 1.1f, 0.94f, 0, 0, false},
+   {{CF_TOUGE, "kiri"}, {CF_TANDEM, "iroha"}, {CF_PRESSURE, "turnpike"}}, 3, 13000, 2,
+   "16.000 pontos numa descida do Monte Kiri", 1 << FT_KIRI16K,
+   "A montanha escolhe quem desce.", "A montanha escolheu voce. Cuide do Raijin.",
+   "O Kenji e perfeito no grampo e lento na reta: abra distancia entre as curvas.",
+   "Kenji entrega tofu de madrugada no Monte Kiri ha quinze anos. Ninguem nunca viu as lanternas dele de perto.",
+   {245, 245, 245}, {20, 20, 20}, PT_DOOR, 0.70f, 0.04f, 0.6f, 1.05f, 0.94f, 24, 4, true, 0},
   {3, "Tom \"Orca\"", "velocidade pura, defende posicao", "orca", "porto",
-   {{CF_RACE, "porto"}, {CF_RACE, "zigue"}, {CF_DRIFT, "garagem"}}, 3, 18000, 0,
-   "vencer 3 corridas de classe A", 0, "Atras de mim e o seu lugar.", "", "", "",
-   {20, 20, 24}, {240, 240, 240}, PT_TWOTONE, 0.9f, 0.04f, 0.9f, 1.05f, 0.94f, 0, 0, false},
-  {2, "Rex Bisao", "forca bruta, fumaca infinita", "bisao", "garagem",
-   {{CF_DRIFT, "garagem"}, {CF_DRIFT, "neon"}, {CF_RACE, "sol"}}, 3, 24000, 0,
-   "combo x8; vencer uma pressao sem perder 50% da barra", 0, "Fumaca e o meu idioma.", "", "", "",
-   {200, 30, 20}, {20, 20, 20}, PT_RACING, 0.9f, 0.05f, 0.8f, 1.15f, 0.95f, 0, 0, false},
-  {1, "O Rei", "completo; muda de estilo a cada rodada", "fera", "neon",
-   {{CF_RACE, "sol"}, {CF_DRIFT, "neon"}, {CF_RACE, "zigue"}}, 3, 32000, 0,
-   "todos os rivais vencidos; 30 estrelas no total", 0, "A coroa pesa. Quer mesmo?", "", "", "",
-   {20, 20, 20}, {255, 200, 0}, PT_SIDE, 0.95f, 0.02f, 0.85f, 1.2f, 0.96f, 0, 0, false},
+   {{CF_RACE, "porto"}, {CF_RACE, "patio"}, {CF_DRIFT, "aero"}}, 3, 18000, 2,
+   "vencer 3 corridas com um carro classe A", 1 << FT_CLASSA3,
+   "Atras de mim e o seu lugar.", "Ninguem passava o Orca. Agora ele e seu.",
+   "O Tom fecha a porta na reta mas erra o drift: na rodada de drift, ele e presa facil.",
+   "Tom Orca e o dono do Porto. O Orca 4 dele ja empurrou mais de um carro para dentro do mar.",
+   {20, 20, 24}, {240, 240, 240}, PT_TWOTONE, 0.72f, 0.05f, 0.9f, 1.0f, 0.94f, 28, 4, true, 0},
+  {2, "Rex Bisao", "forca bruta, fumaca infinita", "bisao", "lago",
+   {{CF_DRIFT, "lago"}, {CF_PRESSURE, "deserto"}, {CF_RACE, "cana"}}, 3, 24000, 2,
+   "combo x4,5 no Lago Congelado; vencer uma pressao sem perder 50% da barra", (1 << FT_ICE_X45) | (1 << FT_PRESS50),
+   "Fumaca e o meu idioma.", "Nunca vi tanta fumaca que nao fosse minha. O Bisao e seu.",
+   "O Rex escorrega demais no gelo e na areia: entre devagar e saia acelerando.",
+   "Rex derrete o gelo do lago com os pneus todo inverno. Ninguem sabe a cor de verdade do Bisao.",
+   {200, 30, 20}, {20, 20, 20}, PT_RACING, 0.62f, 0.08f, 0.8f, 1.08f, 0.95f, 32, 4, true, 0},
+  {1, "O Rei", "completo; muda de estilo a cada rodada", "fera", "cneon",
+   {{CF_RACE, "turnpike"}, {CF_TANDEM, "iroha"}, {CF_PRESSURE, "zigue"}}, 3, 32000, 2,
+   "todos os rivais vencidos; 30 estrelas no total", 0,
+   "A coroa pesa. Quer mesmo?", "A coroa e sua. Agora todo mundo vai querer te tirar dela.",
+   "O Rei muda de estilo, mas cansa: na ultima rodada ele erra mais.",
+   "Ninguem sabe o nome dele. Ele so aparece na Cidade Neon quando o numero 2 da lista cai.",
+   {20, 20, 20}, {255, 200, 0}, PT_SIDE, 0.68f, 0.05f, 0.85f, 1.1f, 0.96f, 36, 4, true, 30},
 };
 const int NUM_RIVALS = sizeof(RIVALS) / sizeof(RIVALS[0]);
 
@@ -280,7 +333,7 @@ int totalStars(const CareerSave& s) {
 bool canChallenge(const CareerSave& s, int rival) {
   if (rival != current(s) || rival >= NUM_RIVALS) return false;
   const RivalDef& r = RIVALS[rival];
-  return r.playable && s.rep >= r.rep && leagueWins(s, rival) >= r.needWins && featsDone(s, rival);
+  return r.playable && s.rep >= r.rep && leagueWins(s, rival) >= r.needWins && featsDone(s, rival) && totalStars(s) >= r.needStars;
 }
 
 bool featsDone(const CareerSave& s, int rival) {
@@ -297,6 +350,21 @@ uint32_t checkFeats(const Game& g, CareerSave& s, uint8_t fmt, const char* track
   if (race && rs.cleanLaps >= 1) f |= 1 << FT_CLEAN_LAP;
   if (rs.proxS >= 10.0f) f |= 1 << FT_PROX10;
   if (rs.maxTrans >= 3) f |= 1 << FT_TRANS3;
+  // C7
+  bool won = g.racers() > 1 && (g.duel() ? g.duelWinner() == 1 : g.place() == 1);
+  if (rs.bestJudge >= 70) f |= 1 << FT_JUDGE70;
+  if (rs.bestClipRun >= 5) f |= 1 << FT_CLIP5;
+  if (fmt == CF_RACE && won && rs.nitroUses >= 3) f |= 1 << FT_NITRO3;
+  if (rs.bestDriftM >= 300) f |= 1 << FT_DRIFT300;
+  if (fmt == CF_DRIFT && strcmp(track, "kiri") == 0 && g.score() >= 16000) f |= 1 << FT_KIRI16K;
+  if (fmt == CF_RACE && won) {
+    CarSpec sp;
+    tunedSpec(s, g.carIndex(), sp);
+    if (sp.cls == CLS_A && s.aWins < 255) s.aWins++;
+  }
+  if (s.aWins >= 3) f |= 1 << FT_CLASSA3;
+  if (strcmp(track, "lago") == 0 && rs.maxMult >= 4.5f) f |= 1 << FT_ICE_X45;
+  if (fmt == CF_PRESSURE && won && rs.minPress >= 50) f |= 1 << FT_PRESS50;
   uint32_t nw = f & ~s.feats;
   s.feats |= f;
   return nw;
@@ -373,7 +441,18 @@ bool setupEvent(Game& g, const CareerSave& s, int ev, int model) {
   return true;
 }
 
+// the leagues past the fourth pay more (C7): x1.25 for Theo's up to x2.5 for
+// O Rei's, so the REP asked by the top of the list comes in a few events
+static uint32_t leagueScale(int ev, uint32_t v) {
+  for (int r = 0; r < NUM_RIVALS; r++)
+    if (ev >= RIVALS[r].firstEvent && ev < RIVALS[r].firstEvent + RIVALS[r].nEvents && RIVALS[r].nEvents)
+      return r > 3 ? v * (4 + r - 3) / 4 : v;
+  return v;
+}
+
 static void reward(CareerSave& s, int ev, Outcome& o, uint32_t rep, uint32_t credits) {
+  rep = leagueScale(ev, rep);
+  credits = leagueScale(ev, credits);
   o.first = o.won && !evWonAt(s, ev);
   if (evWonAt(s, ev)) { rep /= 2; credits /= 2; }  // repeating pays half
   if (s.repBoost && rep) { rep = rep * 6 / 5; s.repBoost--; }

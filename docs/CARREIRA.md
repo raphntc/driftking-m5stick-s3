@@ -248,6 +248,34 @@ min), Mika (13 min), Barbosa (11 min) e Iara (10 min), sempre usando o melhor
 carro da garagem que o evento permite. Isso dá cerca de 55 minutos e 30
 estrelas.
 
+**Parte 13 (v1.0), C7:** os rivais #6 a #1 e **O Rei**, cada um com uma liga
+de 4 eventos (os eventos 16 a 39) nos mapas do Interior e nos touges novos:
+
+| Rival | Batalha | Liga | REP / vitórias | Feitos |
+|---|---|---|---|---|
+| #6 Theo Lange (Toro E3) | Tandem Aeroporto · Drift Grade Neon · desempate Tandem Orla | Tandem no Aeroporto, Drift Attack no Aeroporto, Trem do Lago Congelado, Copa Classe C no Canavial | 6.500 / 2 | nota de juiz 70; 5 clipping points seguidos |
+| #5 Nina Raio (Kumo R) | Corrida Deserto · Pressão Canavial · desempate Corrida Turnpike | Racha no Deserto, Pressão no Canavial, Drift Attack na Garagem, Copa Classe B no Pátio | 9.000 / 2 | vencer usando nitro 3 vezes; 1 drift de 300 m |
+| #4 Kenji Mori (Raijin 7) | Touge Monte Kiri · Tandem Iroha Duplo · Pressão Turnpike | Touge no Iroha, Descida noturna do Kiri, Tandem nas Sete Curvas, Pressão na Turnpike | 13.000 / 2 | 16.000 pontos numa descida do Monte Kiri |
+| #3 Tom Orca (Orca 4) | Corrida Porto · Corrida Pátio · Drift Aeroporto | Copa Classe A no Porto, na Turnpike e no Pátio, Drift Attack no Passo Velho | 18.000 / 2 | vencer 3 corridas com um carro classe A |
+| #2 Rex Bisão (Bisão GT) | Drift Lago Congelado · Pressão Deserto · Corrida Canavial | Drift Attack no Lago, Pressão no Deserto, Trem do Iroha, Racha no Canavial | 24.000 / 2 | combo ×4,5 no Lago; vencer uma pressão sem perder 50% da barra |
+| #1 O Rei (Fera V8) | Corrida Turnpike · Tandem Iroha Duplo · Pressão Zigue‑Zague (melhor de 3) | Racha na Turnpike, Tandem no Iroha, Pressão na Zigue‑Zague, Drift Attack nas Sete Curvas | 32.000 / 2 | todos os rivais vencidos; 30 estrelas |
+
+Mudanças em relação ao plano: o multiplicador do combo vai até ×5, por isso o
+"combo ×8 no Gelo" virou **×4,5 no Lago Congelado**; os 20.000 pontos no Monte
+Kiri viraram **16.000** (o piloto automático faz de 15 a 23 mil); e o drift de
+300 m vale em qualquer mapa (a Garagem Espiral é onde ele sai). As ligas a
+partir do Theo pagam mais REP e créditos (×1,25 no Theo até ×2,5 no Rei), para
+que a REP pedida no topo venha em poucos eventos. As vitórias com carro classe
+A ficam contadas no save (`aWins`, num byte de enchimento: o save continua com
+400 bytes). Depois do Rei, o celular mostra o cartão **O NOVO REI** (bit 11 da
+história) e o M5Stick toca o tema **"Coroa"**.
+
+No simulador, o bot parte de uma carreira nova com o Pardal R e vence os dez
+rivais na primeira tentativa: Duda 19 min, Mika 13, Barbosa 8, Iara 9, Theo
+11, Nina 10, Kenji 15, Orca 37, Rex 25 e **O Rei 37**, em 188 minutos de
+corrida, com 90 estrelas, os 14 feitos e 11 carros na garagem. Um rival que
+levar mais de 45 minutos derruba o teste.
+
 ## 9. Etapas de implementação
 
 | # | Etapa | Depende de | Pronto quando |
@@ -258,7 +286,7 @@ estrelas.
 | C4 | **Batalha do rival + ganhar o carro dele** | IA (MECANICAS M8) + carros (CARROS K2) | vencer o rival 10 e dirigir o Lince S |
 | C5 | Garagem, peças e pinturas | CARROS K3 | comprar peças e ver o ID subir |
 | C6 | Rivais 9 a 7 (tandem) | MECANICAS M9 | 4 rivais jogáveis |
-| C7 | Rivais 6 a 1 (juiz, nitro, pressão) + Rei | MECANICAS M9/M10 + mapas | carreira completa |
+| C7 | Rivais 6 a 1 (juiz, nitro, pressão) + Rei | MECANICAS M9/M10 + mapas | carreira completa — feito na Parte 13 |
 | C8 | Pós‑jogo: revanches, versões Lenda, Nova Coroa+ | C7 | — |
 
 **Teste no simulador:** um "jogador bot" percorre a carreira inteira com
