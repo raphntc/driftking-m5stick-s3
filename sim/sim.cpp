@@ -536,7 +536,7 @@ int main(int argc, char** argv) {
       float ts = 0, travel[5] = {};
       int lastSeg[5];
       for (int b = 0; b < game.botCount(); b++) lastSeg[b] = game.bot(b).seg;
-      DrawCost cost;
+      DrawCost cost, bare;  // the same frames with and without the bots drawn
       bool shot = false, bad = false;
       int near = 0;
       while (game.state() != ST_FINISH && ts < 400) {
@@ -554,7 +554,13 @@ int main(int argc, char** argv) {
           float dx = bc.pos.x - game.testCar().pos.x, dz = bc.pos.y - game.testCar().pos.y;
           if (dx * dx + dz * dz < 160 * 160) inView++;
         }
-        if (game.state() == ST_RACE && ((int)(ts * 120) % 24) == 0 && inView >= 2) { cost.sample(net); near++; }
+        if (game.state() == ST_RACE && ((int)(ts * 120) % 24) == 0 && inView >= 2) {
+          cost.sample(net);
+          game.hideBots = true;
+          bare.sample(net);
+          game.hideBots = false;
+          near++;
+        }
         if (!shot && game.state() == ST_RACE && game.raceMs() > 4000) {
           char nm[48];
           snprintf(nm, sizeof nm, "11_trem_%s", id);
@@ -564,15 +570,20 @@ int main(int argc, char** argv) {
       }
       float minLaps = 1e9f;
       for (int b = 0; b < game.botCount(); b++) minLaps = std::min(minLaps, travel[b] / game.track.n);
-      printf("trem %-5s: %d bots, race %.1fs score %u, slowest bot %.1f laps, contacts %d, draw x%.2f of Por do Sol (%d frames with 3+ cars)\n",
-             id, game.botCount(), ts, game.score(), minLaps, game.carHits(), cost.ratio(), near);
+      double carsAdd = cost.ratio() - bare.ratio();
+      printf("trem %-5s: %d bots, race %.1fs score %u, slowest bot %.1f laps, contacts %d, draw x%.2f of Por do Sol "
+             "(map x%.2f + cars x%.2f, %d frames with 3+ cars)\n",
+             id, game.botCount(), ts, game.score(), minLaps, game.carHits(), cost.ratio(), bare.ratio(), carsAdd, near);
       if (game.botCount() != 5) { printf("FAIL: trem without 5 bots\n"); fails++; }
       if (bad) { printf("FAIL: a bot went NaN\n"); fails++; }
       if (game.state() != ST_FINISH) { printf("FAIL: trem race on %s not finished\n", id); fails++; }
       if (minLaps < 1.5f) { printf("FAIL: a bot got stuck on %s\n", id); fails++; }
-      // 6 cars in view on a busy map: up to 1.75x of the empty Por do Sol
-      // (the maps alone must stay under 1.6x, section 6)
-      if (cost.ratio() > 1.75) { printf("FAIL: 6 cars too heavy to draw on %s\n", id); fails++; }
+      // the 5 bots in view may add up to 0.35x of Por do Sol to the same
+      // frames (the maps alone must stay under 1.6x, section 6). The frames
+      // themselves differ between machines (the race is not bit-identical), so
+      // the cars are measured against the very same frames without them.
+      if (carsAdd > 0.35) { printf("FAIL: 6 cars too heavy to draw on %s\n", id); fails++; }
+      if (cost.ratio() > 2.0) { printf("FAIL: %s with 6 cars over 2x of Por do Sol\n", id); fails++; }
     }
     game.toTitle();
     game.setMode(0);

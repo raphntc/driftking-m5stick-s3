@@ -320,8 +320,8 @@ clipping e o custo de desenho (no máximo 1,6× o do Pôr do Sol); no Drift Solo
 confere as estrelas e se o fantasma gravado corre junto na segunda corrida.
 Na garagem, cada carro corre uma prova (a classe S tem de ser mais rápida que a
 D), a colisão entre dois carros é conferida, e o Trem de Drift roda em 3 mapas
-com 5 bots (nenhum pode travar; 6 carros na tela custam no máximo 1,75× o Pôr
-do Sol vazio). O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
+com 5 bots (nenhum pode travar; os carros podem somar no máximo 0,35× do Pôr
+do Sol aos mesmos quadros desenhados sem eles). O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
 lado, em 3/4 com faróis abertos, de trás freando, de cima e nos 3 níveis de
 detalhe.
 

@@ -475,7 +475,7 @@ void Game::drawWorld3D(Canvas& g) {
   {
     float sl = th.light == 0 ? 2.5f : (th.light == 1 ? 7.0f : 0.0f);
     V2 off(-cosf(th.sunAngle) * sl, -sinf(th.sunAngle) * sl);
-    for (int b = -1; b < nbots; b++) {
+    for (int b = -1; b < (hideBots ? 0 : nbots); b++) {
       const Car& k = b < 0 ? car : bots[b];
       float y = 0.02f;
       if (b >= 0) {
@@ -577,7 +577,7 @@ void Game::drawWorld3D(Canvas& g) {
   }
   Vec3 carC = c.toCam(Vec3{car.pos.x, 0, car.pos.y});
   items[ni++] = {carC.z, 0, IT_CAR};
-  for (int k = 0; k < nbots; k++) {
+  for (int k = 0; k < (hideBots ? 0 : nbots); k++) {
     Vec3 bc = c.toCam(Vec3{bots[k].pos.x, groundAt(bots[k].pos, bots[k].seg) - hRef, bots[k].pos.y});
     if (bc.z > 3 && bc.z < VFAR && fabsf(bc.x) < bc.z * tanHalf + 12) items[ni++] = {bc.z, (int16_t)k, IT_BOT};
   }
@@ -684,6 +684,7 @@ void Game::drawWorld3D(Canvas& g) {
         CarPose bp = poseOf(b, lightsOn);
         int lod = car3d::lodFor(it.z);
         if (lod < 1) lod = 1;  // bots: detailed meshes are kept for the player (RAM)
+        if (it.z > 55) lod = 2;  // and the far ones are boxes: 6 cars in view stay cheap
         car3d::drawModel(g, bc, CAR_MODELS[b.model], lod, bp, botPaint[i], false, FOG);
         if ((night || rain) && it.z < 140) {
           float sx, sy, dz;

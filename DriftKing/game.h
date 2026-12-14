@@ -284,6 +284,7 @@ class Game {
   Car& testBot(int i) { return bots[i]; }
   void testCollide() { collideCars(); }
   void testSpawnBots(int n) { spawnBots(n); }
+  bool hideBots = false;  // test: draw the frame without the bots (cost of the cars)
 
  private:
   void resetCar();

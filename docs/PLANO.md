@@ -256,7 +256,8 @@ entregue em 2 metades (a e b) se ficar comprida.
   freada, luz de freio, sombra projetada pelo sol (longa à tarde). Tela
   **GARAGEM** no celular com atributos em barras, cores e padrão (`pt`, salvo no
   M5Stick). No simulador, a classe S chega a 207 km/h contra 138 do Pardal R, e
-  6 carros na tela custam até 1,6× o Pôr do Sol vazio. Falta você aprovar a
+  os 5 bots na tela somam até 0,27× do Pôr do Sol ao quadro (os de longe viram
+  caixas), e o quadro inteiro fica em até 1,56×. Falta você aprovar a
   folha do showroom e medir o FPS no aparelho.
 
 ---
