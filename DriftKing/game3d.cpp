@@ -684,7 +684,7 @@ void Game::drawWorld3D(Canvas& g) {
         CarPose bp = poseOf(b, lightsOn);
         int lod = car3d::lodFor(it.z);
         if (lod < 1) lod = 1;  // bots: detailed meshes are kept for the player (RAM)
-        if (it.z > 55) lod = 2;  // and the far ones are boxes: 6 cars in view stay cheap
+        if (it.z > 42) lod = 2;  // and the far ones are boxes: 6 cars in view stay cheap
         car3d::drawModel(g, bc, CAR_MODELS[b.model], lod, bp, botPaint[i], false, FOG);
         if ((night || rain) && it.z < 140) {
           float sx, sy, dz;

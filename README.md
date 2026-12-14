@@ -335,7 +335,7 @@ clipping e o custo de desenho (no máximo 1,6× o do Pôr do Sol); no Drift Solo
 confere as estrelas e se o fantasma gravado corre junto na segunda corrida.
 Na garagem, cada carro corre uma prova (a classe S tem de ser mais rápida que a
 D), a colisão entre dois carros é conferida, e o Trem de Drift roda em 3 mapas
-com 5 bots (nenhum pode travar; os carros podem somar no máximo 0,35× do Pôr
+com 5 bots (nenhum pode travar; os carros podem somar no máximo 0,40× do Pôr
 do Sol aos mesmos quadros desenhados sem eles). No modo Corrida, **50
 corridas** com 3 a 5 rivais em todos os mapas (a IA tem de terminar todas, e o
 piloto automático, um jogador médio, tem de ganhar algumas e perder outras) e
