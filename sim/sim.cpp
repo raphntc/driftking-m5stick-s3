@@ -1,4 +1,5 @@
 #include <cstring>
+#include <vector>
 // Host simulator: runs the game core headless, checks the track and the
 // physics, and dumps frames (PPM + text calls JSON) for sim/render.py.
 //   ./sim/run.sh builds it (see there for the file list)
@@ -701,6 +702,8 @@ int main(int argc, char** argv) {
       int grazes = 0, weaves = 0, touches = 0, hits = 0, maxView = 0, redStops = 0;
       float ts = 0;
       DrawCost cost, bare;
+      std::vector<uint32_t> trace;  // the state, frame by frame, of the first run
+      bool diverged = false;
       for (int rep = 0; rep < 2; rep++) {
         game.toTitle();
         game.setMode(rush);
@@ -708,12 +711,27 @@ int main(int argc, char** argv) {
         game.start();
         ts = 0;
         bool shot = false, bad = false;
-        int evG = 0;
+        int evG = 0, frame = 0;
         while (game.state() != ST_FINISH && ts < 300) {
           game.update(dt, game.demoInput());
           ts += dt;
           uint32_t ev = game.takeEvents();
           if (ev & (1u << EV_GRAZE)) evG++;
+          {  // where does the second run part from the first?
+            auto mix = [](uint32_t h, float f) { uint32_t u; memcpy(&u, &f, 4); return (h ^ u) * 16777619u; };
+            const Car& pc = game.testCar();
+            uint32_t hp = mix(mix(mix(2166136261u, pc.pos.x), pc.pos.y), pc.heading), hb = 2166136261u, ht = 2166136261u;
+            for (int q = 0; q < game.botCount(); q++) hb = mix(mix(hb, game.bot(q).pos.x), game.bot(q).pos.y);
+            for (int q = 0; q < game.trafficCount(); q++) ht = mix(mix(ht, game.traffic(q).s), game.traffic(q).off);
+            size_t fi = (size_t)frame++;
+            if (rep == 0) { trace.push_back(hp); trace.push_back(hb); trace.push_back(ht); }
+            else if (!diverged && fi * 3 + 2 < trace.size() &&
+                     (trace[fi * 3] != hp || trace[fi * 3 + 1] != hb || trace[fi * 3 + 2] != ht)) {
+              diverged = true;
+              printf("rush  %s: the second run parts at %.2fs:%s%s%s\n", id, ts, trace[fi * 3] != hp ? " player" : "",
+                     trace[fi * 3 + 1] != hb ? " rival" : "", trace[fi * 3 + 2] != ht ? " traffic" : "");
+            }
+          }
           int inView = 0;
           for (int q = 0; q < game.trafficCount(); q++) {
             const TrafficCar& tc = game.traffic(q);
