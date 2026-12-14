@@ -74,7 +74,7 @@ CAREER = {"t": "k", "rep": 1000, "cr": 900, "car": 1, "cur": 0, "beat": 0, "priz
           "rc": {"taunt": "Volta pra garagem.", "story": "Duda nunca perdeu no Por do Sol.", "hint": "", "loss": 0},
           "ev": [["Racha do Por do Sol", 0, "Por do Sol", 3, "", 3, 1, [0, 0, 0]],
                  ["Drift Attack na Orla", 1, "Orla", 0, "", 2, 1, [12000, 20000, 32000]]],
-          "cars": [[1, 210, "D", [0, 0, 0, 0, 0, 0], "ece4e4", "1a1a20", 1]]}
+          "cars": [[1, 210, "D", [0, 0, 0, 0, 0, 0], "ece4e4", "1a1a20", 1, 2, 75, 160]]}
 
 
 RACE = {"on": False, "ai": [1, 5, 3]}
@@ -190,7 +190,7 @@ async def handler(ws):
                 if m.startswith('kprize,'):
                     CAREER["beat"] = 1
                     CAREER["cur"] = 1
-                    CAREER["cars"].append([2, 232, "D", [1, 1, 1, 1, 1, 1], "ffd600", "1c1c22", 3])
+                    CAREER["cars"].append([2, 232, "D", [1, 1, 1, 1, 1, 1], "ffd600", "1c1c22", 3, 1, 0, 60])
                     await ws.send(json.dumps(CAREER))
                 log.write(m + "\n")
             log.flush()

@@ -1170,20 +1170,22 @@ int main(int argc, char** argv) {
   // swap, a tie gives "MAIS UMA!"
   {
     printf("\nduels:\n");
-    int wins[2] = {0, 0}, runs[2] = {0, 0}, bad = 0;
-    for (int kind = DUEL_TANDEM; kind <= DUEL_TOUGE; kind++)
+    int wins[3] = {0, 0, 0}, runs[3] = {0, 0, 0}, bad = 0;
+    float minBar = 100;
+    for (int kind = DUEL_TANDEM; kind <= DUEL_PRESSURE; kind++)
       for (int lv = 0; lv < 3; lv++) {
         static const float SK[3] = {0.75f, 0.92f, 1.08f}, PC[3] = {0.74f, 0.86f, 0.97f};
         Game::Lineup L;
         L.n = 1;
         L.model[0] = (uint8_t)career::findModel("lince");
         car3d::paintOf(CAR_MODELS[L.model[0]], L.paint[0]);
-        L.pace[0] = PC[lv]; L.mistake[0] = 0.2f - lv * 0.07f; L.aggr[0] = 0.6f; L.skill[0] = SK[lv]; L.thr[0] = 0.86f + lv * 0.04f;
+        static const float PCP[3] = {0.60f, 0.70f, 0.82f};  // pressure: a road duel against the race AI
+        L.pace[0] = kind == DUEL_PRESSURE ? PCP[lv] : PC[lv]; L.mistake[0] = 0.2f - lv * 0.07f; L.aggr[0] = 0.6f; L.skill[0] = SK[lv]; L.thr[0] = 0.86f + lv * 0.04f;
         game.toTitle();
         int dmode = 0;
         for (int m = 0; m < NUM_MODES; m++) if (MODES[m].duel == kind) dmode = m;
         game.setMode(dmode);
-        game.setTrack(career::findTrack(kind == DUEL_TANDEM ? "orla" : "kiri"));
+        game.setTrack(career::findTrack(kind == DUEL_TANDEM ? "orla" : kind == DUEL_PRESSURE ? "zigue" : "kiri"));
         game.setCar(L.model[0]);  // the same car on both sides
         game.setLineup(L);
         game.start();
@@ -1194,21 +1196,28 @@ int main(int argc, char** argv) {
           ts += dt;
           if (game.takeEvents() & (1u << EV_HEAT)) heatEv++;
           proxMax = std::max(proxMax, game.duelProx());
+          if (kind == DUEL_PRESSURE && game.state() == ST_RACE) {
+            float p0 = game.duelPress(0), p1 = game.duelPress(1);
+            if (p0 < -0.01f || p0 > 100.01f || p1 < -0.01f || p1 > 100.01f) bad++;
+            minBar = std::min(minBar, std::min(p0, p1));
+          }
           if (heatEv == 1 && !getenv("DKNOSHOT") && game.state() == ST_COUNTDOWN && lv == 1) {
             char nm[40];
-            snprintf(nm, sizeof nm, "16_%s_bateria", kind == DUEL_TANDEM ? "tandem" : "touge");
+            snprintf(nm, sizeof nm, "16_%s_bateria", kind == DUEL_TANDEM ? "tandem" : kind == DUEL_PRESSURE ? "pressao" : "touge");
             dump(out, nm, net);
             heatEv++;
           }
         }
         float you, him;
         game.duelTotals(you, him);
-        printf("  %-6s rival skill %.2f: %s in %.0fs, heats %d%s, total %.1f x %.1f", kind == DUEL_TANDEM ? "tandem" : "touge",
+        printf("  %-7s rival skill %.2f: %s in %.0fs, heats %d%s, total %.1f x %.1f",
+               kind == DUEL_TANDEM ? "tandem" : kind == DUEL_PRESSURE ? "pressao" : "touge",
                SK[lv], game.duelWinner() == 1 ? "YOU WIN " : "HE WINS ", ts, game.duelHeatsDone(), game.duelOneMore() ? " (MAIS UMA)" : "",
                you, him);
         for (int h = 0; h < game.duelHeatsDone(); h++) {
           const DuelHeat& H = game.duelHeat(h);
           if (kind == DUEL_TANDEM) printf(" | %s %.0f-%.0f L%d A%d E%d P%d", H.youLead ? "lead" : "chase", H.you, H.him, H.line, H.ang, H.style, H.prox);
+          else if (kind == DUEL_PRESSURE) printf(" | %s bars %.0f-%.0f%s", H.youLead ? "lead" : "chase", H.you, H.him, H.pass ? " out" : "");
           else printf(" | %s %+.1fs%s", H.youLead ? "lead" : "chase", H.you, H.pass ? " pass" : "");
           if (kind == DUEL_TANDEM && (H.you < 0 || H.you > 100 || H.him < 0 || H.him > 100)) bad++;
         }
@@ -1218,9 +1227,11 @@ int main(int argc, char** argv) {
         runs[kind - 1]++;
         wins[kind - 1] += game.duelWinner() == 1;
       }
-    printf("  you won %d/%d tandems and %d/%d touges\n", wins[0], runs[0], wins[1], runs[1]);
+    printf("  you won %d/%d tandems, %d/%d touges and %d/%d pressure duels\n", wins[0], runs[0], wins[1], runs[1], wins[2], runs[2]);
     if (bad) { printf("FAIL: duels (%d problems)\n", bad); fails++; }
-    if (wins[0] == 0 || wins[0] == runs[0] || wins[1] == 0 || wins[1] == runs[1]) { printf("FAIL: a duel kind is always won or always lost\n"); fails++; }
+    for (int k = 0; k < 3; k++)
+      if (wins[k] == 0 || wins[k] == runs[k]) { printf("FAIL: a duel kind is always won or always lost\n"); fails++; break; }
+    if (minBar > 0.01f) { printf("FAIL: no pressure bar ever ran out\n"); fails++; }
     game.setDuel(DUEL_OFF);
     game.clearLineup();
     game.setCar(0);
@@ -1313,6 +1324,40 @@ int main(int argc, char** argv) {
     career::reset(back);
     memcpy(&back, bytes, sizeof back);
     if (!career::valid(back) || memcmp(&back, &cs, sizeof cs) != 0) { printf("FAIL: career save does not reload\n"); fails++; }
+    {  // a save of version 1 (Partes 10 and 11) still opens, with everything in it
+      std::vector<uint8_t> v1(career::v1Size(), 0);
+      v1[0] = 1;                       // version
+      v1[1] = (uint8_t)lince;          // car
+      v1[2] = 1;                       // beaten: Duda
+      v1[4] = (uint8_t)((1 << pardal) | (1 << lince));  // owned (low byte)
+      v1[5] = (uint8_t)(((1 << pardal) | (1 << lince)) >> 8);
+      v1[10] = 0x05;                   // feats
+      uint32_t rep1 = 4321, cr1 = 777, won1 = 0x9;
+      memcpy(&v1[12], &rep1, 4);
+      memcpy(&v1[16], &cr1, 4);
+      memcpy(&v1[20], &won1, 4);
+      v1[24 + 3] = 2;                  // stars of event 3
+      CareerSave up;
+      bool okUp = career::upgrade(v1.data(), (int)v1.size(), up);
+      printf("  save v1 (%d bytes) -> v2 (%d bytes): %s, rep %u, credits %u, car %d, event 3 won %d stars %d\n", career::v1Size(),
+             (int)sizeof(CareerSave), okUp ? "ok" : "REFUSED", up.rep, up.credits, up.car, (int)career::evWonAt(up, 3), up.evStars[3]);
+      if (!okUp || up.rep != 4321 || up.credits != 777 || up.car != lince || !career::evWonAt(up, 3) || career::evWonAt(up, 1) ||
+          up.evStars[3] != 2 || up.feats != 5 || up.beaten != 1 || !career::owns(up, lince)) {
+        printf("FAIL: a version 1 save does not open\n");
+        fails++;
+      }
+    }
+    {  // M10 mastery: style points make the car's level go up, with its edges
+      CareerSave mx;
+      career::reset(mx);
+      int lv2 = 0, ups = 0;
+      for (int k = 0; k < 200 && career::masteryLevel(mx.xp[pardal]) < 5; k++)
+        if ((lv2 = career::addXp(mx, pardal, 5000))) ups++;
+      career::applyCar(game, mx, pardal);
+      printf("  mastery: %d levels up to %d (XP %u), the game's level %d\n", ups, career::masteryLevel(mx.xp[pardal]), mx.xp[pardal], game.mastery());
+      if (ups != 4 || game.mastery() != 5 || career::masteryLevel(0) != 1) { printf("FAIL: mastery\n"); fails++; }
+      career::leave(game);
+    }
     // drive the Lince S with its parts
     back.car = (uint8_t)lince;
     career::setupEvent(game, back, 0, lince);

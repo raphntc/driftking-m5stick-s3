@@ -1,4 +1,4 @@
-// DriftKing - duels (MECANICAS 6.2 tandem, MAPAS Mp3b touge).
+// DriftKing - duels (MECANICAS 6.2 tandem, 6.3 pressure, MAPAS Mp3b touge).
 //
 // A duel is one rival and two heats with the roles swapped (the rival leads
 // the first one). Both are run by the game: after a heat its result stays on
@@ -12,6 +12,10 @@
 //  Touge: the gap at the line, in seconds. Passing the leader and staying
 //  ahead for 1.5 s ends the heat (worth 5 s); a leader that gets away by far
 //  ends it too.
+//  Pressure (M10): each one has a bar of 100. Whoever is behind loses
+//  pressure every second, faster the farther back, and faster still while the
+//  one ahead drifts. A hit, the grass or a spin takes a chunk. A bar at zero,
+//  or a gap of 400 px, ends the heat; the bars left are the result.
 #include "game.h"
 #include "palette.h"
 #include <math.h>
@@ -56,6 +60,44 @@ void Game::duelPlace() {
   hits0 = hits;
   passT = 0;
   gapPx = gapS = proxNow = 0;
+  for (int i = 0; i < 2; i++) {
+    press[i] = 100;
+    pressSpd[i] = 0;
+    pressOff[i] = pressSpin[i] = false;
+    pressHitCool[i] = 0;
+  }
+}
+
+// M10: the bars. Returns true when the heat is over (endHeat was called).
+bool Game::pressureStep(float dt) {
+  const float segL = track.len / track.n;
+  float d = progressPx(0) - progressPx(1);  // + = you ahead
+  float gap = fabsf(d);
+  for (int i = 0; i < 2; i++) {
+    const Car& c = i == 0 ? car : bots[0];
+    const Car& o = i == 0 ? bots[0] : car;
+    bool behind = i == 0 ? d < -segL : d > segL;  // side by side: nobody loses
+    if (behind && rac[i].finish == 0) {
+      bool sd = o.drifting && o.speed > 50 && !o.onGrass && o.slip > 0.18f;
+      float rate = 1.0f + gap / 50.0f;  // % per second
+      if (sd) rate *= 1.5f;
+      press[i] -= rate * dt;
+    }
+    // chunks: a hit (the speed falls in one step), the grass, a spin
+    if (pressHitCool[i] > 0) pressHitCool[i] -= dt;
+    if (pressSpd[i] - c.speed > 25 && pressHitCool[i] <= 0) { press[i] -= 12; pressHitCool[i] = 0.8f; }
+    pressSpd[i] = c.speed;
+    bool off = c.onGrass && c.speed > 20, spin = c.slip >= 1.4f && c.speed > 20;
+    if (off && !pressOff[i]) press[i] -= 10;
+    if (spin && !pressSpin[i]) press[i] -= 15;
+    pressOff[i] = off;
+    pressSpin[i] = spin;
+    if (press[i] < 0) press[i] = 0;
+    if (i == 0 && press[0] < runSt.minPress) runSt.minPress = press[0];
+  }
+  if (gap > 400 && rac[0].finish == 0 && rac[1].finish == 0) press[d > 0 ? 1 : 0] = 0;  // got away
+  if (press[0] <= 0 || press[1] <= 0) { endHeat(press[1] <= 0 ? 1 : 2); return true; }
+  return false;
 }
 
 // the rival as the chaser in tandem: hold a gap behind you that depends on
@@ -148,6 +190,8 @@ void Game::duelStep(float dt) {
       J.proxSum += prox * dt;
       J.matchSum += match * prox * dt;
     }
+  } else if (duelKind == DUEL_PRESSURE) {
+    if (pressureStep(dt)) return;
   } else {  // touge: passing ends the heat; so does getting away by far
     if (gapPx < -3.0f * (track.len / track.n) && rac[L].finish == 0) passT += dt;
     else passT = 0;
@@ -188,6 +232,9 @@ void Game::endHeat(int passBy) {
       if (i == 0) { H.you = note; H.line = ln; H.ang = an; H.style = sy; H.prox = (uint8_t)prox; }
       else H.him = note;
     }
+  } else if (duelKind == DUEL_PRESSURE) {  // the bars left
+    H.you = press[0];
+    H.him = press[1];
   } else {
     float fl = rac[L].finish, fc = rac[C].finish;
     float gap;
@@ -208,7 +255,7 @@ void Game::endHeat(int passBy) {
   if (!more) {
     float you, him;
     duelTotals(you, him);
-    float tie = duelKind == DUEL_TANDEM ? 4.0f : 0.3f;
+    float tie = duelKind == DUEL_TANDEM ? 4.0f : duelKind == DUEL_PRESSURE ? 5.0f : 0.3f;
     if (fabsf(you - him) < tie && !oneMore) {
       oneMore = true;
       more = true;
@@ -255,6 +302,15 @@ void Game::drawDuelHud(Canvas& g) {
   snprintf(buf, sizeof buf, "%s %d%s", duelLead ? "LIDER" : "PERSEG.", heatNo + 1, oneMore ? "+" : "");
   dshadow(g, buf, 3, 27, duelLead ? COL_YELLOW : COL_CYAN);
   int bx = 3, by = 39, bw = 44;
+  if (duelKind == DUEL_PRESSURE) {  // the two bars: yours, his
+    for (int i = 0; i < 2; i++) {
+      float p = press[i] / 100.0f;
+      uint16_t pc = i ? COL_RED : (p > 0.5f ? COL_GREEN : p > 0.25f ? COL_YELLOW : ((int)(time * 6) & 1) ? COL_RED : COL_ORANGE);
+      g.fillRect(bx, by + i * 8, bw, 5, COL_PANEL);
+      g.fillRect(bx, by + i * 8, (int)(bw * p), 5, pc);
+    }
+    return;
+  }
   if (duelKind == DUEL_TANDEM) {
     // proximity bar: full = on the bumper
     float p = proxNow;
@@ -281,13 +337,16 @@ void Game::drawDuelPanel(Canvas& g, bool final) {
   dkFont(g, DK_FONT_MED);
   g.setTextColor(bc);
   if (final) g.drawString(duelWin == 1 ? "VOCE VENCEU O DUELO" : "DERROTA", cx, y + 4);
-  else g.drawString(duelKind == DUEL_TANDEM ? "TANDEM" : "TOUGE", cx, y + 4);
+  else g.drawString(duelKind == DUEL_TANDEM ? "TANDEM" : duelKind == DUEL_PRESSURE ? "PRESSAO" : "TOUGE", cx, y + 4);
   dkFont(g, DK_FONT_SMALL);
   int ly = y + 24;
   for (int i = 0; i < heatsDone && i < MAX_HEATS; i++) {
     const DuelHeat& H = heats[i];
     if (duelKind == DUEL_TANDEM)
       snprintf(buf, sizeof buf, "B%d %s  voce %d x %d", i + 1, H.youLead ? "lider" : "perseg", (int)H.you, (int)H.him);
+    else if (duelKind == DUEL_PRESSURE)
+      snprintf(buf, sizeof buf, "B%d barra %d%% x %d%%%s", i + 1, (int)H.you, (int)H.him,
+               H.pass == 1 ? " ESGOTOU ELE" : H.pass == 2 ? " ESGOTOU" : "");
     else
       snprintf(buf, sizeof buf, "B%d %s  %+.1fs%s", i + 1, H.youLead ? "lider" : "perseg", H.you,
                H.pass == 1 ? " PASSOU!" : H.pass == 2 ? " PASSADO" : "");
@@ -314,6 +373,7 @@ void Game::drawDuelPanel(Canvas& g, bool final) {
     duelTotals(you, him);
     g.setTextColor(COL_WHITE);
     if (duelKind == DUEL_TANDEM) snprintf(buf, sizeof buf, "total %d x %d", (int)you, (int)him);
+    else if (duelKind == DUEL_PRESSURE) snprintf(buf, sizeof buf, "barras %d x %d", (int)you, (int)him);
     else snprintf(buf, sizeof buf, "saldo %+.1fs", you);
     g.drawString(buf, cx, ly + 4);
     g.setTextColor(COL_GREEN);

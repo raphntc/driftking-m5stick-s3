@@ -15,7 +15,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   const ctx = await b.newContext({ ...devices['Pixel 7 landscape'] });
   const p = await ctx.newPage();
   const errs = [];
-  p.on('pageerror', e => errs.push(e.message));
+  p.on('pageerror', e => { errs.push(e.message); if (process.env.DKERR) console.log('PAGEERROR', e.message); });
   p.on('console', m => { if (m.type() === 'error' && !/vibrate/.test(m.text())) errs.push(m.text()); });
   await p.goto('http://127.0.0.1:8080/?ws=8081');
   await p.waitForTimeout(900);
@@ -401,6 +401,11 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.waitForTimeout(150);
   check((await p.locator('#kbody').innerText()).includes('Lince S'), 'garagem mostra o Lince S ganho');
   await p.locator('#kbody #kgcars button[data-v="1"]').click();
+  await p.waitForTimeout(100);
+  {
+    const g = await p.locator('#kbody').innerText();
+    check(g.includes('Maestria 2/5') && g.includes('75/160 XP') && g.includes('potência +3%'), 'garagem mostra a maestria do carro (M10)');
+  }
   await p.locator('#kbody button[data-p="0"]').click();
   await p.waitForTimeout(300);
   check(log().includes('kpart,1,0') && (await p.locator('#kbar').innerText()).includes('100'), 'comprar motor desconta creditos');

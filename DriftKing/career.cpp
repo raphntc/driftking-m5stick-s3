@@ -115,7 +115,7 @@ int findTrack(const char* id) {
 }
 
 static int findModeOf(uint8_t fmt) {
-  uint8_t duel = fmt == CF_TANDEM ? 1 : fmt == CF_TOUGE ? 2 : 0;
+  uint8_t duel = fmt == CF_TANDEM ? 1 : fmt == CF_TOUGE ? 2 : fmt == CF_PRESSURE ? 3 : 0;
   bool race = fmt == CF_RACE || fmt == CF_TIME;
   for (int m = 0; m < NUM_MODES; m++)
     if (MODES[m].duel == duel && (duel || MODES[m].race == race)) return m;
@@ -129,6 +129,62 @@ void reset(CareerSave& s) {
   s.owned = (uint16_t)(1u << s.car);
   s.credits = 1000;
   for (int m = 0; m < NUM_CAR_MODELS && m < 16; m++) car3d::paintOf(CAR_MODELS[m], s.paint[m]);
+}
+
+// the save of Partes 10 and 11 (version 1), as it was stored
+struct CareerSaveV1 {
+  uint8_t version, car;
+  uint16_t beaten, owned;
+  uint8_t prize, prizeRival, repBoost, story;
+  uint16_t feats;
+  uint32_t rep, credits;
+  uint32_t evWon;
+  uint8_t evStars[32];
+  uint8_t loss[10];
+  uint8_t parts[16][6];
+  CarPaint paint[16];
+};
+int v1Size() { return (int)sizeof(CareerSaveV1); }
+
+bool upgrade(const void* v1, int size, CareerSave& s) {
+  if (size != (int)sizeof(CareerSaveV1)) return false;
+  CareerSaveV1 o;
+  memcpy((void*)&o, v1, sizeof o);
+  if (o.version != 1) return false;
+  reset(s);
+  s.car = o.car;
+  s.beaten = o.beaten;
+  s.owned = o.owned;
+  s.prize = o.prize;
+  s.prizeRival = o.prizeRival;
+  s.repBoost = o.repBoost;
+  s.story = o.story;
+  s.feats = o.feats;
+  s.rep = o.rep;
+  s.credits = o.credits;
+  s.evWon[0] = o.evWon;
+  memcpy(s.evStars, o.evStars, sizeof o.evStars);
+  memcpy(s.loss, o.loss, sizeof o.loss);
+  memcpy(s.parts, o.parts, sizeof o.parts);
+  memcpy((void*)s.paint, (const void*)o.paint, sizeof o.paint);
+  return valid(s);
+}
+
+// ---- mastery (M10)
+static const uint16_t MASTERY_XP[6] = {0, 0, 60, 160, 320, 560};  // level 1 at 0 XP
+int masteryLevel(uint16_t xp) {
+  int l = 1;
+  while (l < 5 && xp >= MASTERY_XP[l + 1]) l++;
+  return l;
+}
+int masteryNext(int level) { return level >= 1 && level < 5 ? MASTERY_XP[level + 1] : 0; }
+int addXp(CareerSave& s, int model, uint32_t points) {
+  if (model < 0 || model >= 16) return 0;
+  int before = masteryLevel(s.xp[model]);
+  uint32_t x = s.xp[model] + points / 100;
+  s.xp[model] = (uint16_t)(x > 60000 ? 60000 : x);
+  int after = masteryLevel(s.xp[model]);
+  return after > before ? after : 0;
 }
 
 bool valid(const CareerSave& s) { return s.version == VERSION && s.car < NUM_CAR_MODELS && (s.owned >> s.car & 1); }
@@ -211,7 +267,7 @@ int buyPaint(CareerSave& s, int model, const CarPaint& p) {
 int leagueWins(const CareerSave& s, int rival) {
   const RivalDef& r = RIVALS[rival];
   int n = 0;
-  for (int e = r.firstEvent; e < r.firstEvent + r.nEvents; e++) n += s.evWon >> e & 1;
+  for (int e = r.firstEvent; e < r.firstEvent + r.nEvents; e++) n += evWonAt(s, e);
   return n;
 }
 
@@ -231,9 +287,9 @@ bool featsDone(const CareerSave& s, int rival) {
   return rival >= 0 && rival < NUM_RIVALS && (s.feats & RIVALS[rival].needFeats) == RIVALS[rival].needFeats;
 }
 
-uint16_t checkFeats(const Game& g, CareerSave& s, uint8_t fmt, const char* track) {
+uint32_t checkFeats(const Game& g, CareerSave& s, uint8_t fmt, const char* track) {
   const Game::RunStats& rs = g.runStats();
-  uint16_t f = 0;
+  uint32_t f = 0;
   if (rs.bestBank >= 5000) f |= 1 << FT_COMBO5K;
   if (rs.bestZone >= 3) f |= 1 << FT_ZONE3;
   bool race = fmt == CF_RACE || fmt == CF_TIME;
@@ -241,7 +297,7 @@ uint16_t checkFeats(const Game& g, CareerSave& s, uint8_t fmt, const char* track
   if (race && rs.cleanLaps >= 1) f |= 1 << FT_CLEAN_LAP;
   if (rs.proxS >= 10.0f) f |= 1 << FT_PROX10;
   if (rs.maxTrans >= 3) f |= 1 << FT_TRANS3;
-  uint16_t nw = f & ~s.feats;
+  uint32_t nw = f & ~s.feats;
   s.feats |= f;
   return nw;
 }
@@ -260,10 +316,16 @@ void applyCar(Game& g, const CareerSave& s, int model) {
   g.setPaint(s.paint[model]);
   CarSpec sp;
   tunedSpec(s, model, sp);
+  // mastery: small edges that do not change the car's class
+  int lv = model < 16 ? masteryLevel(s.xp[model]) : 1;
+  if (lv >= 2) sp.steer *= 1.04f;
+  if (lv >= 3) sp.power *= 1.03f;
   g.setPlayerSpec(&sp);
+  g.setMastery(lv);
 }
 
 void leave(Game& g) {
+  g.setMastery(1);
   g.clearLineup();
   g.setPlayerSpec(nullptr);
   g.setSoloRace(false);
@@ -312,14 +374,14 @@ bool setupEvent(Game& g, const CareerSave& s, int ev, int model) {
 }
 
 static void reward(CareerSave& s, int ev, Outcome& o, uint32_t rep, uint32_t credits) {
-  o.first = o.won && !(s.evWon >> ev & 1);
-  if ((s.evWon >> ev & 1)) { rep /= 2; credits /= 2; }  // repeating pays half
+  o.first = o.won && !evWonAt(s, ev);
+  if (evWonAt(s, ev)) { rep /= 2; credits /= 2; }  // repeating pays half
   if (s.repBoost && rep) { rep = rep * 6 / 5; s.repBoost--; }
   o.rep = rep;
   o.credits = credits;
   s.rep += rep;
   s.credits += credits;
-  if (o.won) s.evWon |= 1u << ev;
+  if (o.won) s.evWon[ev >> 5] |= 1u << (ev & 31);
   if (o.stars > s.evStars[ev]) s.evStars[ev] = (uint8_t)o.stars;
 }
 
@@ -328,7 +390,7 @@ Outcome finishEvent(Game& g, CareerSave& s, int ev) {
   const CareerEvent& e = CAREER_EVENTS[ev];
   o.points = g.score();
   uint32_t rep, cr;
-  if (e.fmt == CF_TANDEM || e.fmt == CF_TOUGE) {  // a duel: won, and how
+  if (e.fmt == CF_TANDEM || e.fmt == CF_TOUGE || e.fmt == CF_PRESSURE) {  // a duel: won, and how
     o.place = g.place();
     o.won = g.duelWinner() == 1;
     o.stars = o.won ? (g.duelOneMore() ? 2 : 3) : (g.duelOneMore() ? 1 : 0);
@@ -357,6 +419,7 @@ Outcome finishEvent(Game& g, CareerSave& s, int ev) {
   }
   reward(s, ev, o, rep, cr);
   o.newFeats = checkFeats(g, s, e.fmt, e.track);
+  o.mastery = (uint8_t)addXp(s, g.carIndex(), o.points);
   return o;
 }
 
@@ -408,6 +471,12 @@ void finishRound(Game& g, CareerSave& s, Battle& b) {
     b.youVal[b.round] = (uint32_t)(y * 10 + 0.5f);
     b.himVal[b.round] = (uint32_t)(h * 10 + 0.5f);
     youWin = g.duelWinner() == 1;
+  } else if (rd.fmt == CF_PRESSURE) {  // the bars left, summed over the heats
+    float y, h;
+    g.duelTotals(y, h);
+    b.youVal[b.round] = (uint32_t)(y + 0.5f);
+    b.himVal[b.round] = (uint32_t)(h + 0.5f);
+    youWin = g.duelWinner() == 1;
   } else if (rd.fmt == CF_TOUGE) {
     int yw = 0, hw = 0;
     for (int i = 0; i < g.duelHeatsDone(); i++) (g.duelHeat(i).you > g.duelHeat(i).him ? yw : hw)++;
@@ -420,6 +489,7 @@ void finishRound(Game& g, CareerSave& s, Battle& b) {
     b.himVal[b.round] = g.racer(1).finish > 0 ? (uint32_t)((g.racer(1).finish - start) * 1000) : 0;
   }
   b.newFeats |= checkFeats(g, s, rd.fmt, rd.track);
+  if (int lv = addXp(s, g.carIndex(), g.score())) b.mastery = (uint8_t)lv;
   b.res[b.round] = youWin ? 1 : 0;
   if (youWin) b.you++;
   else b.them++;

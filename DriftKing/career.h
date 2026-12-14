@@ -13,7 +13,7 @@ class Game;
 
 // who crosses first / who scores more / the judge in a tandem (two heats,
 // roles swapped) / cat and mouse downhill / alone against the clock
-enum CareerFormat : uint8_t { CF_RACE = 0, CF_DRIFT, CF_TANDEM, CF_TOUGE, CF_TIME };
+enum CareerFormat : uint8_t { CF_RACE = 0, CF_DRIFT, CF_TANDEM, CF_TOUGE, CF_TIME, CF_PRESSURE };
 
 // Feats (CARREIRA.md 2): goals with the face of a rival, asked before he
 // accepts the challenge. Kept as bits in the save.
@@ -51,7 +51,7 @@ struct RivalDef {
   uint32_t rep;          // REP to challenge
   uint8_t needWins;      // league events won to challenge
   const char* need;      // the feats, in words ("" = none)
-  uint16_t needFeats;    // the feats, bits of Feat
+  uint32_t needFeats;    // the feats, bits of Feat
   const char* taunt;     // before the battle
   const char* respect;   // after you win
   const char* hint;      // after 3 defeats in a row
@@ -70,7 +70,9 @@ extern const int NUM_CAREER_EVENTS;
 extern const char* const PART_NAMES[6];
 extern const char* const CAREER_OPENING;  // story card of a new career
 
-// what is saved (Preferences, key "cr1")
+// what is saved (Preferences, key "cr2"; a "cr1" save of version 1 is
+// converted when it is loaded, see career::upgrade)
+static const int MAX_EVENTS = 64;
 struct CareerSave {
   uint8_t version;
   uint8_t car;              // current car (model index)
@@ -79,21 +81,34 @@ struct CareerSave {
   uint8_t prize;            // 1 = a prize chip to choose
   uint8_t prizeRival;
   uint8_t repBoost;         // events left with +20% REP (prize chip)
-  uint8_t story;            // story cards seen: bit 0 opening, bit 1+i rival i
-  uint16_t feats;           // bit f = Feat done (C6: in what was padding, v1 saves read as 0)
+  uint8_t story;            // story cards seen: bit 0 opening, bit 1+i rival i (bit 7: the ending)
+  uint16_t storyHi;         // story cards seen, rivals 7..9 (bit 0 = rival 7)
+  uint32_t feats;           // bit f = Feat done
   uint32_t rep, credits;
-  uint32_t evWon;           // bit e = event e won at least once
-  uint8_t evStars[32];      // best stars per event
+  uint32_t evWon[2];        // bit e = event e won at least once
+  uint8_t evStars[MAX_EVENTS];  // best stars per event
   uint8_t loss[10];         // defeats in a row against each rival
   uint8_t parts[16][6];     // part level 0..3 per car
   CarPaint paint[16];       // paint per car
+  uint16_t xp[16];          // M10: mastery of each car (style points / 100)
+  uint8_t pad[4];
 };
 
 namespace career {
-static const uint8_t VERSION = 1;
+static const uint8_t VERSION = 2;
 static const int MAX_PART = 3;
 
 void reset(CareerSave& s);                 // a new career: Pardal R, 1000 credits
+// a version 1 save (the bytes of key "cr1") into today's; false if it is not one
+bool upgrade(const void* v1, int size, CareerSave& s);
+int v1Size();
+inline bool evWonAt(const CareerSave& s, int e) { return e >= 0 && e < MAX_EVENTS && (s.evWon[e >> 5] >> (e & 31) & 1); }
+// M10 mastery (MECANICAS 7.3): level 1..5 of a car from its XP, and what the
+// next level needs. 2: steering +4%, 3: power +3%, 4: the combo starts at
+// x1.5, 5: a longer nitro and the gold paint
+int masteryLevel(uint16_t xp);
+int masteryNext(int level);                // XP for that level (0 past the top)
+int addXp(CareerSave& s, int model, uint32_t points);  // returns the new level if it went up, else 0
 bool valid(const CareerSave& s);
 int current(const CareerSave& s);          // next rival to beat (NUM_RIVALS = all beaten)
 bool owns(const CareerSave& s, int model);
@@ -123,11 +138,12 @@ struct Outcome {
   bool won = false, first = false;   // won it / for the first time
   int place = 0, stars = 0;
   uint32_t points = 0, rep = 0, credits = 0;
-  uint16_t newFeats = 0;             // feats done for the first time in this run
+  uint32_t newFeats = 0;             // feats done for the first time in this run
+  uint8_t mastery = 0;               // M10: the car reached this mastery level (0 = no new level)
 };
 // the feats a finished run did (from the game's run stats); adds them to the
 // save and returns the new ones
-uint16_t checkFeats(const Game& g, CareerSave& s, uint8_t fmt, const char* track);
+uint32_t checkFeats(const Game& g, CareerSave& s, uint8_t fmt, const char* track);
 bool setupEvent(Game& g, const CareerSave& s, int ev, int model);
 Outcome finishEvent(Game& g, CareerSave& s, int ev);
 
@@ -138,7 +154,8 @@ struct Battle {
   int8_t res[3] = {-1, -1, -1};     // 1 you, 0 him
   bool done = false, won = false;
   uint32_t youVal[3] = {}, himVal[3] = {};  // points, time in ms (race, time attack), judge x10 (tandem), heats (touge)
-  uint16_t newFeats = 0;
+  uint32_t newFeats = 0;
+  uint8_t mastery = 0;
 };
 bool setupRound(Game& g, const CareerSave& s, Battle& b, int model);
 void finishRound(Game& g, CareerSave& s, Battle& b);

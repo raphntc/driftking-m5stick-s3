@@ -1025,9 +1025,11 @@ void Game::burnNitro(int idx, Car& c, const Input& in, float dt) {
   c.boost = false;
   if (!modeDef->race || st != ST_RACE || duelKind) return;
   if (in.nitro && r.nitro > 0.02f) {
+    if (idx == 0 && !r.burning) runSt.nitroUses++;
     c.boost = true;
-    r.nitro = fmaxf(0, r.nitro - dt / 3.0f);
+    r.nitro = fmaxf(0, r.nitro - dt / (idx == 0 && masteryLv >= 5 ? 3.9f : 3.0f));  // mastery 5: 30% longer
   }
+  r.burning = c.boost;
 }
 
 // steering towards a direction with the physics 2.0 controller of the
@@ -1395,7 +1397,7 @@ float Game::assistPointMul() const {
 
 void Game::resetChain() {
   pendingScore = 0;
-  multiplier = 1;
+  multiplier = baseMult();
   chainTime = stepTime = 0;
   lastSide = 0;
   nearWall = overLimit = false;
@@ -1515,10 +1517,10 @@ void Game::scoring(float dt) {
       else if (lastBanked > 800) banner("BELO DRIFT!", COL_GREEN, 1.0f);
       resetChain();
     } else if (calmTime > 0.6f) {
-      multiplier = fmaxf(1.0f, multiplier - 0.5f * dt);  // decay
+      multiplier = fmaxf(baseMult(), multiplier - 0.5f * dt);  // decay
     }
   } else {
-    multiplier = 1;
+    multiplier = baseMult();
     chainTime = stepTime = 0;
     lastSide = 0;
   }
@@ -1728,7 +1730,7 @@ void Game::update(float dt, const Input& inRaw) {
     Input bi;
     Car& b = bots[k];
     if (st == ST_RACE || st == ST_FINISH) {
-      if (modeDef->race || duelKind == DUEL_TOUGE) aiDrive(k, bi, dt);
+      if (modeDef->race || duelKind == DUEL_TOUGE || duelKind == DUEL_PRESSURE) aiDrive(k, bi, dt);
       else {  // drift: the autopilot is a drift driver; the level sets its pace
         autopilot(b, bi);
         bi.throttle *= ai[k].driftThr;

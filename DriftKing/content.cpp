@@ -494,6 +494,8 @@ const ModeDef MODES[] = {
   // duels (Parte 11): one rival, two heats with the roles swapped
   {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri festival", 1},
   {"touge", "Touge", 1, true, RANK_SCORE, false, false, 1, false, "kiri zigue", 2},
+  // M10: pressure, a road duel: whoever stays behind loses the bar
+  {"pressao", "Pressao", 1, true, RANK_SCORE, false, false, 1, false, "sol porto zigue kiri elevado", 3},
   // Mp4: the city with its traffic, alone: grazes score, touches cost
   {"rush", "Hora do Rush", 2, true, RANK_SCORE, false, false, 0, false, "orla porto sol centro", 0, 2},
   // Mp6: from A to B across the Centro, against 3 rivals, in light traffic

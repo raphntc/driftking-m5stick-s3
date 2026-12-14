@@ -331,10 +331,11 @@ function hud(m){
   // duelo (Parte 11): quem lidera e a distancia / proximidade
   const du=m.du|0;document.body.classList.toggle('duel',du>0);
   if(du){$('dul').textContent=(m.dl?'LÍDER':'PERSEGUIDOR')+' · B'+m.hn;
-    if(du===1)setStat('duv',m.dl?(m.gs/10).toFixed(1)+'S':m.px+'%');
+    if(du===3){$('dul').textContent='PRESSÃO · B'+m.hn;setStat('duv',(m.pv|0)+'·'+(m.ph|0));}
+    else if(du===1)setStat('duv',m.dl?(m.gs/10).toFixed(1)+'S':m.px+'%');
     else{const g=(m.dl?m.gs:-m.gs)/10;setStat('duv',(g>=0?'+':'')+g.toFixed(1)+'S');}}
   // camada de tensao: so correndo (st 2) um duelo
-  {let tv=0;if(du&&m.st===2){if(du===1)tv=m.dl?Math.max(0,1-Math.abs(m.gs)/25):(m.px|0)/100;else tv=Math.max(0,1-Math.abs(m.gs)/30);}
+  {let tv=0;if(du&&m.st===2){if(du===3)tv=Math.max(0,1-(m.pv|0)/100);else if(du===1)tv=m.dl?Math.max(0,1-Math.abs(m.gs)/25):(m.px|0)/100;else tv=Math.max(0,1-Math.abs(m.gs)/30);}
    if(tv>0||music.tensionLevel()>0)music.tension(tv);}
   if(m.st!==4&&m.st!==lastState)$('res').classList.remove('show');
   gauges.draw(m);
@@ -404,12 +405,12 @@ function breakdown(m){
 }
 // ordem de chegada do modo Corrida
 // duelo: as baterias (depois de cada uma e no fim)
-function duelRes(m){const T=m.k===1,f=v=>T?(v/10).toFixed(0):((v>=0?'+':'')+(v/10).toFixed(1)+' s');
-  let h='<h4>'+(m.w?(m.w===1?'VOCÊ VENCEU O DUELO':'DERROTA'):(T?'TANDEM':'TOUGE'))+'</h4>';
-  m.h.forEach((x,i)=>{h+='<div class="r'+(x[0]>=x[1]?' me':'')+'"><span>B'+(i+1)+' '+(x[2]?'líder':'perseg.')+'</span><span>'+(T?f(x[0])+' × '+f(x[1]):f(x[0])+(x[7]===1?' passou!':x[7]===2?' passado':''))+'</span></div>';
+function duelRes(m){const T=m.k===1,P=m.k===3,f=v=>T?(v/10).toFixed(0):P?Math.round(v/10)+'%':((v>=0?'+':'')+(v/10).toFixed(1)+' s');
+  let h='<h4>'+(m.w?(m.w===1?'VOCÊ VENCEU O DUELO':'DERROTA'):(T?'TANDEM':P?'PRESSÃO':'TOUGE'))+'</h4>';
+  m.h.forEach((x,i)=>{h+='<div class="r'+(x[0]>=x[1]?' me':'')+'"><span>B'+(i+1)+' '+(x[2]?'líder':'perseg.')+'</span><span>'+(T?f(x[0])+' × '+f(x[1]):P?'barra '+f(x[0])+' × '+f(x[1])+(x[7]===1?' esgotou ele':x[7]===2?' esgotou':''):f(x[0])+(x[7]===1?' passou!':x[7]===2?' passado':''))+'</span></div>';
     if(T&&i===m.h.length-1)h+='<div class="r"><span>'+(x[2]?'linha '+x[3]+' · ângulo '+x[4]+' · estilo '+x[5]:'proximidade '+x[6]+' · ângulo '+x[4])+'</span></div>';});
   if(m.om&&!m.w&&m.h.length===2)h+='<div class="r me"><span>EMPATE: MAIS UMA!</span></div>';
-  if(m.w)h+='<div class="r"><span>total</span><span>'+(T?f(m.ty)+' × '+f(m.th):f(m.ty))+'</span></div>';
+  if(m.w)h+='<div class="r"><span>total</span><span>'+(T||P?f(m.ty)+' × '+f(m.th):f(m.ty))+'</span></div>';
   $('res').innerHTML=h;$('res').classList.add('show');
   if(m.w)vib(m.w===1?[60,40,60,40,200]:400);}
 function result(m){
@@ -815,10 +816,13 @@ const garage=(()=>{
 // ---------------- carreira (Lista dos Reis, liga, batalha, garagem)
 const career=(()=>{
   let K=null,tab='lista',selR=-1,B=null,gcar=-1,gp=null,active=false;
-  const FMT=['Corrida','Drift','Tandem','Touge','Contrarrelógio'];
-  // valor de uma rodada: tempo (corrida, contrarrelogio), pontos (drift), nota do juiz x10 (tandem), baterias (touge)
-  const rv=(f,v)=>f===1?n0(v)+' pts':f===2?(v/10).toFixed(1).replace('.',',')+' nota':f===3?v+' bat.':fmtT(v);
+  const FMT=['Corrida','Drift','Tandem','Touge','Contrarrelógio','Pressão'];
+  // valor de uma rodada: tempo (corrida, contrarrelogio), pontos (drift), nota do juiz x10 (tandem), baterias (touge), barras (pressao)
+  const rv=(f,v)=>f===1?n0(v)+' pts':f===2?(v/10).toFixed(1).replace('.',',')+' nota':f===3?v+' bat.':f===5?v+'% barra':fmtT(v);
   const feats=bits=>K&&K.fn?K.fn.filter((_,f)=>bits>>f&1):[];
+  // maestria (M10): o que cada nivel do carro libera
+  const MAST=['','','esterço +4%','potência +3%','combo começa em ×1,5','nitro 30% mais longo e pintura dourada'];
+  function mastToast(lv){if(lv>1)setTimeout(()=>toast('MAESTRIA '+lv+': '+MAST[lv].toUpperCase(),'#4cf'),300);}
   function featToast(bits){feats(bits).forEach((t,i)=>setTimeout(()=>toast('FEITO: '+t.toUpperCase(),'#f4c'),400+i*1800));}
   const fmtT=ms=>{if(!ms)return '—';const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
   const carName=m=>CAT.car[m]?CAT.car[m][1]:'?';
@@ -866,6 +870,9 @@ const career=(()=>{
     if(!gp||gp.m!==gcar)gp={m:gcar,p:[c[4],c[5],c[6]]};
     let h=cars().replace('id="kcars"','id="kgcars"').replace(/class="act"/g,'').replace('data-v="'+gcar+'"','data-v="'+gcar+'" class="act"');
     h+='<div class="kcard"><h4>'+esc(carName(gcar))+' <span class="cls '+c[2]+'">'+c[2]+'</span> ID '+c[1]+'</h4><div class="idbar"><i style="width:'+Math.round(c[1]/10)+'%"></i></div>';
+    const ml=Math.max(1,Math.min(5,c[7]|0));
+    if(c[7])h+='<div class="kpart"><span>Maestria '+ml+'/5</span><span class="pips">'+'★'.repeat(ml)+'☆'.repeat(5-ml)+'</span><span>'+(c[9]?c[8]+'/'+c[9]+' XP':'MÁX')+'</span></div>'
+      +(ml<5?'<div class="q">Próximo: '+MAST[ml+1]+'</div>':'');
     c[3].forEach((lv,p)=>{h+='<div class="kpart"><span>'+PN[p]+'</span><span class="pips">'+'●'.repeat(lv)+'○'.repeat(3-lv)+'</span>'+(lv>=3?'<span>MÁX</span>':'<button class="mb" data-p="'+p+'">+1 · '+n0(K.pc[lv])+' cr</button>')+'</div>';});
     h+='<div>Carroceria</div><div class="sw" id="kbody0">'+COLS.map(x=>'<button data-k="0" data-h="'+x+'" style="background:#'+x+'" class="'+(gp.p[0]===x?'act':'')+'"></button>').join('')+'</div>';
     h+='<div>Vinil</div><div class="sw">'+COLS.map(x=>'<button data-k="1" data-h="'+x+'" style="background:#'+x+'" class="'+(gp.p[1]===x?'act':'')+'"></button>').join('')+'</div>';
@@ -892,8 +899,8 @@ const career=(()=>{
     else if(d.v!==undefined)send('kview,'+d.v);});
   function data(m){K=m;if(selR<0)selR=Math.min(m.cur,9);if(m.msg)toast(m.msg.toUpperCase(),'#ffd600');if($('s_car').classList.contains('show'))render();}
   function outcome(m){const v=K&&K.ev[m.ev],f=v?v[1]:0;
-    if(m.nf)featToast(m.nf);
-    pop('<h4>'+(m.won?'VENCEU! ':'')+esc(v?v[0]:'')+'</h4>'+(f===4?'<div>tempo '+fmtT(m.ms)+'</div>':f===2||f===3?'<div>'+(m.won?'você venceu o duelo':'perdeu o duelo')+'</div>':m.place?'<div>'+m.place+'º lugar</div>':'<div>'+n0(m.pts)+' pontos</div>')
+    if(m.nf)featToast(m.nf);if(m.ml)mastToast(m.ml);
+    pop('<h4>'+(m.won?'VENCEU! ':'')+esc(v?v[0]:'')+'</h4>'+(f===4?'<div>tempo '+fmtT(m.ms)+'</div>':f===2||f===3||f===5?'<div>'+(m.won?'você venceu o duelo':'perdeu o duelo')+'</div>':m.place?'<div>'+m.place+'º lugar</div>':'<div>'+n0(m.pts)+' pontos</div>')
       +feats(m.nf||0).map(t=>'<div class="q">Feito: '+esc(t)+'</div>').join('')
       +'<div>'+stars(m.stars)+'</div><div class="ok">+'+n0(m.rep)+' REP · +'+n0(m.cr)+' créditos</div>'+(m.first?'<div class="q">Primeira vitória neste evento!</div>':'')
       +'<button class="mb go" data-a="ok">CONTINUAR</button>');menu.open('car');}
@@ -901,7 +908,7 @@ const career=(()=>{
     let h='<h4>BATALHA · #'+(r?r[0]:'')+' '+nm+'</h4>';
     for(let i=0;i<3;i++){if(m.res[i]<0)continue;const f=m.fmt[i];
       h+='<div>Rodada '+(i+1)+' · '+FMT[f]+': você '+rv(f,m.yv[i])+' × '+(f===4?'alvo ':'')+rv(f,m.hv[i])+' → <b class="'+(m.res[i]?'ok':'no')+'">'+(m.res[i]?'você':nm)+'</b></div>';}
-    if(m.nf)featToast(m.nf);
+    if(m.nf)featToast(m.nf);if(m.ml)mastToast(m.ml);
     h+='<div><b>Placar: '+m.you+' × '+m.them+'</b></div>';
     if(!m.done)h+='<button class="mb go" data-a="next">'+(m.round===2?'DESEMPATE':'PRÓXIMA RODADA')+'<small>'+FMT[m.fmt[m.round]]+'</small></button>';
     else if(m.won)h+='<div class="ok">VOCÊ VENCEU! O '+esc(r?carName(r[3]):'carro')+' é seu (veja no M5Stick).</div><div>Escolha 1 ficha de prêmio:</div><div class="row2"><button class="mb" data-a="prize0">+1.500 créditos</button><button class="mb" data-a="prize1">+20% REP<small>nos próximos 3 eventos</small></button></div><button class="mb" data-a="prize2">MOTOR NÍVEL 3<small>no carro ganho</small></button>';

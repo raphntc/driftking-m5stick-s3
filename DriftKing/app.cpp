@@ -485,9 +485,9 @@ static void sendTelemetry() {
   // duelo: tipo, quem lidera, bateria, distancia (px e decimos de s) e proximidade
   if (game.duel()) {
     n--;
-    n += snprintf(buf + n, sizeof buf - n, ",\"du\":%d,\"dl\":%d,\"hn\":%d,\"gp\":%d,\"gs\":%d,\"px\":%d}", game.duel(),
-                  game.duelYouLead() ? 1 : 0, game.duelHeatNo() + 1, (int)game.duelGapPx(), (int)(game.duelGapS() * 10),
-                  (int)(game.duelProx() * 100));
+    n += snprintf(buf + n, sizeof buf - n, ",\"du\":%d,\"dl\":%d,\"hn\":%d,\"gp\":%d,\"gs\":%d,\"px\":%d,\"pv\":%d,\"ph\":%d}",
+                  game.duel(), game.duelYouLead() ? 1 : 0, game.duelHeatNo() + 1, (int)game.duelGapPx(),
+                  (int)(game.duelGapS() * 10), (int)(game.duelProx() * 100), (int)game.duelPress(0), (int)game.duelPress(1));
   }
   // HUD (Ct3): marcha, giro, angulo e as posicoes no mini-mapa (voce primeiro)
   int gear, rpm, ang;
@@ -635,7 +635,8 @@ static void sendEvent(const char* name, uint32_t value) {
 
 // ------------------------------------------------------------ carreira
 // (docs/CARREIRA.md) A Lista dos Reis, a liga, a batalha e a garagem. O save
-// fica no Preferences ("cr1"); as regras ficam em career.cpp.
+// fica no Preferences ("cr2"; um "cr1" da versao 1 e convertido); as regras
+// ficam em career.cpp.
 static CareerSave cs;
 static career::Battle battle;
 static int8_t careerEv = -1;      // evento da liga em andamento
@@ -644,10 +645,15 @@ static uint32_t revealAt = 0;     // mostrar o carro ganho no M5Stick
 static char chTop[32], chSub[48];
 
 static void loadCareer() {
-  if (prefs.getBytesLength("cr1") == sizeof(CareerSave)) prefs.getBytes("cr1", &cs, sizeof cs);
+  if (prefs.getBytesLength("cr2") == sizeof(CareerSave)) prefs.getBytes("cr2", &cs, sizeof cs);
+  else if (prefs.getBytesLength("cr1") == (size_t)career::v1Size()) {  // a save of the Partes 10-11
+    static uint8_t v1[512];
+    prefs.getBytes("cr1", v1, career::v1Size());
+    if (career::upgrade(v1, career::v1Size(), cs)) prefs.putBytes("cr2", &cs, sizeof cs);
+  }
   if (!career::valid(cs)) career::reset(cs);
 }
-static void saveCareer() { prefs.putBytes("cr1", &cs, sizeof cs); }
+static void saveCareer() { prefs.putBytes("cr2", &cs, sizeof cs); }
 
 // texto JSON com aspas escapadas
 static int jstr(char* b, size_t n, const char* s) {
@@ -663,18 +669,18 @@ static int jstr(char* b, size_t n, const char* s) {
 }
 
 static void sendCareer(const char* msg = "") {
-  static char buf[6144];
+  static char buf[10240];
   const int N = sizeof buf;
   int cur = career::current(cs);
   int n = snprintf(buf, N, "{\"t\":\"k\",\"rep\":%lu,\"cr\":%lu,\"car\":%d,\"cur\":%d,\"beat\":%u,\"prize\":%d,\"boost\":%d,"
                    "\"story\":%d,\"stars\":%d,\"pc\":[%d,%d,%d],\"ppc\":%d,\"msg\":",
-                   (unsigned long)cs.rep, (unsigned long)cs.credits, cs.car, cur, cs.beaten, cs.prize, cs.repBoost, cs.story,
+                   (unsigned long)cs.rep, (unsigned long)cs.credits, cs.car, cur, cs.beaten, cs.prize, cs.repBoost, cs.story | cs.storyHi << 8,
                    career::totalStars(cs), career::partCost(1), career::partCost(2), career::partCost(3), career::paintCost());
   n += jstr(buf + n, N - n, msg);
   n += snprintf(buf + n, N - n, ",\"open\":");
   n += jstr(buf + n, N - n, CAREER_OPENING);
   // feitos: nomes e os ja cumpridos (bits)
-  n += snprintf(buf + n, N - n, ",\"fe\":%u,\"fn\":[", cs.feats);
+  n += snprintf(buf + n, N - n, ",\"fe\":%lu,\"fn\":[", (unsigned long)cs.feats);
   for (int f = 0; f < FT_COUNT; f++) {
     if (f) buf[n++] = ',';
     n += jstr(buf + n, N - n, FEAT_NAMES[f]);
@@ -696,7 +702,7 @@ static void sendCareer(const char* msg = "") {
     int nr = d.nround == 3 ? 3 : 2;
     for (int k = 0; k < nr; k++)
       n += snprintf(buf + n, N - n, "%s[%d,\"%s\"]", k ? "," : "", d.round[k].fmt, TRACKS[career::findTrack(d.round[k].track)].name);
-    n += snprintf(buf + n, N - n, "],%d,%d,%u]", d.firstEvent, d.nEvents, d.needFeats);
+    n += snprintf(buf + n, N - n, "],%d,%d,%lu]", d.firstEvent, d.nEvents, (unsigned long)d.needFeats);
   }
   // o rival atual: frases
   if (cur < NUM_RIVALS) {
@@ -718,10 +724,10 @@ static void sendCareer(const char* msg = "") {
     n += snprintf(buf + n, N - n, "%s[", e ? "," : "");
     n += jstr(buf + n, N - n, d.name);
     n += snprintf(buf + n, N - n, ",%d,\"%s\",%d,\"%s\",%d,%d,[%lu,%lu,%lu]]", d.fmt, TRACKS[career::findTrack(d.track)].name, d.rivals,
-                  d.maxCls == 255 ? "" : CLASS_NAMES[d.maxCls], cs.evStars[e], (int)(cs.evWon >> e & 1), (unsigned long)d.goal[0],
+                  d.maxCls == 255 ? "" : CLASS_NAMES[d.maxCls], cs.evStars[e], (int)career::evWonAt(cs, e), (unsigned long)d.goal[0],
                   (unsigned long)d.goal[1], (unsigned long)d.goal[2]);
   }
-  // garagem: carro, ID, classe, pecas, pintura
+  // garagem: carro, ID, classe, pecas, pintura, maestria (nivel, XP, XP do proximo)
   n += snprintf(buf + n, N - n, "],\"cars\":[");
   int k = 0;
   for (int m = 0; m < NUM_CAR_MODELS && m < 16 && n < N - 120; m++) {
@@ -729,9 +735,10 @@ static void sendCareer(const char* msg = "") {
     int id = career::carIndex(cs, m);
     const uint8_t* p = cs.parts[m];
     const CarPaint& pt = cs.paint[m];
-    n += snprintf(buf + n, N - n, "%s[%d,%d,\"%s\",[%d,%d,%d,%d,%d,%d],\"%02x%02x%02x\",\"%02x%02x%02x\",%d]", k++ ? "," : "", m, id,
+    int ml = career::masteryLevel(cs.xp[m]);
+    n += snprintf(buf + n, N - n, "%s[%d,%d,\"%s\",[%d,%d,%d,%d,%d,%d],\"%02x%02x%02x\",\"%02x%02x%02x\",%d,%d,%u,%d]", k++ ? "," : "", m, id,
                   CLASS_NAMES[career::classOfIndex(id)], p[0], p[1], p[2], p[3], p[4], p[5], pt.body[0], pt.body[1], pt.body[2],
-                  pt.vinyl[0], pt.vinyl[1], pt.vinyl[2], pt.pattern);
+                  pt.vinyl[0], pt.vinyl[1], pt.vinyl[2], pt.pattern, ml, cs.xp[m], career::masteryNext(ml));
   }
   n += snprintf(buf + n, N - n, "]}");
   ws.broadcastTXT(buf, n);
@@ -742,11 +749,11 @@ static void sendBattle() {
   const RivalDef& d = RIVALS[battle.rival < 0 ? 0 : battle.rival];
   int nr = d.nround == 3 ? 3 : 2;
   int n = snprintf(buf, sizeof buf, "{\"t\":\"kb\",\"r\":%d,\"round\":%d,\"you\":%d,\"them\":%d,\"done\":%d,\"won\":%d,\"res\":[%d,%d,%d],"
-                   "\"fmt\":[%d,%d,%d],\"yv\":[%lu,%lu,%lu],\"hv\":[%lu,%lu,%lu],\"nr\":%d,\"nf\":%u}",
+                   "\"fmt\":[%d,%d,%d],\"yv\":[%lu,%lu,%lu],\"hv\":[%lu,%lu,%lu],\"nr\":%d,\"nf\":%lu,\"ml\":%d}",
                    battle.rival, battle.round, battle.you, battle.them, battle.done, battle.won, battle.res[0], battle.res[1],
                    battle.res[2], d.round[0].fmt, d.round[1].fmt, d.round[2].fmt, (unsigned long)battle.youVal[0],
                    (unsigned long)battle.youVal[1], (unsigned long)battle.youVal[2], (unsigned long)battle.himVal[0],
-                   (unsigned long)battle.himVal[1], (unsigned long)battle.himVal[2], nr, battle.newFeats);
+                   (unsigned long)battle.himVal[1], (unsigned long)battle.himVal[2], nr, (unsigned long)battle.newFeats, battle.mastery);
   ws.broadcastTXT(buf, n);
 }
 
@@ -782,7 +789,11 @@ static void careerCommand(const char* b) {
   int a = 0, c = 0, d = 0;
   if (strcmp(b, "kget") == 0) sendCareer();
   else if (strcmp(b, "knew") == 0) { career::reset(cs); battle = career::Battle(); saveCareer(); sendCareer("Carreira nova!"); }
-  else if (sscanf(b, "kstory,%d", &a) == 1) { cs.story |= (uint8_t)(1 << (a & 7)); saveCareer(); }
+  else if (sscanf(b, "kstory,%d", &a) == 1) {  // bits 0..7 in story, 8..15 in storyHi (rivals 7..9, the ending)
+    if (a >= 0 && a < 8) cs.story |= (uint8_t)(1 << a);
+    else if (a >= 8 && a < 16) cs.storyHi |= (uint16_t)(1 << (a - 8));
+    saveCareer();
+  }
   else if (sscanf(b, "kcar,%d", &a) == 1) {
     if (career::owns(cs, a)) { cs.car = (uint8_t)a; saveCareer(); }
     sendCareer();
@@ -843,9 +854,9 @@ static void careerFinish() {
     saveCareer();
     char buf[240];
     int n = snprintf(buf, sizeof buf, "{\"t\":\"ko\",\"ev\":%d,\"place\":%d,\"stars\":%d,\"pts\":%lu,\"rep\":%lu,\"cr\":%lu,\"won\":%d,\"first\":%d,"
-                     "\"ms\":%lu,\"nf\":%u}",
+                     "\"ms\":%lu,\"nf\":%lu,\"ml\":%d}",
                      careerEv, o.place, o.stars, (unsigned long)o.points, (unsigned long)o.rep, (unsigned long)o.credits, o.won, o.first,
-                     (unsigned long)game.raceMs(), o.newFeats);
+                     (unsigned long)game.raceMs(), (unsigned long)o.newFeats, o.mastery);
     ws.broadcastTXT(buf, n);
     sendCareer();
   } else if (careerBattle) {
@@ -854,6 +865,7 @@ static void careerFinish() {
     saveCareer();
     sendBattle();
     battle.newFeats = 0;  // avisados uma vez
+    battle.mastery = 0;
     sendCareer();
     if (battle.done && battle.won) revealAt = millis() + 4500;
   }

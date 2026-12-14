@@ -255,6 +255,7 @@ struct Racer {
   float finish = 0;      // race time at the line (0 = running)
   float nitro = 0;       // 0..1
   float boostT = 0;      // nitro burning (s)
+  bool burning = false;  // the nitro was lit last step
   // drift with rivals: the AI's points, judged like the player's
   float pts = 0, pend = 0, mult = 1, step = 0, calm = 0;
   float sidePx = 0, maxDeg = 0, maxKmh = 0; int8_t side = 0; uint8_t trans = 0;
@@ -263,7 +264,7 @@ struct Racer {
 // duels (MECANICAS 6.2, MAPAS Mp3b): one rival, two heats with the roles
 // swapped, "MAIS UMA!" on a tie. Tandem is judged (line, angle and style,
 // plus proximity and imitation for the chaser); touge by the gap at the line.
-enum DuelKind : uint8_t { DUEL_OFF = 0, DUEL_TANDEM, DUEL_TOUGE };
+enum DuelKind : uint8_t { DUEL_OFF = 0, DUEL_TANDEM, DUEL_TOUGE, DUEL_PRESSURE };  // M10: pressure (6.3)
 struct JudgeAcc {  // one car, one heat
   float curveT = 0, curveDriftT = 0, driftT = 0, angSum = 0, kmhSum = 0;
   float proxT = 0, proxSum = 0, matchSum = 0, calm = 0;
@@ -273,10 +274,10 @@ struct JudgeAcc {  // one car, one heat
   bool wasOff = false, wasSpin = false;
 };
 struct DuelHeat {
-  float you = 0, him = 0;  // tandem: notes 0..100; touge: seconds (+ = good for you)
+  float you = 0, him = 0;  // tandem: notes 0..100; touge: seconds (+ = good for you); pressure: bars 0..100
   uint8_t youLead = 0;
   uint8_t line = 0, ang = 0, style = 0, prox = 0;  // the player's breakdown (tandem)
-  uint8_t pass = 0;        // touge: 1 you passed him, 2 he passed you
+  uint8_t pass = 0;        // touge: 1 you passed him, 2 he passed you; pressure: 1 his bar ran out, 2 yours
 };
 
 // ghost run (M7): one pose every 150 ms, played back with interpolation
@@ -418,6 +419,8 @@ class Game {
     float proxS = 0;        // tandem: seconds glued to the leader (proximity > 50%)
     uint16_t grazes = 0;    // Mp4: close passes of traffic
     uint8_t weaves = 0, touches = 0, trafficHits = 0;
+    float minPress = 100;   // M10: the lowest your pressure bar went
+    uint8_t nitroUses = 0;  // C7: times you lit the nitro
   };
   const RunStats& runStats() const { return runSt; }
   // opponents' level (0 easy, 1 normal, 2 hard) and number: 3..5 in the
@@ -458,6 +461,9 @@ class Game {
   void setSoloRace(bool on) { soloRaceOn = on; }
   bool soloRace() const { return soloRaceOn; }
   void setPlayerSpec(const CarSpec* sp) { if (sp) { pspec = *sp; pspecOn = true; } else pspecOn = false; }
+  // M10 mastery level of the player's car (1..5): 4 starts the combo at x1.5, 5 a longer nitro
+  void setMastery(int lv) { masteryLv = (uint8_t)(lv < 1 ? 1 : lv > 5 ? 5 : lv); }
+  int mastery() const { return masteryLv; }
   const CarSpec& specOf(const Car& c) const { return (&c == &car && pspecOn) ? pspec : CAR_MODELS[c.model].spec; }
   // career: the challenge screen (CARREIRA.md 2) on the title: the rival's
   // car turning in 3D, his number, name, class and a line
@@ -468,7 +474,7 @@ class Game {
   bool challengeShown() const { return chOn; }
   // duels: set before start() (career: with a lineup of one rival)
   // (the mode sets it: the Tandem and Touge modes)
-  void setDuel(int kind) { duelKind = (uint8_t)(kind < 0 || kind > DUEL_TOUGE ? 0 : kind); }
+  void setDuel(int kind) { duelKind = (uint8_t)(kind < 0 || kind > DUEL_PRESSURE ? 0 : kind); }
   int duel() const { return duelKind; }
   bool duelYouLead() const { return duelLead; }
   int duelHeatNo() const { return heatNo; }         // heat being run (0..)
@@ -479,6 +485,7 @@ class Game {
   float duelGapPx() const { return gapPx; }         // leader ahead of the chaser (px)
   float duelGapS() const { return gapS; }           // the same in seconds
   float duelProx() const { return proxNow; }        // tandem: chaser's proximity now (0..1)
+  float duelPress(int i) const { return press[i & 1]; }  // pressure: the bars (0 you, 1 him), 0..100
   void duelTotals(float& you, float& him) const;
   static const int MAX_HEATS = 4;
   bool aiBand = true;  // balance by the gap to the player (off: tests measure the levels)
@@ -556,6 +563,12 @@ class Game {
   DuelHeat heats[MAX_HEATS];
   JudgeAcc jdg[2];
   float heatPause = 0, passT = 0, gapPx = 0, gapS = 0, proxNow = 0;
+  // M10 pressure: each one's bar (0 you, 1 him), the last frame's speed and
+  // grass/spin (a hit, the grass or a spin takes a chunk)
+  float press[2] = {100, 100}, pressSpd[2] = {0, 0};
+  bool pressOff[2] = {false, false}, pressSpin[2] = {false, false};
+  float pressHitCool[2] = {0, 0};
+  bool pressureStep(float dt);
   void duelPlace();
   void duelStep(float dt);
   void duelAi(Input& bi, float dt);
@@ -592,6 +605,8 @@ class Game {
   uint32_t totalScore = 0, hiScore = 0, lastBanked = 0;
   bool gotNewHigh = false;
   float multiplier = 1;     // 1..5 in 0.5 steps (P3)
+  uint8_t masteryLv = 1;
+  float baseMult() const { return masteryLv >= 4 ? 1.5f : 1.0f; }
   float crowdHype = 0;      // Mp8: seconds of cheering left (Festival)
   RunStats runSt;
   TrafficCar traf[MAX_TRAFFIC];
