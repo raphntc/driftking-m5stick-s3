@@ -16,6 +16,7 @@
 #include <LittleFS.h>
 
 #include "game.h"
+#include "career.h"
 #include "loading.h"
 #include "controller_html.h"
 #include "chip.h"
@@ -307,6 +308,9 @@ static void parseBinary(const uint8_t* p, size_t n) {
 static void sendConfig();
 static void sendTop();
 static void sendCatalog();
+static bool mapDirty = true;  // mandar o mini-mapa (Ct3) na proxima telemetria
+static void careerCommand(const char* b);
+static void leaveCareer();
 // the paint chosen in the garage for the current car (if any)
 static void loadPaint() {
   if (prefs.getUChar("ptc", 255) != game.carIndex() || prefs.getBytesLength("pt") != sizeof(CarPaint)) return;
@@ -323,6 +327,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
       sendConfig();
       sendCatalog();
       sendTop();
+      mapDirty = true;
       break;
     case WStype_DISCONNECTED:
       controllers = ws.connectedClients();
@@ -340,6 +345,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         ws.sendTXT(num, out, n2);
       }
       else if (strcmp(buf, "start") == 0) startRequested = true;
+      else if (buf[0] == 'k') careerCommand(buf);
       else if (strncmp(buf, "assist,", 7) == 0) {  // ajudas: 0 pro, 1 normal, 2 iniciante
         game.setAssist(atoi(buf + 7));
         prefs.putUChar("assist", game.assist());
@@ -355,6 +361,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         if (sscanf(buf, "sel,%d,%d,%d", &t, &m, &c) == 3 && (game.state() == ST_TITLE || game.state() == ST_FINISH)) {
           if (game.state() == ST_FINISH) game.toTitle();
           if (game.topChanged) saveTop();
+          leaveCareer();  // jogo livre
           bool ok = game.setTrack(t) && game.setMode(m) && game.setCar(c);
           if (ok) {
             if (prefs.getUChar("car", 0) != c) prefs.putUChar("ptc", 255);  // other car: its own paint
@@ -438,8 +445,33 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
   }
 }
 
+// mini-mapa (Ct3): o contorno do mapa em 0..250 mantendo a proporcao; os carros
+// vao na telemetria na mesma escala
+static float mmX0, mmY0, mmK = 1;
+static int mapTrack = -1;
+static void mapScale() {
+  const Track& t = game.track;
+  float w = t.maxX - t.minX, h = t.maxY - t.minY, e = w > h ? w : h;
+  mmK = e > 1 ? 250.0f / e : 1;
+  mmX0 = t.minX - (e - w) * 0.5f;
+  mmY0 = t.minY - (e - h) * 0.5f;
+}
+static int mmx(float x) { return (int)((x - mmX0) * mmK); }
+static int mmy(float y) { return (int)((y - mmY0) * mmK); }
+static void sendMap() {
+  const Track& t = game.track;
+  mapScale();
+  char buf[900];
+  int n = snprintf(buf, sizeof buf, "{\"t\":\"mm\",\"tk\":%d,\"p\":[", game.trackIndex());
+  int step = t.n > 96 ? (t.n + 95) / 96 : 1;
+  for (int i = 0, k = 0; i < t.n && n < (int)sizeof buf - 24; i += step, k++)
+    n += snprintf(buf + n, sizeof buf - n, "%s%d,%d", k ? "," : "", mmx(t.c[i].x), mmy(t.c[i].y));
+  n += snprintf(buf + n, sizeof buf - n, "]}");
+  ws.broadcastTXT(buf, n);
+}
+
 static void sendTelemetry() {
-  char buf[256];
+  char buf[384];
   int n = snprintf(buf, sizeof(buf),
                    "{\"t\":\"s\",\"st\":%d,\"sc\":%lu,\"pd\":%lu,\"m\":%.1f,\"sp\":%d,\"lap\":%d,\"laps\":%d,"
                    "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d,\"rl\":%lu,\"tk\":%d,\"md\":%d,\"tp\":%d,\"q\":%d,"
@@ -449,6 +481,15 @@ static void sendTelemetry() {
                    (unsigned long)game.bestLapMs(), (unsigned long)game.highScore(), game.drifting() ? 1 : 0,
                    (unsigned long)recordLapMs, game.trackIndex(), game.modeIndex(), game.topRank() + 1, game.getQuality(),
                    game.rivals() ? game.place() : 0, game.racers(), game.raceMode() ? (int)(game.nitro() * 100) : -1);
+  // HUD (Ct3): marcha, giro, angulo e as posicoes no mini-mapa (voce primeiro)
+  int gear, rpm, ang;
+  game.hudGauges(gear, rpm, ang);
+  n--;  // tira o '}'
+  n += snprintf(buf + n, sizeof buf - n, ",\"g\":%d,\"rp\":%d,\"an\":%d,\"xy\":[%d,%d", gear, rpm, ang,
+                mmx(game.player().pos.x), mmy(game.player().pos.y));
+  for (int i = 0; i < game.botCount() && n < (int)sizeof buf - 16; i++)
+    n += snprintf(buf + n, sizeof buf - n, ",%d,%d", mmx(game.bot(i).pos.x), mmy(game.bot(i).pos.y));
+  n += snprintf(buf + n, sizeof buf - n, "]}");
   ws.broadcastTXT(buf, n);
 }
 
@@ -565,6 +606,222 @@ static void sendEvent(const char* name, uint32_t value) {
   ws.broadcastTXT(buf, n);
 }
 
+
+// ------------------------------------------------------------ carreira
+// (docs/CARREIRA.md) A Lista dos Reis, a liga, a batalha e a garagem. O save
+// fica no Preferences ("cr1"); as regras ficam em career.cpp.
+static CareerSave cs;
+static career::Battle battle;
+static int8_t careerEv = -1;      // evento da liga em andamento
+static bool careerBattle = false; // rodada de batalha em andamento
+static uint32_t revealAt = 0;     // mostrar o carro ganho no M5Stick
+static char chTop[32], chSub[48];
+
+static void loadCareer() {
+  if (prefs.getBytesLength("cr1") == sizeof(CareerSave)) prefs.getBytes("cr1", &cs, sizeof cs);
+  if (!career::valid(cs)) career::reset(cs);
+}
+static void saveCareer() { prefs.putBytes("cr1", &cs, sizeof cs); }
+
+// texto JSON com aspas escapadas
+static int jstr(char* b, size_t n, const char* s) {
+  size_t i = 0;
+  if (i < n) b[i++] = '"';
+  for (; *s && i + 3 < n; s++) {
+    if (*s == '"' || *s == '\\') b[i++] = '\\';
+    b[i++] = *s;
+  }
+  if (i < n) b[i++] = '"';
+  if (i < n) b[i] = 0;
+  return (int)i;
+}
+
+static void sendCareer(const char* msg = "") {
+  static char buf[4096];
+  const int N = sizeof buf;
+  int cur = career::current(cs);
+  int n = snprintf(buf, N, "{\"t\":\"k\",\"rep\":%lu,\"cr\":%lu,\"car\":%d,\"cur\":%d,\"beat\":%u,\"prize\":%d,\"boost\":%d,"
+                   "\"story\":%d,\"stars\":%d,\"pc\":[%d,%d,%d],\"ppc\":%d,\"msg\":",
+                   (unsigned long)cs.rep, (unsigned long)cs.credits, cs.car, cur, cs.beaten, cs.prize, cs.repBoost, cs.story,
+                   career::totalStars(cs), career::partCost(1), career::partCost(2), career::partCost(3), career::paintCost());
+  n += jstr(buf + n, N - n, msg);
+  n += snprintf(buf + n, N - n, ",\"open\":");
+  n += jstr(buf + n, N - n, CAREER_OPENING);
+  // a Lista dos Reis: n, nome, estilo, carro, classe, casa, REP, vitorias pedidas/feitas, feito, pode, jogavel, rodadas
+  n += snprintf(buf + n, N - n, ",\"riv\":[");
+  for (int r = 0; r < NUM_RIVALS && n < N - 400; r++) {
+    const RivalDef& d = RIVALS[r];
+    int m = career::findModel(d.car);
+    n += snprintf(buf + n, N - n, "%s[%d,", r ? "," : "", d.no);
+    n += jstr(buf + n, N - n, d.name);
+    buf[n++] = ',';
+    n += jstr(buf + n, N - n, d.style);
+    n += snprintf(buf + n, N - n, ",%d,\"%s\",\"%s\",%lu,%d,%d,", m, CLASS_NAMES[CAR_MODELS[m].spec.cls],
+                  TRACKS[career::findTrack(d.home)].name, (unsigned long)d.rep, d.needWins, career::leagueWins(cs, r));
+    n += jstr(buf + n, N - n, d.need);
+    n += snprintf(buf + n, N - n, ",%d,%d,[", career::canChallenge(cs, r) ? 1 : 0, d.playable ? 1 : 0);
+    int nr = d.nround == 3 ? 3 : 2;
+    for (int k = 0; k < nr; k++)
+      n += snprintf(buf + n, N - n, "%s[%d,\"%s\"]", k ? "," : "", d.round[k].fmt, TRACKS[career::findTrack(d.round[k].track)].name);
+    n += snprintf(buf + n, N - n, "],%d,%d]", d.firstEvent, d.nEvents);
+  }
+  // o rival atual: frases
+  if (cur < NUM_RIVALS) {
+    const RivalDef& d = RIVALS[cur];
+    n += snprintf(buf + n, N - n, "],\"rc\":{\"taunt\":");
+    n += jstr(buf + n, N - n, d.taunt);
+    n += snprintf(buf + n, N - n, ",\"story\":");
+    n += jstr(buf + n, N - n, d.story);
+    n += snprintf(buf + n, N - n, ",\"hint\":");
+    n += jstr(buf + n, N - n, cs.loss[cur] >= 3 ? d.hint : "");
+    n += snprintf(buf + n, N - n, ",\"loss\":%d}", cs.loss[cur]);
+  } else {
+    n += snprintf(buf + n, N - n, "],\"rc\":{}");
+  }
+  // eventos: nome, formato, mapa, rivais, limite de classe, estrelas, vencido, metas
+  n += snprintf(buf + n, N - n, ",\"ev\":[");
+  for (int e = 0; e < NUM_CAREER_EVENTS && n < N - 200; e++) {
+    const CareerEvent& d = CAREER_EVENTS[e];
+    n += snprintf(buf + n, N - n, "%s[", e ? "," : "");
+    n += jstr(buf + n, N - n, d.name);
+    n += snprintf(buf + n, N - n, ",%d,\"%s\",%d,\"%s\",%d,%d,[%lu,%lu,%lu]]", d.fmt, TRACKS[career::findTrack(d.track)].name, d.rivals,
+                  d.maxCls == 255 ? "" : CLASS_NAMES[d.maxCls], cs.evStars[e], (int)(cs.evWon >> e & 1), (unsigned long)d.goal[0],
+                  (unsigned long)d.goal[1], (unsigned long)d.goal[2]);
+  }
+  // garagem: carro, ID, classe, pecas, pintura
+  n += snprintf(buf + n, N - n, "],\"cars\":[");
+  int k = 0;
+  for (int m = 0; m < NUM_CAR_MODELS && m < 16 && n < N - 120; m++) {
+    if (!career::owns(cs, m)) continue;
+    int id = career::carIndex(cs, m);
+    const uint8_t* p = cs.parts[m];
+    const CarPaint& pt = cs.paint[m];
+    n += snprintf(buf + n, N - n, "%s[%d,%d,\"%s\",[%d,%d,%d,%d,%d,%d],\"%02x%02x%02x\",\"%02x%02x%02x\",%d]", k++ ? "," : "", m, id,
+                  CLASS_NAMES[career::classOfIndex(id)], p[0], p[1], p[2], p[3], p[4], p[5], pt.body[0], pt.body[1], pt.body[2],
+                  pt.vinyl[0], pt.vinyl[1], pt.vinyl[2], pt.pattern);
+  }
+  n += snprintf(buf + n, N - n, "]}");
+  ws.broadcastTXT(buf, n);
+}
+
+static void sendBattle() {
+  char buf[300];
+  const RivalDef& d = RIVALS[battle.rival < 0 ? 0 : battle.rival];
+  int nr = d.nround == 3 ? 3 : 2;
+  int n = snprintf(buf, sizeof buf, "{\"t\":\"kb\",\"r\":%d,\"round\":%d,\"you\":%d,\"them\":%d,\"done\":%d,\"won\":%d,\"res\":[%d,%d,%d],"
+                   "\"fmt\":[%d,%d,%d],\"yv\":[%lu,%lu,%lu],\"hv\":[%lu,%lu,%lu],\"nr\":%d}",
+                   battle.rival, battle.round, battle.you, battle.them, battle.done, battle.won, battle.res[0], battle.res[1],
+                   battle.res[2], d.round[0].fmt, d.round[1].fmt, d.round[2].fmt, (unsigned long)battle.youVal[0],
+                   (unsigned long)battle.youVal[1], (unsigned long)battle.youVal[2], (unsigned long)battle.himVal[0],
+                   (unsigned long)battle.himVal[1], (unsigned long)battle.himVal[2], nr);
+  ws.broadcastTXT(buf, n);
+}
+
+static void showRival(int r) {
+  if (r < 0 || r >= NUM_RIVALS) { game.hideChallenge(); return; }
+  const RivalDef& d = RIVALS[r];
+  int m = career::findModel(d.car);
+  CarPaint p;
+  car3d::paintOf(CAR_MODELS[m], p);
+  memcpy(p.body, d.body, 3);
+  memcpy(p.vinyl, d.vinyl, 3);
+  p.pattern = d.pattern;
+  snprintf(chTop, sizeof chTop, "#%d DA LISTA DOS REIS", d.no);
+  snprintf(chSub, sizeof chSub, "%s  classe %s  %s", CAR_MODELS[m].name, CLASS_NAMES[CAR_MODELS[m].spec.cls],
+           TRACKS[career::findTrack(d.home)].name);
+  if (game.state() == ST_FINISH) game.toTitle();
+  game.showChallenge(m, p, chTop, d.name, chSub, d.taunt);
+}
+
+// sai da carreira: volta o carro, a pintura e os rivais do jogo livre
+static void leaveCareer() {
+  careerEv = -1;
+  careerBattle = false;
+  career::leave(game);
+  game.hideChallenge();
+  game.setRivals(prefs.getUChar("ail", 1), prefs.getUChar("aic", 5), prefs.getUChar("aid", 3));
+}
+
+static bool careerIdle() { return game.state() == ST_TITLE || game.state() == ST_FINISH; }
+
+static void careerCommand(const char* b) {
+  int a = 0, c = 0, d = 0;
+  if (strcmp(b, "kget") == 0) sendCareer();
+  else if (strcmp(b, "knew") == 0) { career::reset(cs); battle = career::Battle(); saveCareer(); sendCareer("Carreira nova!"); }
+  else if (sscanf(b, "kstory,%d", &a) == 1) { cs.story |= (uint8_t)(1 << (a & 7)); saveCareer(); }
+  else if (sscanf(b, "kcar,%d", &a) == 1) {
+    if (career::owns(cs, a)) { cs.car = (uint8_t)a; saveCareer(); }
+    sendCareer();
+  }
+  else if (sscanf(b, "kview,%d", &a) == 1) { if (careerIdle()) showRival(a); }
+  else if (sscanf(b, "kev,%d", &a) == 1) {
+    if (!careerIdle()) return;
+    if (!career::setupEvent(game, cs, a, cs.car)) { sendCareer("Este carro nao pode correr este evento"); return; }
+    careerEv = (int8_t)a;
+    careerBattle = false;
+    game.hideChallenge();
+    startRequested = true;
+  }
+  else if (sscanf(b, "kbat,%d", &a) == 1) {
+    if (!careerIdle() || !career::canChallenge(cs, a)) { sendCareer("Ainda nao da para desafiar"); return; }
+    battle = career::Battle();
+    battle.rival = (int8_t)a;
+    career::setupRound(game, cs, battle, cs.car);
+    careerEv = -1;
+    careerBattle = true;
+    game.hideChallenge();
+    sendBattle();
+    startRequested = true;
+  }
+  else if (strcmp(b, "knext") == 0) {
+    if (!careerIdle() || battle.rival < 0 || battle.done) return;
+    career::setupRound(game, cs, battle, cs.car);
+    careerBattle = true;
+    game.hideChallenge();
+    startRequested = true;
+  }
+  else if (sscanf(b, "kpart,%d,%d", &a, &c) == 2) {
+    static const char* const ERR[5] = {"", "Creditos insuficientes", "Peca no nivel maximo", "Passaria da classe seguinte", "Carro fora da garagem"};
+    int r = career::buyPart(cs, a, c);
+    if (!r) saveCareer();
+    sendCareer(ERR[r < 5 ? r : 0]);
+  }
+  else if (strncmp(b, "kpaint,", 7) == 0) {
+    unsigned b1 = 0, v1 = 0;
+    if (sscanf(b, "kpaint,%d,%6x,%6x,%d", &a, &b1, &v1, &d) == 4) {
+      CarPaint p = cs.paint[a < 16 ? a : 0];
+      p.body[0] = b1 >> 16; p.body[1] = b1 >> 8; p.body[2] = b1;
+      p.vinyl[0] = v1 >> 16; p.vinyl[1] = v1 >> 8; p.vinyl[2] = v1;
+      p.pattern = (uint8_t)(d % PT_COUNT);
+      int r = career::buyPaint(cs, a, p);
+      if (!r) saveCareer();
+      sendCareer(r == 1 ? "Creditos insuficientes" : r ? "Carro fora da garagem" : "");
+    }
+  }
+  else if (sscanf(b, "kprize,%d", &a) == 1) { career::takePrize(cs, a); saveCareer(); sendCareer(); }
+  else if (strcmp(b, "kquit") == 0) leaveCareer();
+}
+
+// fim de corrida dentro da carreira: premia, salva e avisa o celular
+static void careerFinish() {
+  if (careerEv >= 0) {
+    career::Outcome o = career::finishEvent(game, cs, careerEv);
+    saveCareer();
+    char buf[200];
+    int n = snprintf(buf, sizeof buf, "{\"t\":\"ko\",\"ev\":%d,\"place\":%d,\"stars\":%d,\"pts\":%lu,\"rep\":%lu,\"cr\":%lu,\"won\":%d,\"first\":%d}",
+                     careerEv, o.place, o.stars, (unsigned long)o.points, (unsigned long)o.rep, (unsigned long)o.credits, o.won, o.first);
+    ws.broadcastTXT(buf, n);
+    sendCareer();
+  } else if (careerBattle) {
+    career::finishRound(game, cs, battle);
+    careerBattle = false;
+    saveCareer();
+    sendBattle();
+    sendCareer();
+    if (battle.done && battle.won) revealAt = millis() + 4500;
+  }
+}
+
 // ------------------------------------------------------------ http
 // paginas e musicas embutidas, ja compactadas (gzip)
 static void serveWeb(const DkWebFile& f) {
@@ -646,6 +903,7 @@ static void handleEvents() {
     else beep(2637, 400);
     sendEvent("finish", game.score());
     if (game.rivals()) sendResult();
+    careerFinish();
     saveLapRecord();
     if (game.takeGhostSaved()) saveGhost();
     if (game.modeInfo().stars && game.solo()) sendCatalog();  // estrelas novas na lista de mapas
@@ -713,6 +971,7 @@ static void bootSequence() {
   musicM5 = prefs.getBool("mus", true);
   chip.begin(chipTone);
   loadRecords();
+  loadCareer();
   animate(0.35f, "Montando a pista", 800, false);
   setupNetwork();
   netUp = true;
@@ -771,7 +1030,20 @@ void loop() {
 
   if (startRequested) {
     startRequested = false;
+    game.hideChallenge();
     game.start();
+  }
+  // carreira: o carro ganho aparece girando no M5Stick
+  if (revealAt && (int32_t)(now - revealAt) >= 0) {
+    revealAt = 0;
+    if (game.state() == ST_FINISH && battle.won) {
+      const RivalDef& d = RIVALS[battle.rival];
+      int m = career::findModel(d.car);
+      snprintf(chTop, sizeof chTop, "NOVO CARRO NA GARAGEM");
+      snprintf(chSub, sizeof chSub, "era de %s", d.name);
+      game.toTitle();
+      game.showChallenge(m, cs.paint[m], chTop, CAR_MODELS[m].name, chSub, d.respect);
+    }
   }
 
   // ---- seguranca: sem pacotes recentes -> solta tudo
@@ -804,6 +1076,11 @@ void loop() {
   static uint32_t lastTel = 0, lastPerf = 0;
   if (now - lastTel >= TELEMETRY_MS) {
     lastTel = now;
+    if (mapDirty || mapTrack != game.trackIndex()) {
+      mapDirty = false;
+      mapTrack = game.trackIndex();
+      sendMap();
+    }
     sendTelemetry();
     // corrida: a ordem de chegada enquanto os rivais terminam
     static uint8_t resTick = 0;

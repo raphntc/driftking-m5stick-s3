@@ -184,6 +184,7 @@ struct AiDriver {
   float pace = 1;        // share of the racing line speed it aims at
   float mistake = 0.1f;  // chance of an error at each braking point
   float aggr = 0.5f;     // how readily it pulls out to overtake
+  float driftSkill = 0.95f, driftThr = 0.9f;  // drift: how clean it links drifts, throttle
   float lane = 0, laneWant = 0;  // offset from the racing line (overtaking)
   float errT = 0;        // error in progress (s left)
   int8_t errKind = 0;    // 1 brakes late, 2 runs wide
@@ -266,6 +267,10 @@ class Game {
   float assistPointMul() const;
   static float pointsPerPx(float deg, float kmh);  // scoring 2.0 (P1)
   int speedKmh() const;
+  // phone HUD (Ct3): a fake 5-speed box from the speed (gear 0 = reverse/stopped),
+  // engine rpm and the signed drift angle (degrees, + = tail out to the right)
+  void hudGauges(int& gear, int& rpm, int& angDeg) const;
+  const Car& player() const { return car; }
   int lap() const { return lapNo; }
   uint32_t raceMs() const { return (uint32_t)(raceTime * 1000); }
   uint32_t bestLapMs() const { return (uint32_t)(bestLap * 1000); }
@@ -328,6 +333,25 @@ class Game {
   int order(int* idx) const;
   const Racer& racer(int i) const { return rac[i]; }
   int stuckEvents() const { return respawns; }  // AI cars put back on the track
+  // career (CARREIRA.md): fixed rivals (cars, paints, drivers) instead of
+  // the free-play picks, and the player car's spec with its parts
+  struct Lineup {
+    uint8_t n = 0;
+    uint8_t model[MAX_BOTS];
+    CarPaint paint[MAX_BOTS];
+    float pace[MAX_BOTS], mistake[MAX_BOTS], aggr[MAX_BOTS], skill[MAX_BOTS], thr[MAX_BOTS];
+  };
+  void setLineup(const Lineup& l) { lineup = l; }
+  void clearLineup() { lineup.n = 0; }
+  void setPlayerSpec(const CarSpec* sp) { if (sp) { pspec = *sp; pspecOn = true; } else pspecOn = false; }
+  const CarSpec& specOf(const Car& c) const { return (&c == &car && pspecOn) ? pspec : CAR_MODELS[c.model].spec; }
+  // career: the challenge screen (CARREIRA.md 2) on the title: the rival's
+  // car turning in 3D, his number, name, class and a line
+  void showChallenge(int model, const CarPaint& p, const char* top, const char* name, const char* sub, const char* line) {
+    chOn = true; chModel = (uint8_t)model; chPaint = p; chTop = top; chName = name; chSub = sub; chLine = line; chT0 = time;
+  }
+  void hideChallenge() { chOn = false; }
+  bool challengeShown() const { return chOn; }
   bool aiBand = true;  // balance by the gap to the player (off: tests measure the levels)
   // paint of the player car (signature paint of the model by default)
   void setPaint(const CarPaint& p) { paint = p; paintSet = true; }
@@ -351,6 +375,14 @@ class Game {
   void animate(Car& c, const Input& in, float dt);
   Car bots[MAX_BOTS];
   CarPaint botPaint[MAX_BOTS];
+  bool chOn = false;
+  uint8_t chModel = 0;
+  CarPaint chPaint;
+  const char *chTop = "", *chName = "", *chSub = "", *chLine = "";
+  float chT0 = 0;
+  Lineup lineup;
+  CarSpec pspec;
+  bool pspecOn = false;
   int nbots = 0, hits = 0;
   AiDriver ai[MAX_BOTS];
   Racer rac[1 + MAX_BOTS];
@@ -384,6 +416,7 @@ class Game {
   void drawMinimap(Canvas& g, int x, int y, int w, int h);
   void drawTitle(Canvas& g, const NetStatus& net);
   void drawFinish(Canvas& g);
+  void drawChallenge(Canvas& g);
 
   GameState st = ST_TITLE;
   const TrackDef* trackDef = nullptr;

@@ -100,6 +100,15 @@
   tarde ou abre demais). Quem está na frente erra um pouco mais, e quem está
   atrás alivia um pouco: dá para ganhar e dá para perder. **Nitro** carregado
   pelo drift (segure o botão NITRO no celular: +30% de força por até 3 s).
+- 👑 **Carreira: a Lista dos Reis**: dez rivais, cada um com carro, mapa e
+  provocação. Corra os eventos da liga para juntar REP e créditos, desafie o
+  rival numa batalha de 3 rodadas (corrida, drift e desempate) e, vencendo,
+  **o carro dele é seu**. Na garagem da carreira dá para comprar peças (motor,
+  turbo, pneus, suspensão, esterço e diferencial) que sobem o índice do carro
+  até o limite da classe, e trocar a pintura. Hoje o #10 Duda e o Lince S estão
+  prontos. O progresso fica salvo no M5Stick.
+- ⏱️ **Painel do carro no celular**: conta‑giros com a marcha, ângulo do drift
+  e mini‑mapa com você e os rivais.
 - 👻 **Drift sozinho com fantasma**: o melhor percurso do mapa corre junto com
   você (salvo no M5Stick) e cada mapa tem um desafio de 3 estrelas.
 - 🔳 **QR codes na tela** para entrar no Wi‑Fi e abrir o controle sem digitar nada.
@@ -184,7 +193,8 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 | **CÂM** (canto do volante) | troca a câmera: atrás, para‑choque, de cima |
 | **◀◀ TRÁS** (canto do volante) | olha para trás enquanto você segura |
 | TOQUE / INCLINAR | troca para direção por inclinação (giroscópio), quando o navegador permite |
-| MENU | início: jogar rápido, modos (modo → mapa → carro, com **hora** e **clima**), **garagem** (carro, atributos e pintura), recordes (TOP 10) e ajustes. Abre sozinho na tela inicial; depois de um recorde, pede as **3 iniciais** |
+| Painel do carro (no volante) | conta‑giros com a marcha, barra do ângulo do drift e mini‑mapa com você (amarelo) e os rivais (vermelho); dá para esconder nos ajustes |
+| MENU | início: jogar rápido, **carreira** (Lista dos Reis, liga e garagem com peças), modos (modo → mapa → carro, com **hora** e **clima**), **garagem** (carro, atributos e pintura), recordes (TOP 10) e ajustes. Abre sozinho na tela inicial; depois de um recorde, pede as **3 iniciais** |
 | ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; **ajudas** (Iniciante, Normal, Pro), **física** (2.0 ou clássica) e **câmera**, salvas no M5Stick; fundo animado, filtro CRT, fonte pixel, volume da música, música e filtro de linhas no M5Stick; diagnóstico (ping, pacotes, sensores) |
 | ⛶ | tela cheia |
 | logo DRIFT KING | abre o painel de desempenho do M5Stick (FPS e tempo de cada etapa) |
@@ -311,6 +321,7 @@ DriftKing/
   carmesh.cpp          gerador das malhas dos carros, níveis de detalhe, cache e desenho
   content.h / .cpp     mapas, temas visuais e modos de jogo como dados
   cars.h / .cpp        fichas dos 12 carros (seções, peças, pintura, CarSpec e classe)
+  career.h / .cpp      carreira: rivais, eventos, batalha, peças, índice e o save
   chip.h / .cpp        tocador chiptune de 2 vozes e as músicas do M5Stick
   loading.h / .cpp     tela de carregamento 3D
   gfx.h                camada gráfica (M5GFX no aparelho, mock no PC)

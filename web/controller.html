@@ -115,6 +115,8 @@ canvas.px{image-rendering:pixelated;display:block}
 body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
 #res{position:fixed;left:10px;top:54px;background:#0d1020e8;border:1px solid #2a3150;border-radius:10px;padding:8px 10px;font:12px/1.5 ui-monospace,monospace;color:#cfd6ee;pointer-events:none;display:none;z-index:7;min-width:190px}
 #res.show{display:block}#res .r{display:flex;justify-content:space-between;gap:12px}#res .me{color:#ffd600;font-weight:900}#res h4{margin:0 0 3px;color:#0df;font-size:13px}
+body.mopen #res{display:none}
+#gau{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}body.nogau #gau{display:none}
 .amb{grid-column:1/-1;display:grid;grid-template-columns:70px 1fr;gap:6px 10px;align-items:center;font-size:13px;color:#c8cde0}
 #rot{display:none;position:fixed;inset:0;background:#0b0d16;z-index:10;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:18px;text-align:center;padding:24px}
 #rot .ph{width:60px;height:100px;border:4px solid #fff;border-radius:12px;animation:r 1.6s infinite ease-in-out}
@@ -133,6 +135,17 @@ body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
 .sw{display:flex;flex-wrap:wrap;gap:5px}.sw button{width:30px;height:24px;border-radius:7px;border:2px solid #2d3557}
 .sw button.act{border-color:#fff;box-shadow:0 0 8px #fff8}
 #s_gar .amb{grid-template-columns:90px 1fr}
+/* carreira */
+#kbar{display:flex;flex-wrap:wrap;gap:6px 14px;font-weight:800;font-size:13px;color:#cfd6ee;background:#0c0f1e;border-radius:10px;padding:6px 10px}#kbar b{color:#ffd600}
+#kbody{display:grid;gap:8px}.kr{flex-direction:row;align-items:center;gap:12px;text-align:left;padding:8px 12px}.kr>span:not(.n):not(.st){display:grid;gap:2px}.kr .n{font-size:20px;color:#ffd600;min-width:40px}
+.kr .st{margin-left:auto;font-size:12px}.kr.beat{opacity:.6}.kr.lock{opacity:.45}
+.kcard{background:#141830;border:2px solid #2d3557;border-radius:14px;padding:10px 12px;display:grid;gap:6px;font-size:13px;color:#c8cde0}
+.kcard h4{margin:0;color:#fff;font-size:16px}.kcard .q{color:#ffd600;font-style:italic}.kcard .ok{color:#3e5}.kcard .no{color:#f66}
+.kcard .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pips{letter-spacing:2px;color:#0df}.kpart{display:grid;grid-template-columns:110px 60px 1fr;align-items:center;gap:8px}
+.kpart button{padding:6px;font-size:12px}.idbar{height:8px;background:#232a45;border-radius:4px;overflow:hidden}.idbar i{display:block;height:100%;background:linear-gradient(90deg,#0df,#ffd600)}
+#kpop{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:rgba(5,6,14,.86);padding:16px}
+#kpop.show{display:flex}#kpop .kcard{max-width:520px;width:100%}
 </style>
 </head>
 <body>
@@ -160,6 +173,7 @@ body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
     <div id="steer">
       <div class="hint" id="hint">arraste para os lados para virar</div>
       <button class="cbt" id="camb">C&Acirc;M</button><button class="cbt" id="lbk">&#9664;&#9664; TR&Aacute;S</button><button class="cbt" id="nit"><i></i><span>NITRO</span></button>
+      <canvas id="gau"></canvas>
       <div id="wheel"><div id="hub"></div></div>
       <div id="bar"><div id="barv"></div></div>
     </div>
@@ -181,7 +195,7 @@ body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
   <div class="scr" id="s_home">
     <button class="mb big go" data-go="quick">JOGAR R&Aacute;PIDO<small id="quickd">-</small></button>
     <button class="mb" data-go="modes">MODOS<small>modo, mapa e carro</small></button>
-    <button class="mb dis" data-go="soon">CARREIRA<small>em breve</small></button>
+    <button class="mb" data-go="car">CARREIRA<small>a Lista dos Reis</small></button>
     <button class="mb" data-go="gar">GARAGEM<small>carros e pintura</small></button>
     <button class="mb" data-go="recs">RECORDES<small>TOP 10</small></button>
     <button class="mb" data-go="cfg">AJUSTES<small>controle, visual, som</small></button>
@@ -201,6 +215,9 @@ body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
     <div class="amb"><span>CARROCERIA</span><div class="sw" id="g_body"></div><span>VINIL</span><div class="sw" id="g_vin"></div>
     <span>PADR&Atilde;O</span><div class="seg" id="g_pat"><button data-v="0">Faixa</button><button data-v="1">Bicolor</button><button data-v="2">Cap&ocirc;/teto</button><button data-v="3">Racing</button><button data-v="4">Frente</button><button data-v="5">Porta</button></div></div>
     <button class="mb" id="gorig">PINTURA ORIGINAL<small>a cor de f&aacute;brica</small></button><button class="mb go" id="gok">USAR ESTE CARRO<small id="gokd">-</small></button></div>
+  <div class="scr" id="s_car"><div id="kbar"></div>
+    <div class="seg" id="ktab"><button data-v="lista" class="act">LISTA DOS REIS</button><button data-v="liga">LIGA</button><button data-v="gar">GARAGEM</button></div>
+    <div id="kbody"></div></div>
   <div class="scr" id="s_recs"><h3 id="recst">TOP 10</h3><div id="rect"></div></div>
   <div class="scr" id="s_ini"><h3>TOP 10! VOC&Ecirc; FICOU EM #<span id="inipos">1</span> &middot; SUAS INICIAIS</h3>
     <div id="inis"></div><button class="mb big go" id="iniok">GRAVAR</button></div>
@@ -234,6 +251,7 @@ body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
       <div class="row"><span>Música no M5Stick</span><div class="seg" id="g_mu"><button data-v="1">Liga</button><button data-v="0">Desliga</button></div><span></span></div>
       <div class="row"><span>Linhas no M5Stick</span><div class="seg" id="g_sl"><button data-v="1">Liga</button><button data-v="0">Desliga</button></div><span></span></div>
       <h3>TELA E DESEMPENHO</h3>
+      <div class="row"><span>Conta-giros, ângulo e mapa</span><div class="seg" id="c_gau"><button data-v="1">Mostrar</button><button data-v="0">Esconder</button></div><span></span></div>
       <div class="row"><span>Painel de desempenho</span><div class="seg" id="c_perf"><button data-v="1">Mostrar</button><button data-v="0">Esconder</button></div><span></span></div>
       <h3>DIAGNÓSTICO</h3>
       <div id="diag"></div>
@@ -241,6 +259,7 @@ body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
     </div>
   </div>
 </div>
+<div id="kpop"><div class="kcard" id="kpopc"></div></div>
 <div id="rot"><div class="ph"></div>Gire o celular para jogar na horizontal</div>
 <script>
 (()=>{
@@ -248,7 +267,7 @@ const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 // ---------------- ajustes (salvos no celular)
-const DEF={sens:1,expo:0.3,dead:0.04,ret:'fast',tilt:28,zero:0,ana:1,perf:0,wp:'road',crt:0,pixf:1,mus:0.6,ini:'AAA'};
+const DEF={sens:1,expo:0.3,dead:0.04,ret:'fast',tilt:28,zero:0,ana:1,perf:0,gau:1,wp:'road',crt:0,pixf:1,mus:0.6,ini:'AAA'};
 let C=Object.assign({},DEF);
 try{Object.assign(C,JSON.parse(localStorage.getItem('dk.cfg')||'{}'));}catch(e){}
 const save=()=>{try{localStorage.setItem('dk.cfg',JSON.stringify(C));}catch(e){}};
@@ -270,7 +289,7 @@ function connect(){
   ws.onclose=()=>{$('dot').classList.remove('on');setPing(-1);showOverlay('Reconectando...','Verifique se o celular continua no Wi-Fi do DriftKing. A corrida fica pausada.');setTimeout(connect,800);};
   ws.onerror=()=>{try{ws.close();}catch(e){}};
   ws.onmessage=e=>{if(typeof e.data!=='string')return;let m;try{m=JSON.parse(e.data);}catch(_){return;}
-    if(m.t==='s'){lastTel=m;hud(m);}else if(m.t==='l')catalog(m);else if(m.t==='t')topTable(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);else if(m.t==='r')result(m);};
+    if(m.t==='s'){lastTel=m;hud(m);}else if(m.t==='l')catalog(m);else if(m.t==='t')topTable(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);else if(m.t==='r')result(m);else if(m.t==='mm')gauges.map(m);else if(m.t==='k')career.data(m);else if(m.t==='ko')career.outcome(m);else if(m.t==='kb')career.battle(m);};
 }
 function showOverlay(t,p){$('ovt').textContent=t;$('ovp').textContent=p;$('overlay').classList.add('show');}
 const open=()=>ws&&ws.readyState===1;
@@ -309,17 +328,56 @@ function hud(m){
   if(riv)setStat('pos',m.ps+'/'+m.pn);
   if(nit){const n=$('nit');n.firstChild.style.width=(m.nt|0)+'%';n.classList.toggle('full',m.nt>=100);}
   if(m.st!==4&&m.st!==lastState)$('res').classList.remove('show');
+  gauges.draw(m);
   WPS.spd=m.sp;WPS.drift=m.dr?(S.steer<0?1:-1):0;
   music.game(m);music.state(m.st,trackMusic());
   const b=$('start');
   if(m.st!==lastState){const prev=lastState;lastState=m.st;
     if(m.st===0&&!$('cfg').classList.contains('show'))menu.open('home');
-    if(m.st===4&&prev!==4){if(m.tp>0)setTimeout(()=>menu.initials(m.tp),1800);else setTimeout(()=>{if(lastState===4)menu.open('home');},2500);}
+    if(m.st===4&&prev!==4){if(m.tp>0)setTimeout(()=>menu.initials(m.tp),1800);else setTimeout(()=>{if(lastState===4&&!$('kpop').classList.contains('show'))menu.open(career.active?'car':'home');},2500);}
     if((m.st===1||m.st===2)&&menu.isOpen())menu.close();
     b.textContent=(m.st===0||m.st===4)?'START':'REINICIAR';
     b.className='top'+((m.st===0||m.st===4)?' go':'');
   }
 }
+// painel do carro (Ct3): conta-giros com a marcha, angulo do drift e mini-mapa
+const gauges=(()=>{
+  const cv=$('gau'),g=cv.getContext('2d');let pts=null,bx=null,W=0,H=0,dpr=1,last=null;
+  function size(){const r=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);if(w!==cv.width||h!==cv.height){cv.width=w;cv.height=h;}W=r.width;H=r.height;}
+  function map(m){pts=m.p;bx=[1e9,1e9,-1e9,-1e9];for(let i=0;i<pts.length;i+=2){bx[0]=Math.min(bx[0],pts[i]);bx[1]=Math.min(bx[1],pts[i+1]);bx[2]=Math.max(bx[2],pts[i]);bx[3]=Math.max(bx[3],pts[i+1]);}if(last)draw(last);}
+  function tacho(m,x,y,r){const A0=Math.PI*.75,SW=Math.PI*1.5,MX=9000,a=v=>A0+SW*Math.min(v,MX)/MX;
+    g.lineCap='round';g.lineWidth=r*.16;
+    g.strokeStyle='#232a45';g.beginPath();g.arc(x,y,r,A0,A0+SW);g.stroke();
+    g.strokeStyle='#ff3c5a';g.beginPath();g.arc(x,y,r,a(7000),A0+SW);g.stroke();
+    const rp=m.rp|0;g.strokeStyle=rp>7000?'#ff3c5a':rp>5600?'#ffd600':'#0df';g.beginPath();g.arc(x,y,r,A0,a(rp));g.stroke();
+    g.fillStyle='#8a90a8';g.font='700 '+Math.round(r*.2)+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';
+    for(let k=0;k<=9;k+=3){const t=a(k*1000);g.fillText(k,x+Math.cos(t)*r*.68,y+Math.sin(t)*r*.68);}
+    const t=a(rp);g.strokeStyle='#fff';g.lineWidth=Math.max(2,r*.05);g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(t)*r*.9,y+Math.sin(t)*r*.9);g.stroke();
+    g.fillStyle='#fff';g.font='900 '+Math.round(r*.62)+'px system-ui,sans-serif';g.fillText(m.g>0?m.g:'N',x,y+r*.42);
+}
+  function angle(m,x,y,w){const an=m.an|0,MX=70,c=x+w/2,h=10;
+    g.fillStyle='#232a45';g.fillRect(x,y,w,h);
+    const v=Math.max(-MX,Math.min(MX,an))/MX*w/2,col=Math.abs(an)>45?'#ff3c5a':Math.abs(an)>15?'#ffd600':'#0df';
+    g.fillStyle=col;g.fillRect(Math.min(c,c+v),y,Math.abs(v),h);g.fillStyle='#fff';g.fillRect(c-1,y-3,2,h+6);
+    g.font='900 18px system-ui,sans-serif';g.textAlign='center';g.textBaseline='bottom';g.fillStyle=col;g.fillText(Math.abs(an)+'°',c,y-4);
+    g.font='700 10px system-ui,sans-serif';g.fillStyle='#8a90a8';g.textAlign='left';g.fillText('ÂNGULO',x,y-4);}
+  function mini(m,x,y,s){if(!pts||pts.length<6)return;const k=s/250,bw=(bx[2]-bx[0])*k,bh=(bx[3]-bx[1])*k;
+    x+=(s-bw)/2-bx[0]*k;y-=bx[1]*k;
+    g.fillStyle='#0c0f1ecc';g.beginPath();const rx=x+bx[0]*k-8,ry=y+bx[1]*k-8;g.roundRect?g.roundRect(rx,ry,bw+16,bh+16,10):g.rect(rx,ry,bw+16,bh+16);g.fill();
+    g.lineJoin='round';g.lineCap='round';g.strokeStyle='#3a4266';g.lineWidth=Math.max(3,s*.05);g.beginPath();
+    for(let i=0;i<pts.length;i+=2){const px=x+pts[i]*k,py=y+pts[i+1]*k;i?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();g.stroke();
+    g.strokeStyle='#cfd6ee';g.lineWidth=1.2;g.stroke();
+    g.fillStyle='#fff';g.fillRect(x+pts[0]*k-1,y+pts[1]*k-4,3,8);
+    const xy=m.xy||[];for(let i=xy.length-2;i>=0;i-=2){const me=i===0;g.fillStyle=me?'#ffd600':'#ff3c5a';
+      g.beginPath();g.arc(x+xy[i]*k,y+xy[i+1]*k,me?5:3.5,0,7);g.fill();if(me){g.strokeStyle='#000';g.lineWidth=1.5;g.stroke();}}}
+  function draw(m){last=m;if(!C.gau)return;size();g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+    if(!(m.st>=1&&m.st<=3)&&m.st!==4)return;
+    const r=Math.max(26,Math.min(H*.2,W*.1));tacho(m,r+14,H-r-34,r);
+    angle(m,W*.36,H-46,W*.3);
+    const sz=Math.max(60,Math.min(H*.3,W*.2));mini(m,W-sz-14,52,sz);}
+  return {map,draw};
+})();
 function vib(p){if(navigator.vibrate)try{navigator.vibrate(p);}catch(e){}}
 function flash(col){const f=$('flash');f.style.background=col;f.style.transition='none';f.style.opacity=.35;requestAnimationFrame(()=>{f.style.transition='opacity .4s';f.style.opacity=0;});}
 function toast(txt,col){const t=$('toast');t.textContent=txt;t.style.color=col;t.style.opacity=1;clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.opacity=0,1100);}
@@ -405,6 +463,7 @@ function setStat(id,txt){
 function applyLook(){
   document.body.classList.toggle('wp',C.wp!=='0'&&C.wp!==0);
   document.body.classList.toggle('crt',!!C.crt);
+  document.body.classList.toggle('nogau',!C.gau);
   for(const id in statCache)delete statCache[id];
   if(lastTel)hud(lastTel);
   pixDraw($('mlogo'),'DRIFT KING',3,'#ffd600',true);
@@ -633,7 +692,7 @@ const menu=(()=>{
     $('msub').textContent={home:'',modes:'1/3',maps:'2/3',cars:'3/3',recs:'',ini:''}[id]||'';};
   function open(id){if(!$('menu').classList.contains('show'))stack=[];
     if(stack[stack.length-1]!==id)stack.push(id);$('menu').classList.add('show');document.body.classList.add('mopen');show(id);
-    if(id==='recs')send('top');if(id==='modes'||id==='home')send('cat');if(id==='gar')garage.open();}
+    if(id==='recs')send('top');if(id==='car')career.open();if(id==='modes'||id==='home')send('cat');if(id==='gar')garage.open();}
   function back(){stack.pop();if(!stack.length){close();return;}show(stack[stack.length-1]);blip(440);}
   function close(){$('menu').classList.remove('show');document.body.classList.remove('mopen');stack=[];}
   function initials(pos){$('inipos').textContent=pos;open('ini');renderIni();}
@@ -701,6 +760,95 @@ const garage=(()=>{
     toast(c[1]+' NA GARAGEM!','#ffd600');};
   return {open:()=>pick(CAT.sel[2]||0),render};
 })();
+
+// ---------------- carreira (Lista dos Reis, liga, batalha, garagem)
+const career=(()=>{
+  let K=null,tab='lista',selR=-1,B=null,gcar=-1,gp=null,active=false;
+  const FMT=['Corrida','Drift'];
+  const fmtT=ms=>{if(!ms)return '—';const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
+  const carName=m=>CAT.car[m]?CAT.car[m][1]:'?';
+  const n0=v=>Number(v).toLocaleString('pt-BR');
+  const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  function pop(html){$('kpopc').innerHTML=html;$('kpop').classList.add('show');}
+  function unpop(){$('kpop').classList.remove('show');}
+  $('kpop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);const a=b.dataset.a;
+    if(a==='ok')unpop();
+    else if(a&&a.startsWith('story')){send('kstory,'+a.slice(5));K.story|=1<<+a.slice(5);unpop();render();}
+    else if(a==='next'){unpop();active=true;send('knext');wake();menu.close();}
+    else if(a==='again'){unpop();active=true;send('kbat,'+B.r);wake();menu.close();}
+    else if(a&&a.startsWith('prize')){send('kprize,'+a.slice(5));unpop();toast('PRÊMIO ESCOLHIDO!','#ffd600');}});
+  function bar(){const c=K.cars.find(c=>c[0]===K.car)||[K.car,0,'D'];
+    $('kbar').innerHTML='<span>REP <b>'+n0(K.rep)+'</b></span><span>créditos <b>'+n0(K.cr)+'</b></span><span>★ <b>'+K.stars+'</b></span><span>carro <b>'+esc(carName(K.car))+'</b> · ID '+c[1]+' <span class="cls '+c[2]+'">'+c[2]+'</span></span>'+(K.boost?'<span>+20% REP: <b>'+K.boost+'</b></span>':'');}
+  function rounds(r){return r[12].map((x,i)=>(i===2&&r[12].length===3&&r[0]===10?'desempate: ':'')+FMT[x[0]]+' ('+esc(x[1])+')').join(' · ');}
+  function lista(){let h='';
+    K.riv.forEach((r,i)=>{const beat=K.beat>>i&1,cur=i===K.cur;
+      h+='<button class="mb kr'+(beat?' beat':'')+(!beat&&!cur?' lock':'')+(i===selR?' sel':'')+'" data-r="'+i+'"><span class="n">#'+r[0]+'</span><span>'+esc(r[1])+'<small>'+esc(carName(r[3]))+' · classe '+r[4]+' · '+esc(r[5])+'</small></span><span class="st">'+(beat?'✓ VENCIDO':cur?'◀ PRÓXIMO':'🔒')+'</span></button>';
+      if(i===selR)h+=card(r,i);});
+    return h;}
+  function card(r,i){const cur=i===K.cur,beat=K.beat>>i&1;
+    const ok=(c,t)=>'<div class="'+(c?'ok':'no')+'">'+(c?'✓ ':'✗ ')+t+'</div>';
+    let h='<div class="kcard"><h4>#'+r[0]+' '+esc(r[1])+'</h4><div>'+esc(r[2])+'</div><div>Batalha: '+rounds(r)+'</div>';
+    if(beat)h+='<div class="ok">✓ Vencido: o '+esc(carName(r[3]))+' é seu.</div>';
+    else{h+=ok(K.rep>=r[6],'REP '+n0(K.rep)+' / '+n0(r[6]));
+      if(r[7])h+=ok(r[8]>=r[7],'eventos da liga vencidos '+r[8]+' / '+r[7]);
+      if(r[9])h+='<div>Feito: '+esc(r[9])+'</div>';
+      if(!r[11])h+='<div class="no">Batalha em breve (tandem, juiz e pressão chegam nas próximas partes)</div>';
+      if(cur&&K.rc.hint)h+='<div class="q">Dica: '+esc(K.rc.hint)+'</div>';}
+    h+='<div class="row2"><button class="mb" data-v="'+i+'">VER NO M5STICK</button>'+(beat?'':'<button class="mb '+(r[10]?'go':'dis')+'" data-c="'+i+'">DESAFIAR<small>com o '+esc(carName(K.car))+'</small></button>')+'</div></div>';
+    return h;}
+  function cars(){return '<div class="seg" id="kcars">'+K.cars.map(c=>'<button data-v="'+c[0]+'" class="'+(c[0]===K.car?'act':'')+'">'+esc(carName(c[0]))+'</button>').join('')+'</div>';}
+  function liga(){const r=K.riv[Math.min(K.cur,K.riv.length-1)];if(!r)return '';
+    let h='<div>Liga do #'+r[0]+' '+esc(r[1])+' · correndo com:</div>'+cars();
+    if(!r[14])return h+'<div class="kcard">Liga em breve.</div>';
+    for(let e=r[13];e<r[13]+r[14];e++){const v=K.ev[e];
+      h+='<button class="mb kr" data-e="'+e+'"><span>'+esc(v[0])+'<small>'+FMT[v[1]]+' · '+esc(v[2])+' · '+(v[3]?v[3]+' rivais':'sozinho, metas '+v[7].map(n0).join(' / '))+(v[4]?' · até classe '+v[4]:'')+'</small></span><span class="st">'+stars(v[5])+(v[6]?' ✓':'')+'</span></button>';}
+    return h;}
+  const COLS=['ff680a','d61c28','ffd600','1ec850','00968c','1e4096','0ad2ff','5c1c96','ff4fa8','ececec','8a8f9a','1c1c22'];
+  const PN=['Motor','Turbo','Pneus','Suspensão','Esterço','Diferencial'];
+  function gar(){if(gcar<0||!K.cars.find(c=>c[0]===gcar))gcar=K.car;const c=K.cars.find(c=>c[0]===gcar);
+    if(!gp||gp.m!==gcar)gp={m:gcar,p:[c[4],c[5],c[6]]};
+    let h=cars().replace('id="kcars"','id="kgcars"').replace(/class="act"/g,'').replace('data-v="'+gcar+'"','data-v="'+gcar+'" class="act"');
+    h+='<div class="kcard"><h4>'+esc(carName(gcar))+' <span class="cls '+c[2]+'">'+c[2]+'</span> ID '+c[1]+'</h4><div class="idbar"><i style="width:'+Math.round(c[1]/10)+'%"></i></div>';
+    c[3].forEach((lv,p)=>{h+='<div class="kpart"><span>'+PN[p]+'</span><span class="pips">'+'●'.repeat(lv)+'○'.repeat(3-lv)+'</span>'+(lv>=3?'<span>MÁX</span>':'<button class="mb" data-p="'+p+'">+1 · '+n0(K.pc[lv])+' cr</button>')+'</div>';});
+    h+='<div>Carroceria</div><div class="sw" id="kbody0">'+COLS.map(x=>'<button data-k="0" data-h="'+x+'" style="background:#'+x+'" class="'+(gp.p[0]===x?'act':'')+'"></button>').join('')+'</div>';
+    h+='<div>Vinil</div><div class="sw">'+COLS.map(x=>'<button data-k="1" data-h="'+x+'" style="background:#'+x+'" class="'+(gp.p[1]===x?'act':'')+'"></button>').join('')+'</div>';
+    h+='<div class="seg" id="kpat">'+['Faixa','Bicolor','Capô/teto','Racing','Frente','Porta'].map((t,i)=>'<button data-t="'+i+'" class="'+(+gp.p[2]===i?'act':'')+'">'+t+'</button>').join('')+'</div>';
+    h+='<div class="row2"><button class="mb" data-paint="1">PINTAR<small>'+K.ppc+' créditos</small></button><button class="mb go" data-use="1">USAR NA CARREIRA</button></div></div>';
+    return h;}
+  function render(){if(!K)return;bar();
+    $('ktab').querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v===tab));
+    $('kbody').innerHTML=tab==='lista'?lista():tab==='liga'?liga():gar();
+    if(!(K.story&1))pop('<h4>A LISTA DOS REIS</h4><div>'+esc(K.open)+'</div><button class="mb go" data-a="story0">BORA</button>');
+    else if(tab==='lista'&&K.cur<10&&K.rc.story&&!(K.story>>(1+K.cur)&1))pop('<h4>#'+K.riv[K.cur][0]+' '+esc(K.riv[K.cur][1])+'</h4><div>'+esc(K.rc.story)+'</div><div class="q">“'+esc(K.rc.taunt)+'”</div><button class="mb go" data-a="story'+(1+K.cur)+'">VAMOS VER</button>');}
+  $('ktab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);tab=b.dataset.v;render();});
+  $('kbody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);const d=b.dataset;
+    if(d.r!==undefined){selR=+d.r===selR?-1:+d.r;if(selR>=0)send('kview,'+selR);render();}
+    else if(d.c!==undefined){if(b.classList.contains('dis')){toast('Faltam requisitos','#f66');return;}active=true;send('kbat,'+d.c);wake();menu.close();}
+    else if(d.e!==undefined){active=true;send('kev,'+d.e);wake();menu.close();}
+    else if(d.p!==undefined)send('kpart,'+gcar+','+d.p);
+    else if(d.k!==undefined){gp.p[+d.k]=d.h;render();}
+    else if(d.t!==undefined){gp.p[2]=+d.t;render();}
+    else if(d.paint)send('kpaint,'+gcar+','+gp.p[0]+','+gp.p[1]+','+gp.p[2]);
+    else if(d.use)send('kcar,'+gcar);
+    else if(b.closest('#kcars'))send('kcar,'+d.v);
+    else if(b.closest('#kgcars')){gcar=+d.v;gp=null;render();}
+    else if(d.v!==undefined)send('kview,'+d.v);});
+  function data(m){K=m;if(selR<0)selR=Math.min(m.cur,9);if(m.msg)toast(m.msg.toUpperCase(),'#ffd600');if($('s_car').classList.contains('show'))render();}
+  function outcome(m){const v=K&&K.ev[m.ev];
+    pop('<h4>'+(m.won?'VENCEU! ':'')+esc(v?v[0]:'')+'</h4>'+(m.place?'<div>'+m.place+'º lugar</div>':'<div>'+n0(m.pts)+' pontos</div>')
+      +'<div>'+stars(m.stars)+'</div><div class="ok">+'+n0(m.rep)+' REP · +'+n0(m.cr)+' créditos</div>'+(m.first?'<div class="q">Primeira vitória neste evento!</div>':'')
+      +'<button class="mb go" data-a="ok">CONTINUAR</button>');menu.open('car');}
+  function battle(m){B=m;const r=K?K.riv[m.r]:null,nm=r?esc(r[1]):'rival';
+    let h='<h4>BATALHA · #'+(r?r[0]:'')+' '+nm+'</h4>';
+    for(let i=0;i<3;i++){if(m.res[i]<0)continue;const dr=m.fmt[i]===1;
+      h+='<div>Rodada '+(i+1)+' · '+FMT[m.fmt[i]]+': você '+(dr?n0(m.yv[i])+' pts':fmtT(m.yv[i]))+' × '+(dr?n0(m.hv[i])+' pts':fmtT(m.hv[i]))+' → <b class="'+(m.res[i]?'ok':'no')+'">'+(m.res[i]?'você':nm)+'</b></div>';}
+    h+='<div><b>Placar: '+m.you+' × '+m.them+'</b></div>';
+    if(!m.done)h+='<button class="mb go" data-a="next">'+(m.round===2?'DESEMPATE':'PRÓXIMA RODADA')+'<small>'+FMT[m.fmt[m.round]]+'</small></button>';
+    else if(m.won)h+='<div class="ok">VOCÊ VENCEU! O '+esc(r?carName(r[3]):'carro')+' é seu (veja no M5Stick).</div><div>Escolha 1 ficha de prêmio:</div><div class="row2"><button class="mb" data-a="prize0">+1.500 créditos</button><button class="mb" data-a="prize1">+20% REP<small>nos próximos 3 eventos</small></button></div><button class="mb" data-a="prize2">MOTOR NÍVEL 3<small>no carro ganho</small></button>';
+    else h+='<div class="no">'+nm+' venceu.</div>'+(K&&K.rc.hint?'<div class="q">Dica: '+esc(K.rc.hint)+'</div>':'')+'<div class="row2"><button class="mb" data-a="ok">VOLTAR</button><button class="mb go" data-a="again">TENTAR DE NOVO</button></div>';
+    pop(h);menu.open('car');}
+  return {data,outcome,battle,render,open:()=>{send('kget');render();},get active(){return active;},set active(v){active=v;}};
+})();
 function topTable(m){
   $('recst').textContent='TOP 10 · '+m.tr+' · '+m.md;
   let h='';for(let i=0;i<10;i++){const e=m.e[i];const c=i===0?'g':i===1?'s':i===2?'b':'';
@@ -713,7 +861,7 @@ $('s_home').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   else if(go==='cfg'){menu.close();menu.cfgFrom=1;$('cfgb').onclick();}
   else if(go==='soon')toast('Em breve!','#8a90a8');
   else menu.open(go);});
-$('race').onclick=()=>{blip(1320);send('sel,'+SEL[0]+','+SEL[1]+','+SEL[2]);setTimeout(()=>send('start'),120);wake();menu.close();};
+$('race').onclick=()=>{blip(1320);career.active=false;send('sel,'+SEL[0]+','+SEL[1]+','+SEL[2]);setTimeout(()=>send('start'),120);wake();menu.close();};
 function renderIni(){const w=$('inis');w.innerHTML='';
   for(let k=0;k<3;k++){const col=document.createElement('div');col.className='col';
     const up=document.createElement('button'),dn=document.createElement('button'),sp=document.createElement('span');
@@ -833,7 +981,7 @@ function syncCfg(){
   [['sens',v=>v.toFixed(2)+'x'],['expo',v=>Math.round(v*100)+'%'],['dead',v=>Math.round(v*100)+'%'],['tilt',v=>v+'°']].forEach(([k,f])=>{
     $('c_'+k).value=C[k];$('o_'+k).textContent=f(+C[k]);});
   $('o_zero').textContent=C.zero+'°';
-  [['c_ret','ret'],['c_ana','ana'],['c_perf','perf'],['c_wp','wp'],['c_crt','crt'],['c_pixf','pixf']].forEach(([id,k])=>{
+  [['c_ret','ret'],['c_ana','ana'],['c_gau','gau'],['c_perf','perf'],['c_wp','wp'],['c_crt','crt'],['c_pixf','pixf']].forEach(([id,k])=>{
     $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v==String(C[k])));});
   $('c_mus').value=C.mus;$('o_mus').textContent=Math.round(C.mus*100)+'%';
   applyLook();
@@ -845,7 +993,7 @@ $('c_own').addEventListener('change',e=>{const f=e.target.files[0];music.unlock(
   $('o_own').textContent=f?f.name.slice(0,18):'arquivo…';$('c_ownx').style.display=f?'':'none';});
 $('c_ownx').onclick=()=>{music.setOwn(null);$('c_own').value='';$('o_own').textContent='arquivo…';$('c_ownx').style.display='none';};
 $('c_mus').addEventListener('input',e=>{C.mus=+e.target.value;save();syncCfg();music.volume();});
-[['c_ret','ret',v=>v],['c_ana','ana',v=>+v],['c_perf','perf',v=>+v],['c_wp','wp',v=>v],['c_crt','crt',v=>+v],['c_pixf','pixf',v=>+v]].forEach(([id,k,conv])=>
+[['c_ret','ret',v=>v],['c_ana','ana',v=>+v],['c_gau','gau',v=>+v],['c_perf','perf',v=>+v],['c_wp','wp',v=>v],['c_crt','crt',v=>+v],['c_pixf','pixf',v=>+v]].forEach(([id,k,conv])=>
   $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;C[k]=conv(b.dataset.v);save();syncCfg();if(k==='perf')showPerf(C.perf);}));
 function diag(){
   const yes=(ok,txt)=>'<span class="'+(ok?'ok2':'no2')+'">'+(ok?'✔ ':'✘ ')+txt+'</span>';

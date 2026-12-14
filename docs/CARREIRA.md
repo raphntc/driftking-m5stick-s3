@@ -197,6 +197,32 @@ struct CareerSave {
 Os rivais, eventos e requisitos ficam numa tabela `const` no firmware, e a
 progressão é só o bitmask acima. É fácil de testar no simulador e de rebalancear.
 
+**Como ficou (Parte 10, v0.11):** `DriftKing/career.h` e `career.cpp`. O
+`CareerSave` real tem 324 bytes (chave `cr1` no `Preferences`): carro atual,
+rivais vencidos, carros na garagem, REP, créditos, eventos vencidos e as
+estrelas de cada um, derrotas por rival (com 3 derrotas o rival erra mais e
+aparece uma dica), peças (6 por carro, nível 0 a 3) e a pintura de cada carro,
+a ficha de prêmio pendente, o bônus de +20% de REP e os capítulos da história
+já lidos. Só o **#10 Duda** é jogável: a liga dele tem 4 eventos (Racha do Pôr
+do Sol, Drift Attack na Orla, Trem da Grade Neon e Copa Classe D no Porto), e
+a batalha é de 3 rodadas (corrida no Pôr do Sol, drift na Orla e desempate na
+Zigue‑Zague). Para desafiá‑lo: 1.000 de REP e 3 eventos da liga vencidos.
+Vencendo, o **Lince S** vai para a garagem com a pintura amarela e preta do
+Duda e peças nível 1, mais créditos, REP e uma ficha de prêmio (+1.500
+créditos, +20% de REP nos 3 eventos seguintes, ou motor nível 3 no carro
+ganho). Os outros 9 rivais aparecem na lista com nome, carro e requisitos, e
+a batalha deles chega nas Partes 11 a 13.
+
+O **índice de desempenho** (ID) de cada carro sai do `CarSpec` com as peças:
+D abaixo de 300, C até 399, B até 499, A até 589 e S a partir de 590. Peças
+custam 800, 1.800 e 3.500 créditos por nível, e uma peça que levaria o carro
+para além da classe seguinte é recusada. Pintura custa 300.
+
+No simulador, o piloto automático parte de uma carreira nova com o Pardal R,
+vence a liga (Racha, Drift Attack com 2 estrelas, Trem), perde a primeira
+rodada para o Duda, vence as outras duas, ganha o Lince S e corre com ele, em
+cerca de 15 minutos de corrida. O save é gravado e relido igual.
+
 ---
 
 ## 9. Etapas de implementação

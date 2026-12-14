@@ -8,7 +8,7 @@ comandos recebidos (pacotes binarios decodificados) num arquivo de log.
 
 O controle se conecta na porta do WebSocket passada em ?ws= (81 no aparelho).
 """
-import asyncio, json, http.server, threading, sys, random, os
+import asyncio, json, math, http.server, threading, sys, random, os
 import websockets
 
 html = open(sys.argv[1], 'rb').read()
@@ -59,6 +59,22 @@ log = open(sys.argv[2], 'w')
 WS_PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 8081
 
 
+# mini-mapa: uma elipse com um gancho
+MAP = {"t": "mm", "tk": 0, "p": sum([[125 + int(110 * math.cos(a / 24 * 6.283)), 60 + int(55 * math.sin(a / 24 * 6.283) * (1.6 if a > 12 else 1))] for a in range(24)], [])}
+
+# carreira falsa: 2 rivais (Duda jogavel), 2 eventos, 1 carro
+CAREER = {"t": "k", "rep": 1000, "cr": 900, "car": 1, "cur": 0, "beat": 0, "prize": 0, "boost": 0, "story": 0,
+          "stars": 5, "pc": [800, 1800, 3500], "ppc": 300, "msg": "", "open": "Dez reis mandam na noite.",
+          "riv": [[10, "Duda", "agressivo", 2, "D", "Por do Sol", 1000, 3, 3, "", 1, 1,
+                   [[0, "Por do Sol"], [1, "Orla"], [0, "Zigue-Zague"]], 0, 2],
+                  [9, "Kenji", "preciso", 3, "S", "Monte Kiri", 3000, 0, 0, "vencer Duda", 0, 0,
+                   [[1, "Monte Kiri"], [1, "Monte Kiri"]], 0, 0]],
+          "rc": {"taunt": "Volta pra garagem.", "story": "Duda nunca perdeu no Por do Sol.", "hint": "", "loss": 0},
+          "ev": [["Racha do Por do Sol", 0, "Por do Sol", 3, "", 3, 1, [0, 0, 0]],
+                 ["Drift Attack na Orla", 1, "Orla", 0, "", 2, 1, [12000, 20000, 32000]]],
+          "cars": [[1, 210, "D", [0, 0, 0, 0, 0, 0], "ece4e4", "1a1a20", 1]]}
+
+
 RACE = {"on": False, "ai": [1, 5, 3]}
 RESULT = {"t": "r", "e": [[0, "Raijin", 101230], [1, "Proto", 103400], [0, "Lince", 104010], [0, "Orca", 0],
                           [0, "Kumo", 0], [0, "Bisao", 0]]}
@@ -71,8 +87,10 @@ async def handler(ws):
             i += 1
             await ws.send(json.dumps({"t": "s", "st": 2, "sc": 4321, "pd": 512, "m": 3, "sp": 137, "lap": 2,
                                       "laps": 3, "tm": 1000, "bl": 0, "hi": 9000, "dr": 1,
-                                      "ps": 2 if RACE["on"] else 0, "pn": 6, "nt": 100}))
+                                      "ps": 2 if RACE["on"] else 0, "pn": 6, "nt": 100,
+                                      "g": 3, "rp": 6200, "an": -38, "xy": [125 + int(110 * math.cos(i / 20)), 60 + int(55 * math.sin(i / 20)), 200, 100, 60, 30]}))
             if i == 1:
+                await ws.send(json.dumps(MAP))
                 await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8, "sl": 0, "mu": 1}))
                 await ws.send(json.dumps(CATALOG))
             if i == 5:
@@ -137,6 +155,34 @@ async def handler(ws):
                     else:
                         cfg["cm"] = int(a[1])
                     await ws.send(json.dumps(cfg))
+                if m == 'kget':
+                    await ws.send(json.dumps(CAREER))
+                if m.startswith('kstory,'):
+                    CAREER["story"] |= 1 << int(m[7:])
+                if m.startswith('kpart,'):
+                    a = [int(x) for x in m.split(',')[1:3]]
+                    c = CAREER["cars"][0]
+                    c[3][a[1]] += 1
+                    CAREER["cr"] -= CAREER["pc"][c[3][a[1]] - 1]
+                    c[1] += 12
+                    CAREER["msg"] = "peca instalada"
+                    await ws.send(json.dumps(CAREER))
+                    CAREER["msg"] = ""
+                if m.startswith('kev,'):
+                    await ws.send(json.dumps({"t": "ko", "ev": int(m[4:]), "won": 1, "place": 1, "pts": 0, "stars": 3,
+                                              "rep": 150, "cr": 400, "first": 0}))
+                if m.startswith('kbat,') or m == 'knext':
+                    rnd = RACE.get("kb", 0)
+                    res = [1, -1, -1] if rnd == 0 else [1, 1, -1]
+                    RACE["kb"] = rnd + 1
+                    await ws.send(json.dumps({"t": "kb", "r": 0, "round": rnd + 1, "you": rnd + 1, "them": 0,
+                                              "fmt": [0, 1, 0], "res": res, "yv": [61200, 21333, 0],
+                                              "hv": [62900, 14824, 0], "done": int(rnd == 1), "won": int(rnd == 1)}))
+                if m.startswith('kprize,'):
+                    CAREER["beat"] = 1
+                    CAREER["cur"] = 1
+                    CAREER["cars"].append([2, 232, "D", [1, 1, 1, 1, 1, 1], "ffd600", "1c1c22", 3])
+                    await ws.send(json.dumps(CAREER))
                 log.write(m + "\n")
             log.flush()
     finally:

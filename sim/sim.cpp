@@ -3,6 +3,7 @@
 // physics, and dumps frames (PPM + text calls JSON) for sim/render.py.
 //   ./sim/run.sh builds it (see there for the file list)
 #include "game.h"
+#include "career.h"
 #include <cstdio>
 #include <cmath>
 #include <string>
@@ -747,6 +748,140 @@ int main(int argc, char** argv) {
     game.toTitle();
     game.setMode(0);
     game.setTrack(0);
+  }
+
+  // ---- 8b. phone HUD (Ct3): gears go up with the speed, the rpm stays in the
+  // dial and the drift angle shows up while drifting
+  {
+    game.setMode(0);
+    game.setTrack(0);
+    game.start();
+    int maxGear = 0, maxAng = 0, minRpm = 99999, maxRpm = 0, gearAtTop = 0, topKmh = 0, bad = 0;
+    for (float ts = 0; ts < 60 && game.state() != ST_FINISH; ts += dt) {
+      game.update(dt, game.demoInput());
+      game.takeEvents();
+      if (game.state() != ST_RACE) continue;
+      int g, r, a;
+      game.hudGauges(g, r, a);
+      if (g < 0 || g > 5 || r < 800 || r > 8400 || a < -180 || a > 180) bad++;
+      maxGear = std::max(maxGear, g);
+      minRpm = std::min(minRpm, r);
+      maxRpm = std::max(maxRpm, r);
+      if (game.drifting()) maxAng = std::max(maxAng, abs(a));
+      if (game.speedKmh() > topKmh) { topKmh = game.speedKmh(); gearAtTop = g; }
+    }
+    printf("\nphone HUD: gears up to %d (%d at the top %d km/h), rpm %d..%d, drift angle up to %d deg\n", maxGear, gearAtTop, topKmh,
+           minRpm, maxRpm, maxAng);
+    if (bad || maxGear < 3 || maxAng < 15 || maxRpm < 6000) { printf("FAIL: phone HUD gauges\n"); fails++; }
+    game.toTitle();
+  }
+
+  // ---- 9. career (CARREIRA.md C1..C5): a new career with the Pardal R, the
+  // Liga Novato, the battle against Duda, his Lince S, parts and the save
+  {
+    printf("\ncareer:\n");
+    CareerSave cs;
+    career::reset(cs);
+    int pardal = career::findModel("pardal"), lince = career::findModel("lince");
+    printf("  new: car %s ID %d (%s), %u credits, save %d bytes\n", CAR_MODELS[cs.car].name, career::carIndex(cs, cs.car),
+           CLASS_NAMES[career::classOfIndex(career::carIndex(cs, cs.car))], cs.credits, (int)sizeof(CareerSave));
+    if (cs.car != pardal || !career::valid(cs) || career::canChallenge(cs, 0)) { printf("FAIL: new career\n"); fails++; }
+    // IDs and classes of the cars as they come
+    for (int m = 1; m < NUM_CAR_MODELS; m++)
+      if (career::classOfIndex(career::perfIndex(CAR_MODELS[m].spec)) != CAR_MODELS[m].spec.cls) {
+        printf("FAIL: %s ID %d is not class %s\n", CAR_MODELS[m].id, career::perfIndex(CAR_MODELS[m].spec), CLASS_NAMES[CAR_MODELS[m].spec.cls]);
+        fails++;
+      }
+    double simT = 0;  // minutes of racing
+    int tries = 0;
+    auto play = [&](void) {
+      float ts = 0;
+      if (game.state() != ST_COUNTDOWN) game.start();
+      while (game.state() != ST_FINISH && ts < 400) { game.update(dt, game.demoInput()); ts += dt; game.takeEvents(); }
+      simT += ts / 60.0;
+      return game.state() == ST_FINISH;
+    };
+    // the league until Duda accepts (events in turn, repeating if needed)
+    for (int k = 0; k < 16 && !career::canChallenge(cs, 0); k++) {
+      int ev = k % RIVALS[0].nEvents;
+      if (!career::eventAllows(ev, cs, cs.car)) continue;
+      career::setupEvent(game, cs, ev, cs.car);
+      if (!play()) { printf("FAIL: career event %d not finished\n", ev); fails++; break; }
+      career::Outcome o = career::finishEvent(game, cs, ev);
+      printf("  %-24s place %d points %6u stars %d won %d -> +%u REP +%u cr (REP %u, %u cr)\n", CAREER_EVENTS[ev].name, o.place,
+             o.points, o.stars, o.won, o.rep, o.credits, cs.rep, cs.credits);
+      // spend: the cheapest part that fits
+      for (int p = 0; p < 6; p++) if (career::buyPart(cs, cs.car, p) == 0) printf("  bought %s %d -> ID %d\n", PART_NAMES[p], cs.parts[cs.car][p], career::carIndex(cs, cs.car));
+    }
+    if (!career::canChallenge(cs, 0)) { printf("FAIL: Duda never accepts (REP %u, wins %d)\n", cs.rep, career::leagueWins(cs, 0)); fails++; }
+    // the battle (retry until won, at most 6 times)
+    career::Battle bt;
+    while (career::canChallenge(cs, 0) && tries < 6) {
+      tries++;
+      bt = career::Battle();
+      bt.rival = 0;
+      while (!bt.done) {
+        career::setupRound(game, cs, bt, cs.car);
+        game.start();
+        if (game.botCount() != 1 || game.bot(0).model != lince) { printf("FAIL: Duda is not in his Lince S (%d bots, model %d)\n", game.botCount(), game.botCount() ? game.bot(0).model : -1); fails++; break; }
+        if (!play()) { printf("FAIL: battle round not finished\n"); fails++; break; }
+        career::finishRound(game, cs, bt);
+        printf("  battle try %d round %d (%s): you %u him %u -> %s\n", tries, bt.round, RIVALS[0].round[bt.round - 1].fmt == CF_RACE ? "corrida" : "drift",
+               bt.youVal[bt.round - 1], bt.himVal[bt.round - 1], bt.res[bt.round - 1] ? "voce" : "Duda");
+      }
+      if (fails) break;
+    }
+    printf("  Duda beaten %d after %d tries, %.0f minutes of racing; garage has the Lince S %d\n", bt.won, tries, simT, career::owns(cs, lince));
+    if (!bt.won || !career::owns(cs, lince) || career::current(cs) != 1) { printf("FAIL: Duda not beaten / car not won\n"); fails++; }
+    if (simT < 10 || simT > 40) { printf("FAIL: %.0f min to beat Duda (aim 15-30)\n", simT); fails++; }
+    // prize chip, the won car comes with his paint and parts
+    career::takePrize(cs, 2);
+    printf("  Lince S: ID %d, motor %d, paint %02x%02x%02x\n", career::carIndex(cs, lince), cs.parts[lince][0], cs.paint[lince].body[0],
+           cs.paint[lince].body[1], cs.paint[lince].body[2]);
+    if (cs.parts[lince][0] < 2 || memcmp(cs.paint[lince].body, RIVALS[0].body, 3) != 0) { printf("FAIL: the won car is not prepared\n"); fails++; }
+    // switch off / on: the save as bytes
+    uint8_t bytes[sizeof(CareerSave)];
+    memcpy(bytes, &cs, sizeof cs);
+    CareerSave back;
+    career::reset(back);
+    memcpy(&back, bytes, sizeof back);
+    if (!career::valid(back) || memcmp(&back, &cs, sizeof cs) != 0) { printf("FAIL: career save does not reload\n"); fails++; }
+    // drive the Lince S with its parts
+    back.car = (uint8_t)lince;
+    career::setupEvent(game, back, 0, lince);
+    bool ok = play();
+    printf("  driving the Lince S: %s, score %u, top spec power %.2f\n", ok ? "finished" : "NOT finished", game.score(), game.specOf(game.testCar()).power);
+    if (!ok || game.testCar().model != lince || game.specOf(game.testCar()).power <= CAR_MODELS[lince].spec.power) { printf("FAIL: the Lince S does not drive with its parts\n"); fails++; }
+    // class limit: a part that would go past the next class is refused
+    CareerSave t2;
+    career::reset(t2);
+    t2.credits = 1000000;
+    int refused = 0;
+    int kit = career::findModel("kitsune");
+    t2.owned |= 1u << kit;
+    for (int p = 0; p < 6; p++) for (int k = 0; k < 3; k++) refused += career::buyPart(t2, kit, p) == 3;
+    printf("  Kitsune G fully tuned: ID %d (%s), %d parts refused by the class limit\n", career::carIndex(t2, kit),
+           CLASS_NAMES[career::classOfIndex(career::carIndex(t2, kit))], refused);
+    if (career::carIndex(t2, kit) > 399 || refused == 0) { printf("FAIL: the class limit of the parts\n"); fails++; }
+    // the challenge screen of the next rival (#9) and of Duda's car, now yours
+    {
+      game.toTitle();
+      const RivalDef& r = RIVALS[0];
+      CarPaint p = cs.paint[lince];
+      game.showChallenge(lince, p, "#10 DA LISTA DOS REIS", r.name, "Lince S  classe D  Por do Sol", r.taunt);
+      for (int i = 0; i < 120; i++) game.update(dt, Input());
+      dump(out, "15_desafio_duda", net);
+      DrawCost dc;
+      dc.sample(net);
+      printf("  challenge screen: draw x%.2f of Por do Sol\n", dc.ratio());
+      if (dc.ratio() > 1.6) { printf("FAIL: the challenge screen is too heavy\n"); fails++; }
+      game.hideChallenge();
+    }
+    career::leave(game);
+    game.toTitle();
+    game.setMode(0);
+    game.setTrack(0);
+    game.setCar(0);
   }
 
   printf(fails ? "\n%d FAILURES\n" : "\nALL OK\n", fails);

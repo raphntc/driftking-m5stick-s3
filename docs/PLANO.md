@@ -315,6 +315,21 @@ entregue em 2 metades (a e b) se ficar comprida.
 - **Pronto quando:** a partir de uma carreira nova, você vence o Duda e dirige o
   carro dele, e desligar/ligar mantém tudo.
 - **Depende de:** 9.
+- **Feito:** `career.h/.cpp` com a Lista dos Reis (10 rivais, só o #10 Duda
+  jogável por enquanto), 4 eventos da liga com REP, créditos e estrelas
+  (repetir paga metade), a batalha de 3 rodadas contra o Duda e o Lince S como
+  prêmio, mais uma ficha (créditos, +20% de REP ou motor 3). Garagem com 6 peças
+  em 3 níveis, índice de desempenho por carro com limite de classe, e pintura.
+  Tudo fica no `CareerSave` de 324 bytes (chave `cr1`). No M5Stick, a **tela de
+  desafio** mostra o carro do rival girando num estúdio com número, nome,
+  classe e a provocação. No celular, **CARREIRA** tem as abas Lista dos Reis
+  (requisitos, rodadas, VER NO M5STICK e DESAFIAR), Liga e Garagem, e os
+  pop‑ups da história, do resultado e da batalha. O **painel do carro** no
+  celular mostra o conta‑giros com a marcha, a barra do ângulo de drift e o
+  mini‑mapa com você e os rivais (dá para esconder nos ajustes). No
+  simulador, o piloto automático vence o Duda em cerca de 15 minutos de
+  corrida a partir de uma carreira nova e o save volta igual. Falta jogar no
+  aparelho.
 
 ### Parte 11 · Duelos → v0.12
 - **Objetivo:** os formatos de duelo de drift.
@@ -439,7 +454,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 7 · Montanhas e noite (falta medir o FPS no aparelho)
 - [x] Parte 8 · Garagem de carros (falta aprovar o showroom e medir o FPS no aparelho)
 - [x] Parte 9 · Adversários (falta jogar no aparelho)
-- [ ] Parte 10 · Carreira v1
+- [x] Parte 10 · Carreira v1 (falta jogar no aparelho)
 - [ ] Parte 11 · Duelos
 - [ ] Parte 12 · Cidade viva
 - [ ] Parte 13 · A Coroa (v1.0)

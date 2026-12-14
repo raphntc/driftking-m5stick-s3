@@ -33,6 +33,7 @@ static const uint16_t COL_PANEL = RGB(16, 18, 28);
 static const uint16_t COL_GREY = RGB(150, 150, 160);
 static const uint16_t COL_CAR = RGB(255, 60, 90);
 static const uint16_t COL_GREEN = RGB(60, 230, 90);
+static const uint16_t COL_MAGENTA = RGB(255, 40, 200);
 
 static const uint16_t MULT_COL[6] = {COL_WHITE, COL_WHITE, COL_CYAN, COL_GREEN, COL_YELLOW, COL_ORANGE};
 
@@ -411,6 +412,32 @@ void Game::toTitle() {
 
 int Game::speedKmh() const { return (int)(car.speed * 0.94f + 0.5f); }
 
+void Game::hudGauges(int& gear, int& rpm, int& angDeg) const {
+  static const float TOP[5] = {0.24f, 0.42f, 0.60f, 0.80f, 1.0f};
+  const float maxv = phys2.maxv * specOf(car).vmax;
+  float f = maxv > 1 ? car.speed / maxv : 0;
+  float fwd = car.vel.x * cosf(car.heading) + car.vel.y * sinf(car.heading);
+  if (car.speed < 4 || fwd < -2) {
+    gear = 0;
+    rpm = 900 + (int)(fminf(car.speed / 40.0f, 1.0f) * 3000);
+  } else {
+    int g = 0;
+    while (g < 4 && f > TOP[g]) g++;
+    float lo = g ? TOP[g - 1] : 0, x = fminf(1.0f, (f - lo) / (TOP[g] - lo));
+    gear = g + 1;
+    rpm = (int)((g ? 4600 : 1100) + x * (g ? 3200 : 6700));
+    if (car.drifting) rpm += 700;  // wheelspin
+    if (rpm > 8400) rpm = 8400;
+  }
+  angDeg = 0;
+  if (car.speed > 15) {
+    float va = atan2f(car.vel.y, car.vel.x), d = car.heading - va;
+    while (d > 3.14159265f) d -= 6.2831853f;
+    while (d < -3.14159265f) d += 6.2831853f;
+    angDeg = (int)lroundf(d * 57.29578f);
+  }
+}
+
 void Game::banner(const char* txt, uint16_t col, float t) {
   strncpy(bannerTxt, txt, sizeof(bannerTxt) - 1);
   bannerTxt[sizeof(bannerTxt) - 1] = 0;
@@ -466,7 +493,7 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
 
 void Game::physicsModel(Car& c, const Input& in, float dt, bool player) {
   if (physModel == 1) { physics2(c, in, dt, player); return; }
-  const CarSpec& S = CAR_MODELS[c.model].spec;
+  const CarSpec& S = specOf(c);
   const float MAXV = 215.0f * S.vmax * (c.boost ? 1.15f : 1.0f);   // px/s  (~200 km/h)
   const float ACC = 210.0f * S.power * (c.boost ? 1.3f : 1.0f);
   const float BRK = 420.0f;
@@ -626,7 +653,7 @@ inline float rearCurve(float slip) {
 
 void Game::physics2(Car& c, const Input& in, float dt, bool player) {
   const Phys2Params& P = phys2;
-  const CarSpec& S = CAR_MODELS[c.model].spec;  // K5: each car drives differently
+  const CarSpec& S = specOf(c);  // K5: each car drives differently
   const float nb = c.boost ? 1.0f : 0.0f;  // nitro (6.1)
   const float MAXV = P.maxv * S.vmax * (1 + 0.15f * nb), ACC = P.acc * S.power * (1 + 0.3f * nb), BRK = 420.0f, REV_MAX = 60.0f;
 
@@ -744,9 +771,11 @@ void Game::spawnBots(int n) {
       for (int m = 1; m < NUM_CAR_MODELS && np < 16; m++)
         if (m != carIdx && abs((int)CAR_MODELS[m].spec.cls - pc) == d) pick[np++] = m;
   }
+  if (lineup.n) n = lineup.n;  // career: the rivals are given
   int m = carIdx;
   for (int k = 0; k < n; k++) {
-    if (race && k < np) m = pick[k];
+    if (lineup.n) m = lineup.model[k];
+    else if (race && k < np) m = pick[k];
     else do { m = m % (NUM_CAR_MODELS - 1) + 1; } while (m == carIdx);  // models 1..N-1, not the player's
     Car& b = bots[nbots];
     b = Car();
@@ -771,6 +800,17 @@ void Game::spawnBots(int n) {
 #endif
     A.mistake = MIST[aiLevel];
     A.aggr = AGGR[aiLevel];
+    static const float SKILL[3] = {0.8f, 0.95f, 1.1f}, THR[3] = {0.84f, 0.9f, 0.95f};
+    A.driftSkill = SKILL[aiLevel];
+    A.driftThr = THR[aiLevel];
+    if (lineup.n) {
+      botPaint[nbots] = lineup.paint[k];
+      A.pace = lineup.pace[k];
+      A.mistake = lineup.mistake[k];
+      A.aggr = lineup.aggr[k];
+      A.driftSkill = lineup.skill[k];
+      A.driftThr = lineup.thr[k];
+    }
     nbots++;
   }
 }
@@ -783,8 +823,7 @@ void Game::spawnBots(int n) {
 // physics).
 uint32_t Game::racerPoints(int idx) const {
   if (idx == 0) return totalScore + (uint32_t)pendingScore;
-  static const float SKILL[3] = {0.8f, 0.95f, 1.1f};
-  return (uint32_t)(rac[idx].pts + rac[idx].pend * SKILL[aiLevel]);
+  return (uint32_t)(rac[idx].pts + rac[idx].pend * ai[idx - 1].driftSkill);
 }
 
 // drift rivals: the same points per metre, multiplier (+0.5 each 2 s) and
@@ -794,7 +833,6 @@ void Game::botScoring(int k, float dt) {
   const Car& b = bots[k];
   Racer& R = rac[k + 1];
   if (R.finish > 0) return;
-  static const float SKILL[3] = {0.8f, 0.95f, 1.1f};
   bool sd = b.drifting && b.speed > 50 && !b.onGrass && b.slip > 0.18f && b.slip < 1.4f;
   if (sd) {
     float deg = b.slip * 57.3f, kmh = b.speed * 0.94f, dist = b.speed * dt;
@@ -816,7 +854,7 @@ void Game::botScoring(int k, float dt) {
     if (lost || R.calm > 1.2f) {
       if (!lost) {  // banked: the same bonuses as the player's (P2)
         float bonus = R.sidePx * 0.5f + R.maxDeg * 3.5f + R.maxKmh * 1.1f + R.trans * 100.0f;
-        R.pts += (R.pend + bonus * R.mult) * SKILL[aiLevel];
+        R.pts += (R.pend + bonus * R.mult) * ai[k].driftSkill;
       }
       R.pend = 0; R.mult = 1; R.sidePx = R.maxDeg = R.maxKmh = 0; R.trans = 0; R.side = 0;
     }
@@ -999,7 +1037,7 @@ void Game::aiDrive(int k, Input& out, float dt) {
   V2 dv = target - c.pos;
   steerTo(c, atan2f(dv.y, dv.x), 0.0f, out);
 
-  const CarSpec& S = CAR_MODELS[c.model].spec;
+  const CarSpec& S = specOf(c);
   float vt = 1e9f;
   for (int m = 1; m <= look + 2; m++) vt = fminf(vt, track.lineSpeed((c.seg + m) % n));
   vt *= A.paceNow * sqrtf(S.grip * gripMul);
@@ -1480,9 +1518,8 @@ void Game::update(float dt, const Input& inRaw) {
     if (st == ST_RACE || st == ST_FINISH) {
       if (modeDef->race) aiDrive(k, bi, dt);
       else {  // drift: the autopilot is a drift driver; the level sets its pace
-        static const float THR[3] = {0.84f, 0.9f, 0.95f};
         autopilot(b, bi);
-        bi.throttle *= THR[aiLevel];
+        bi.throttle *= ai[k].driftThr;
         if (rac[k + 1].finish > 0 && time - rac[k + 1].finish > 4) { bi.throttle = 0; bi.brake = b.speed > 10 ? 0.4f : 0; }
       }
     } else {
@@ -2015,9 +2052,76 @@ void Game::drawFinish(Canvas& g) {
   }
 }
 
+// career challenge screen: a dark studio, the rival's car turning on a
+// neon disc, and his card
+void Game::drawChallenge(Canvas& g) {
+  float t = time - chT0;
+  for (int y = 0; y < scrH; y++) {
+    int k = y * 255 / scrH;
+    g.drawFastHLine(0, y, scrW, RGB(18 + k / 10, 8 + k / 24, 30 + k / 8));
+  }
+  // the disc
+  int dcx = scrW * 66 / 100, dcy = scrH * 60 / 100;
+  for (int yy = -14; yy <= 14; yy++) {  // an ellipse by rows, brighter at the rim
+    float f = 1 - (yy / 14.0f) * (yy / 14.0f);
+    int hw = (int)(62 * sqrtf(f));
+    g.drawFastHLine(dcx - hw, dcy + yy, 2 * hw + 1, RGB(40 + (int)(60 * (1 - f)), 10, 70 + (int)(50 * (1 - f))));
+    g.drawPixel(dcx - hw, dcy + yy, COL_MAGENTA);
+    g.drawPixel(dcx + hw, dcy + yy, COL_MAGENTA);
+  }
+  // the car
+  Cam3D c;
+  const float S = 7.5f;
+  c.focal = 150;
+  c.cx = (float)dcx;
+  float cd = 6.6f * S, ch = 2.2f * S;
+  c.pitch = atan2f(ch, cd);
+  c.cy = (float)dcy;  // the car's centre sits on the disc
+  c.pos = {-cd, ch, 0};
+  c.yaw = 0;
+  c.setup();
+  CarPose pose;
+  pose.scale = S;
+  pose.heading = t * 0.7f + 2.3f;
+  pose.lights = 1;
+  pose.spinF = pose.spinR = 0;
+  Fog none;
+  car3d::drawModel(g, c, CAR_MODELS[chModel], 0, pose, chPaint, false, none);
+  // the card
+  int a = t < 0.4f ? (int)(t / 0.4f * 100) : 100;  // slides in
+  int x0 = -110 + a * 113 / 100;
+  dkFont(g, DK_FONT_SMALL);
+  g.setTextDatum(textdatum_t::top_left);
+  shadowText(g, chTop, x0, 6, COL_YELLOW);
+  dkFont(g, DK_FONT_MED);
+  shadowText(g, chName, x0, 18, COL_WHITE);
+  dkFont(g, DK_FONT_SMALL);
+  shadowText(g, chSub, x0, 36, COL_CYAN);
+  // the line, wrapped in up to 2 rows under the disc
+  const char* p = chLine;
+  int row = 0;
+  while (*p && row < 2) {
+    char buf[40];
+    int n = 0, cut = 0;
+    while (p[n] && n < 39) { if (p[n] == ' ') cut = n; n++; }
+    if (p[n] && cut > 0) n = cut;
+    memcpy(buf, p, n);
+    buf[n] = 0;
+    shadowText(g, buf, 4, scrH - 24 + row * 11, COL_WHITE);
+    p += n;
+    while (*p == ' ') p++;
+    row++;
+  }
+}
+
 void Game::render(Canvas& g, const NetStatus& net) {
   scrW = g.width();
   scrH = g.height();
+  if (st == ST_TITLE && chOn) {
+    drawChallenge(g);
+    if (scanlineFx) scanlines(g);
+    return;
+  }
   drawWorld3D(g);
   renderOverlay(g, net);
   if (scanlineFx) scanlines(g);
@@ -2027,6 +2131,7 @@ void Game::render(Canvas& g, const NetStatus& net) {
 void Game::renderOverlay(Canvas& g, const NetStatus& net) {
   switch (st) {
     case ST_TITLE:
+      if (chOn) { drawChallenge(g); return; }
       drawTitle(g, net);
       return;
     case ST_FINISH:
