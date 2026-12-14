@@ -130,7 +130,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.screenshot({ path: out + '/ctl_menu_cars.png' });
   await p.locator('#race').click();
   await p.waitForTimeout(400);
-  check(log().includes('sel,1,0,0') && /sel,1,0,0\nstart/.test(log().replace(/\nI [^\n]*/g, '')), 'CORRER envia a escolha e o start');
+  check(log().includes('sel,1,0,0') && /sel,1,0,0\nstart/.test(log().replace(/\n(I |p,)[^\n]*/g, '')), 'CORRER envia a escolha e o start');
   check(!(await p.locator('#menu').isVisible()), 'menu fecha ao correr');
 
   // garagem: escolher carro, cor e padrao (Parte 8)

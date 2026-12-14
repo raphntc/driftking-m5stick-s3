@@ -61,13 +61,23 @@ static double cpuMs(Game& g, const NetStatus& net) {
 struct DrawCost {
   double x = 0, ref = 0, worst = 0;
   int n = 0;
+  std::vector<double> xs, refs;
   void sample(const NetStatus& net) {
-    double e = cpuMs(game, net);
+    double e = cpuMs(game, net), r = cpuMs(refGame, net);
     x += e; worst = std::max(worst, e); n++;
-    ref += cpuMs(refGame, net);
+    ref += r;
+    xs.push_back(e);
+    refs.push_back(r);
   }
   double ms() const { return n ? x / n : 0; }
   double ratio() const { return ref > 0 ? x / ref : 0; }
+  // the same with medians: a slow burst on a shared machine does not move it
+  static double median(std::vector<double> v) {
+    if (v.empty()) return 0;
+    std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
+    return v[v.size() / 2];
+  }
+  double medRatio() const { double r = median(refs); return r > 0 ? median(xs) / r : 0; }
 };
 static void initRef() {
   refGame.begin(0);
@@ -574,7 +584,7 @@ int main(int argc, char** argv) {
       }
       float minLaps = 1e9f;
       for (int b = 0; b < game.botCount(); b++) minLaps = std::min(minLaps, travel[b] / game.track.n);
-      double carsAdd = cost.ratio() - bare.ratio();
+      double carsAdd = cost.medRatio() - bare.medRatio();
       printf("trem %-5s: %d bots, race %.1fs score %u, slowest bot %.1f laps, contacts %d, draw x%.2f of Por do Sol "
              "(map x%.2f + cars x%.2f, %d frames with 3+ cars)\n",
              id, game.botCount(), ts, game.score(), minLaps, game.carHits(), cost.ratio(), bare.ratio(), carsAdd, near);
@@ -587,7 +597,8 @@ int main(int argc, char** argv) {
       // themselves differ between machines (the race is not bit-identical), so
       // the cars are measured against the very same frames without them.
       // (0.40: the grid start puts 5 big cars right in front of the camera;
-      // the CPU-time ratio also moves ~0.05 between machines)
+      // the CPU-time ratio also moves ~0.05 between machines. Medians, as a
+      // slow burst on the CI machine once made the mean x0.46 for x0.14)
       if (carsAdd > 0.40) { printf("FAIL: 6 cars too heavy to draw on %s\n", id); fails++; }
       if (cost.ratio() > 2.0) { printf("FAIL: %s with 6 cars over 2x of Por do Sol\n", id); fails++; }
     }
