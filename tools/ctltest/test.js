@@ -514,6 +514,22 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.locator('#kpopc button').click();
   await p.waitForTimeout(250);
   check(log().includes('kstory,11') && !(await p.locator('#kpop').isVisible()), 'final visto (kstory,11)');
+  // Parte 15 · C8: revanche (versao Lenda) e Nova Coroa+
+  check(await p.locator('#kpost').isVisible(), 'pos-jogo aparece depois da coroa');
+  if (!(await p.locator('#kbody button[data-rm]').count())) await p.locator('#kbody button[data-r="0"]').click();
+  await p.waitForTimeout(200);
+  await p.locator('#kbody button[data-rm]').first().click();
+  await p.waitForTimeout(500);
+  check(log().includes('krem,') && (await p.locator('#kpopc').innerText()).includes('LENDA'), 'revanche vencida: carro Lenda');
+  await p.locator('#kpopc button[data-a=ok]').click();
+  await p.evaluate(() => window.dkSend('kget'));
+  await p.waitForTimeout(300);
+  check((await p.locator('#kbody').innerText()).includes('★ LENDA'), 'rival com a revanche vencida marcado LENDA');
+  await p.locator('#kbody button[data-plus]').click();
+  check(!log().includes('kplus'), 'Nova Coroa+ pede confirmacao');
+  await p.locator('#kbody button[data-plus]').click();
+  await p.waitForTimeout(400);
+  check(log().includes('kplus') && (await p.locator('#kbody').innerText()).includes('NOVA COROA+1'), 'Nova Coroa+1 comeca');
   while (await p.locator('#menu').isVisible()) await p.locator('#mback').click();
 
   // tema Grade Synthwave + CRT

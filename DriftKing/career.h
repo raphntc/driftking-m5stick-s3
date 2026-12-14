@@ -102,7 +102,8 @@ struct CareerSave {
   CarPaint paint[16];       // paint per car
   uint16_t xp[16];          // M10: mastery of each car (style points / 100)
   uint8_t aWins;            // C7: races won with a class A car
-  uint8_t pad[3];
+  uint8_t remA, remB;       // C8: rematches won, bit i = RIVALS[i] (remB: rivals 8, 9)
+  uint8_t plus;             // C8: Nova Coroa+ level (0 = the first crown)
 };
 
 namespace career {
@@ -144,6 +145,18 @@ bool canChallenge(const CareerSave& s, int rival);
 bool featsDone(const CareerSave& s, int rival);   // all the feats the rival asks
 bool eventAllows(int ev, const CareerSave& s, int model);  // class limit
 
+// ---- C8 the post game (after O Rei): rematches against any rival with
+// the rival at his best; winning one gives the Lenda version of his car
+// (gold paint, every part at the top). Nova Coroa+ starts the list again
+// with the garage kept, stronger rivals and bigger prizes
+static const int MAX_PLUS = 9;
+bool crowned(const CareerSave& s);           // O Rei beaten
+bool remWon(const CareerSave& s, int rival);
+bool canRematch(const CareerSave& s, int rival);
+int remWins(const CareerSave& s);
+bool newCrown(CareerSave& s);                // false if not crowned
+float plusScale(const CareerSave& s);        // reward multiplier 1 + 0.25 per level
+
 // ---- running an event
 struct Outcome {
   bool won = false, first = false;   // won it / for the first time
@@ -167,6 +180,8 @@ struct Battle {
   uint32_t youVal[3] = {}, himVal[3] = {};  // points, time in ms (race, time attack), judge x10 (tandem), heats (touge)
   uint32_t newFeats = 0;
   uint8_t mastery = 0;
+  bool rematch = false;             // C8
+  bool lenda = false;               // C8: this rematch gave the Lenda car
 };
 bool setupRound(Game& g, const CareerSave& s, Battle& b, int model);
 void finishRound(Game& g, CareerSave& s, Battle& b);

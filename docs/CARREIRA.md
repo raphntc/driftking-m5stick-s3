@@ -287,7 +287,7 @@ levar mais de 45 minutos derruba o teste.
 | C5 | Garagem, peças e pinturas | CARROS K3 | comprar peças e ver o ID subir |
 | C6 | Rivais 9 a 7 (tandem) | MECANICAS M9 | 4 rivais jogáveis |
 | C7 | Rivais 6 a 1 (juiz, nitro, pressão) + Rei | MECANICAS M9/M10 + mapas | carreira completa — feito na Parte 13 |
-| C8 | Pós‑jogo: revanches, versões Lenda, Nova Coroa+ | C7 | — |
+| C8 | Pós‑jogo: revanches, versões Lenda, Nova Coroa+ | C7 | **Feito (Parte 15).** Depois do Rei, revanche contra qualquer rival no melhor dele (mais ritmo, menos erros, alvo de tempo 4% menor); vencer dá a versão **Lenda** do carro dele (dourado, todas as peças no nível 3, +4.000 créditos). **Nova Coroa+** (até +9): a Lista dos Reis de novo, com garagem, peças, estrelas, feitos e maestria; ligas e vitórias zeradas, rivais +2% de ritmo e menos erros por nível, prêmios ×(1 + 0,25 por nível). O save continua com 400 bytes (os 3 bytes livres viraram as revanches e o nível) |
 
 **Teste no simulador:** um "jogador bot" percorre a carreira inteira com
 habilidade média, e o tempo até cada rival é medido. A meta é de 15 a 30 minutos

@@ -287,6 +287,8 @@ float propRadius(uint8_t kind) {
     case PROP_HANGAR: return 50;
     case PROP_ROCK: return 26;
     case PROP_WAGON: return 30;
+    case PROP_BOOKS: return 24;
+    case PROP_TOYBLOCK: return 14;
     default: return 10;
   }
 }
@@ -553,6 +555,34 @@ void drawProp(Canvas& g, const Cam3D& c, const Fog& fog, const PropInst& p, cons
       static const TCol WG[3] = {{140, 60, 40}, {60, 80, 110}, {90, 90, 96}};
       drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 60, 10, 0, 1.5f, TCol{70, 66, 60}, sun);
       drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 50, 9, 2.5f, 11, WG[p.var % 3], sun);
+      break;
+    }
+    case PROP_BOOKS: {  // Parte 15: a pile of giant books, each a little turned
+      static const TCol BK[6] = {{200, 50, 50}, {40, 90, 170}, {240, 200, 60}, {40, 140, 80}, {150, 60, 140}, {230, 120, 40}};
+      int n = 2 + p.var % 3;
+      for (int l = 0; l < n; l++) {
+        float a = ((p.var >> (l + 1)) & 1 ? 0.18f : -0.14f) * (l & 1 ? 1 : -1);
+        float tx = p.tx * cosf(a) - p.tz * sinf(a), tz = p.tx * sinf(a) + p.tz * cosf(a);
+        drawBox(g, c, fog, p.x, p.z, tx, tz, 40 - l * 3, 28 - l * 2, l * 6.0f, 5.2f, BK[(p.var + l) % 6], sun, false);
+        drawBox(g, c, fog, p.x, p.z, tx, tz, 39 - l * 3, 26 - l * 2, l * 6.0f + 5.2f, 0.8f, TCol{246, 242, 230}, sun, l == n - 1);  // pages
+      }
+      break;
+    }
+    case PROP_TOYBLOCK: {  // toy blocks: a big cube and a small one on it
+      static const TCol TB[5] = {{230, 50, 50}, {40, 110, 220}, {250, 210, 40}, {50, 170, 90}, {240, 130, 30}};
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 16, 16, 0, 16, TB[p.var % 5], sun);
+      if (p.var & 1) drawBox(g, c, fog, p.x + p.tx * 2, p.z + p.tz * 2, p.tz, -p.tx, 10, 10, 16, 10, TB[(p.var + 2) % 5], sun);
+      break;
+    }
+    case PROP_MUG: {  // a pencil cup with pencils sticking out
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 14, 14, 0, 20, TCol{60, 140, 200}, sun);
+      static const uint16_t PC[3] = {RGB(250, 200, 40), RGB(220, 60, 60), RGB(60, 170, 90)};
+      for (int k = 0; k < 3; k++) {
+        float ox = (k - 1) * 3.5f;
+        Vec3 a = c.toCam(Vec3{p.x + p.tz * ox, 20, p.z - p.tx * ox});
+        Vec3 b = c.toCam(Vec3{p.x + p.tz * (ox * 2) + p.tx * (k - 1) * 3, 36.0f + k * 3, p.z - p.tx * (ox * 2) + p.tz * (k - 1) * 3});
+        line3D(g, c, a, b, PC[k]);
+      }
       break;
     }
     default:

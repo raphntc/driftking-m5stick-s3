@@ -101,7 +101,7 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
     }
   }
   // sun at a fixed world direction (hidden by rain clouds and fog)
-  if (weatherSel == 0) {
+  if (weatherSel == 0 && th.sky != SKY_ROOM) {
     float sx = dirX(th.sunAngle);
     if (sx > -40 && sx < scrW + 40) {
       bool big = th.sky == SKY_NEON;
@@ -188,6 +188,64 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
       }
       break;
     }
+    case SKY_ROOM: {  // Parte 15: the walls of a bedroom, seen from the floor
+      const uint16_t wood = rgb(th.mountains), dark = rgb(th.city);
+      // a window with the sky outside and its cross bars, two posters
+      for (int k = 0; k < 3; k++) {
+        static const float A[3] = {0.4f, 2.4f, 4.3f};
+        float x = dirX(A[k]);
+        if (x < -60 || x > scrW + 60) continue;
+        int X = (int)x;
+        if (k == 0) {
+          g.fillRect(X - 34, horizon - 92, 68, 58, RGB(236, 236, 230));
+          g.fillRect(X - 31, horizon - 89, 62, 52, rgb(th.cityLight));
+          g.fillRect(X - 31, horizon - 52, 62, 15, RGB(120, 190, 110));  // the garden
+          g.fillRect(X - 1, horizon - 89, 3, 52, RGB(236, 236, 230));
+          g.fillRect(X - 31, horizon - 64, 62, 3, RGB(236, 236, 230));
+        } else {  // posters: a car and a sun
+          uint16_t pc = k == 1 ? RGB(30, 40, 90) : RGB(250, 120, 60);
+          g.fillRect(X - 14, horizon - 84, 28, 38, pc);
+          g.fillRect(X - 11, horizon - 81, 22, 32, k == 1 ? RGB(250, 200, 40) : RGB(255, 220, 120));
+          g.fillRect(X - 8, horizon - 62, 16, 5, k == 1 ? RGB(220, 40, 40) : RGB(250, 120, 60));
+        }
+      }
+      // furniture against the walls: the bed, the desk on its legs, a
+      // bookshelf with coloured spines (locked to the world: parallax)
+      for (int x = 0; x < scrW; x += 2) {
+        float a = c.yaw + atanf((x + 1.0f - c.cx) / c.focal);
+        float u = a * 0.954929f;  // 6 pieces around the room
+        int piece = (int)floorf(u);
+        float f = u - piece;
+        uint32_t h = hash32((uint32_t)(piece * 7 + 11));
+        switch (h % 3) {
+          case 0:  // bed: mattress on a frame
+            if (f > 0.1f && f < 0.8f) {
+              g.fillRect(x, horizon - 30, 2, 30, wood);
+              g.fillRect(x, horizon - 38, 2, 8, RGB(240, 240, 250));
+              if (f < 0.16f) g.fillRect(x, horizon - 54, 2, 24, dark);  // headboard
+            }
+            break;
+          case 1:  // desk: a top and two legs
+            if (f > 0.2f && f < 0.7f) {
+              g.fillRect(x, horizon - 50, 2, 4, wood);
+              if (f < 0.24f || f > 0.66f) g.fillRect(x, horizon - 46, 2, 46, dark);
+            }
+            break;
+          default:  // bookshelf
+            if (f > 0.3f && f < 0.6f) {
+              g.fillRect(x, horizon - 70, 2, 70, wood);
+              for (int sh = 0; sh < 3; sh++) {
+                uint32_t b = hash32((uint32_t)(x / 2) * 31u + sh);
+                static const uint16_t SP[5] = {RGB(200, 50, 50), RGB(40, 90, 170), RGB(240, 200, 60), RGB(40, 140, 80), RGB(150, 60, 140)};
+                g.fillRect(x, horizon - 66 + sh * 22, 2, 14 + (int)(b % 5), SP[b % 5]);
+              }
+            }
+            break;
+        }
+      }
+      g.fillRect(0, horizon - 3, scrW, 3, RGB(240, 240, 236));  // skirting board
+      break;
+    }
     case SKY_COAST:  // low hills and a skyline of tall buildings
     case SKY_HILLS:
     default: {
@@ -247,6 +305,14 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
       case GROUND_FOREST: {  // dark forest floor with a little texture
         uint32_t hh = hash32((uint32_t)floorf((dist + s0) / 9.0f));
         g.drawFastHLine(0, y, scrW, fogCol((hh & 3) ? GRASS_A : GRASS_B, dist));
+        break;
+      }
+      case GROUND_CARPET: {  // Parte 15: a rug with a border, woven in fine bands
+        int band = (int)floorf((dist + s0) / 7.0f);
+        int big = (int)floorf((dist + s0) / 210.0f);
+        float in = (dist + s0) - big * 210.0f;
+        Col k = in < 14 ? EX : ((band & 1) ? GRASS_A : GRASS_B);
+        g.drawFastHLine(0, y, scrW, fogCol(k, dist));
         break;
       }
       case GROUND_GRID: {  // dark floor, light lines drawn below
@@ -742,6 +808,15 @@ void Game::drawWorld3D(Canvas& g) {
           fillPoly3D(g, c, q, 4, fogCol((i >> 1) & 1 ? WALL_A : WALL_B, it.z));
           break;
         }
+        if (th.wallStyle == WALL_PENCIL) {  // Parte 15: pencils lying end to end
+          int k = i % 14;  // a pencil is 14 points long: eraser, ferrule, body, wood, graphite tip
+          Col pc = k == 0 ? Col{240, 140, 150} : k == 1 ? Col{190, 196, 204} : k == 12 ? Col{232, 196, 150}
+                 : k == 13 ? Col{60, 60, 66} : ((i & 1) ? WALL_A : WALL_B);
+          float top = k == 13 ? 1.6f : 2.6f;
+          q[0] = P(i, o, 0.4f); q[1] = P(j, oj, 0.4f); q[2] = P(j, oj, top); q[3] = P(i, o, top);
+          fillPoly3D(g, c, q, 4, fogCol(pc, it.z));
+          break;
+        }
         float wh = th.wallStyle == WALL_CONCRETE ? 4.0f : WALL_H;
         q[0] = P(i, o, 0); q[1] = P(j, oj, 0); q[2] = P(j, oj, wh); q[3] = P(i, o, wh);
         fillPoly3D(g, c, q, 4, fogCol(((i >> 1) & 1) ? WALL_A : WALL_B, it.z));
@@ -918,20 +993,42 @@ void Game::drawWorld3D(Canvas& g) {
   dkProf.mark(PF_ITEMS);
 
   g_zbuf = nullptr;  // G10: the rest (smoke, HUD) draws on top
-  // ---- tyre smoke / dust (on top): dithered, so it is see-through (G4)
+  // ---- tyre smoke / dust (on top): dithered, so it is see-through (G4).
+  // Each puff is a soft ball: a thin wide edge, a denser core and a lit top
+  // (the light comes from above), each layer on other dither pixels so the
+  // overlaps thicken the cloud. It rises and spreads as it ages, and it is
+  // thin when it leaves the tyre so it does not hide the car
   for (int k = 0; k < MAX_SMOKE; k++) {
     const Smoke& s = smoke[k];
     if (s.life <= 0) continue;
-    Vec3 p = c.toCam(Vec3{s.x, s.g - hRef + 2.0f + (1 - s.life) * 6.0f, s.y});
-    if (p.z < 14) continue;  // don't fill the screen with puffs right at the lens
+    float age = 1 - s.life;
+    Vec3 p = c.toCam(Vec3{s.x, s.g - hRef + 2.0f + age * 10.0f, s.y});
+    if (p.z < 10) continue;  // don't fill the screen with puffs right at the lens
     float sx, sy;
     c.project(p, sx, sy);
-    int r = (int)(s.r * 0.8f * c.focal / p.z);
+    int r = (int)(s.r * c.focal / p.z + 0.5f);
     if (r < 1) r = 1;
-    if (r > 12) r = 12;
-    Col col = s.dirt == 1 ? Col{150, 128, 92} : (s.dirt == 2 ? Col{176, 184, 196} : Col{215, 215, 222});
-    float alpha = (s.dirt == 1 ? 0.45f : (s.dirt == 2 ? 0.22f : 0.65f)) * fminf(1.0f, s.life * 1.3f);
-    fillCircleDither(g, (int)sx, (int)sy, r, fogCol(col, p.z), alpha);
+    if (r > 18) r = 18;
+    Col col, lit;
+    float alpha;
+    if (s.dirt == 1) { col = {150, 128, 92}; lit = {190, 168, 128}; alpha = 0.6f; }
+    else if (s.dirt == 2) { col = {176, 184, 196}; lit = col; alpha = 0.22f; }
+    else if (s.dirt == 3) {  // the vinyl colour, a bit smoky, lit to a pastel on top
+      col = {(uint8_t)(paint.vinyl[0] * 3 / 4 + 40), (uint8_t)(paint.vinyl[1] * 3 / 4 + 40), (uint8_t)(paint.vinyl[2] * 3 / 4 + 40)};
+      lit = {(uint8_t)(paint.vinyl[0] / 2 + 120), (uint8_t)(paint.vinyl[1] / 2 + 120), (uint8_t)(paint.vinyl[2] / 2 + 120)};
+      alpha = night ? 0.85f : 0.95f;
+    }
+    else if (night) { col = {120, 122, 138}; lit = {170, 172, 190}; alpha = 0.8f; }
+    else { col = {196, 196, 204}; lit = {245, 245, 250}; alpha = 0.95f; }
+    alpha *= fminf(1.0f, s.life * 1.5f) * fminf(1.0f, 0.35f + age * 5.0f) * fminf(1.0f, (p.z - 10) / 30.0f);
+    int x = (int)sx, y = (int)sy;
+    if (r < 3) {
+      fillCircleDitherPh(g, x, y, r, fogCol(col, p.z), alpha, s.ph);
+      continue;
+    }
+    fillCircleDitherPh(g, x, y, r, fogCol(col, p.z), alpha * 0.6f, s.ph);
+    fillCircleDitherPh(g, x, y - r / 6, r * 5 / 8, fogCol(col, p.z), alpha * 0.75f, s.ph + 5);
+    if (s.dirt != 2) fillCircleDitherPh(g, x - r / 5, y - r / 3, r * 3 / 8, fogCol(lit, p.z), alpha * 0.7f, s.ph + 10);
   }
 
   // ---- sparks from the wall

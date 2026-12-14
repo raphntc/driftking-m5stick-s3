@@ -30,9 +30,9 @@ struct Theme {
   TCol cloud;
   uint8_t light;                // 0 day, 1 dusk, 2 night (headlights, glow)
 };
-enum SkyStyle : uint8_t { SKY_HILLS = 0, SKY_COAST, SKY_PORT, SKY_NEON, SKY_MOUNTAIN, SKY_GARAGE };
-enum GroundStyle : uint8_t { GROUND_GRASS = 0, GROUND_SAND, GROUND_CONCRETE, GROUND_GRID, GROUND_FOREST };
-enum WallStyle : uint8_t { WALL_TYRES = 0, WALL_CONCRETE, WALL_NEON, WALL_RAIL };
+enum SkyStyle : uint8_t { SKY_HILLS = 0, SKY_COAST, SKY_PORT, SKY_NEON, SKY_MOUNTAIN, SKY_GARAGE, SKY_ROOM };
+enum GroundStyle : uint8_t { GROUND_GRASS = 0, GROUND_SAND, GROUND_CONCRETE, GROUND_GRID, GROUND_FOREST, GROUND_CARPET };
+enum WallStyle : uint8_t { WALL_TYRES = 0, WALL_CONCRETE, WALL_NEON, WALL_RAIL, WALL_PENCIL };
 
 // Scenery placed along the track by rules (MAPAS.md 5: props).
 enum PropKind : uint8_t {
@@ -41,6 +41,8 @@ enum PropKind : uint8_t {
   PROP_STAND, PROP_TENT, PROP_FLARE,  // Festival (Mp8): grandstand with crowd, tent, coloured smoke
   // Parte 13: the Interior and the touges
   PROP_CANE, PROP_HANGAR, PROP_ROCK, PROP_CACTUS, PROP_PINE, PROP_MAPLE, PROP_BAMBOO, PROP_LANTERN, PROP_WAGON,
+  // Parte 15: the Quarto Gigante (the car is a toy on a bedroom floor)
+  PROP_BOOKS, PROP_TOYBLOCK, PROP_MUG,
   PROP_COUNT
 };
 struct PropRule {

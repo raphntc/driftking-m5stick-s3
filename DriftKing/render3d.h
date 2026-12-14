@@ -53,6 +53,9 @@ uint16_t shadeFog(float r, float g, float b, float depth, const Fog& fog);
 void fillConvex(Canvas& g, const float* sx, const float* sy, int n, uint16_t col);
 // see-through disc: 4x4 ordered dither, alpha 0..1 (cheap transparency, G4)
 void fillCircleDither(Canvas& g, int cx, int cy, int r, uint16_t col, float alpha);
+// the same with the Bayer pattern shifted by ph (0..15): two puffs on top of
+// each other then cover different pixels, so the see-through adds up
+void fillCircleDitherPh(Canvas& g, int cx, int cy, int r, uint16_t col, float alpha, int ph);
 // horizontal line with an ordered-dithered colour (r,g,b 0..255 as floats):
 // smooth gradients in 16-bit colour, no banding (G3)
 void hlineDither(Canvas& g, int y, int x0, int x1, float r, float gg, float b);

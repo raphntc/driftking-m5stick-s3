@@ -452,7 +452,7 @@ static uint32_t leagueScale(int ev, uint32_t v) {
 
 static void reward(CareerSave& s, int ev, Outcome& o, uint32_t rep, uint32_t credits) {
   rep = leagueScale(ev, rep);
-  credits = leagueScale(ev, credits);
+  credits = (uint32_t)(leagueScale(ev, credits) * plusScale(s));  // C8: Nova Coroa+ pays more
   o.first = o.won && !evWonAt(s, ev);
   if (evWonAt(s, ev)) { rep /= 2; credits /= 2; }  // repeating pays half
   if (s.repBoost && rep) { rep = rep * 6 / 5; s.repBoost--; }
@@ -502,6 +502,13 @@ Outcome finishEvent(Game& g, CareerSave& s, int ev) {
   return o;
 }
 
+// C8: his lap time gets 2% shorter per level of difficulty
+static uint32_t timeTarget(const CareerSave& s, const Battle& b, uint32_t t) {
+  int hard = (b.rematch ? 2 : 0) + s.plus;
+  if (hard > 6) hard = 6;
+  return (uint32_t)(t * (1 - 0.02f * hard));
+}
+
 bool setupRound(Game& g, const CareerSave& s, Battle& b, int model) {
   if (b.rival < 0 || b.done || !owns(s, model)) return false;
   const RivalDef& r = RIVALS[b.rival];
@@ -522,10 +529,14 @@ bool setupRound(Game& g, const CareerSave& s, Battle& b, int model) {
   l.paint[0] = p;
   // after 3 defeats in a row he makes more mistakes (balance by behaviour)
   float easier = s.loss[b.rival] >= 3 ? 1.5f : 1.0f;
-  l.pace[0] = r.pace;
-  l.mistake[0] = r.mistake * easier;
+  // C8: a rematch has him at his best, each Nova Coroa+ level a bit more
+  int hard = (b.rematch ? 2 : 0) + s.plus;
+  if (hard > 6) hard = 6;
+  if (b.rematch) easier = 1.0f;
+  l.pace[0] = r.pace + 0.02f * hard;
+  l.mistake[0] = r.mistake * easier / (1 + 0.35f * hard);
   l.aggr[0] = r.aggr;
-  l.skill[0] = r.driftSkill / (easier > 1 ? 1.1f : 1.0f);
+  l.skill[0] = r.driftSkill * (1 + 0.03f * hard) / (easier > 1 ? 1.1f : 1.0f);
   l.thr[0] = r.driftThr;
   g.setLineup(l);
   g.setRivals(1, 3, 1);
@@ -542,8 +553,8 @@ void finishRound(Game& g, CareerSave& s, Battle& b) {
     b.himVal[b.round] = g.racerPoints(1);
   } else if (rd.fmt == CF_TIME) {
     b.youVal[b.round] = g.raceMs();
-    b.himVal[b.round] = rd.target;
-    youWin = g.raceMs() < rd.target;
+    b.himVal[b.round] = timeTarget(s, b, rd.target);
+    youWin = g.raceMs() < b.himVal[b.round];
   } else if (rd.fmt == CF_TANDEM) {
     float y, h;
     g.duelTotals(y, h);
@@ -577,7 +588,22 @@ void finishRound(Game& g, CareerSave& s, Battle& b) {
   if (b.you >= need || b.them >= need || b.round >= 3) {
     b.done = true;
     b.won = b.you > b.them;
-    if (b.won) {
+    if (b.won && b.rematch) {  // C8: the Lenda version of his car
+      int m = findModel(r.car);
+      if (!remWon(s, b.rival)) {
+        b.lenda = true;
+        s.owned |= (uint16_t)(1u << m);
+        static const uint8_t GOLD[3] = {235, 185, 40}, INK[3] = {20, 20, 20};
+        memcpy(s.paint[m].body, GOLD, 3);
+        memcpy(s.paint[m].vinyl, INK, 3);
+        s.paint[m].pattern = r.pattern;
+        for (int p = 0; p < 6; p++) s.parts[m][p] = MAX_PART;
+        if (b.rival < 8) s.remA |= (uint8_t)(1u << b.rival);
+        else s.remB |= (uint8_t)(1u << (b.rival - 8));
+      }
+      s.credits += (uint32_t)((b.lenda ? 4000 : 1500) * plusScale(s));
+      s.rep += b.lenda ? 800 : 200;
+    } else if (b.won) {
       s.beaten |= (uint16_t)(1u << b.rival);
       int m = findModel(r.car);
       s.owned |= (uint16_t)(1u << m);
@@ -587,15 +613,40 @@ void finishRound(Game& g, CareerSave& s, Battle& b) {
       s.paint[m].pattern = r.pattern;
       for (int p = 0; p < 6; p++)
         if (s.parts[m][p] < 1) s.parts[m][p] = 1;
-      s.credits += 2000 + 500 * (10 - r.no);
+      s.credits += (uint32_t)((2000 + 500 * (10 - r.no)) * plusScale(s));
       s.rep += 400;
       s.loss[b.rival] = 0;
       s.prize = 1;
       s.prizeRival = (uint8_t)b.rival;
-    } else if (s.loss[b.rival] < 255) {
+    } else if (!b.rematch && s.loss[b.rival] < 255) {
       s.loss[b.rival]++;
     }
   }
+}
+
+// ---- C8 the post game
+bool crowned(const CareerSave& s) { return current(s) >= NUM_RIVALS; }
+bool remWon(const CareerSave& s, int rival) {
+  if (rival < 0 || rival >= NUM_RIVALS) return false;
+  return rival < 8 ? (s.remA >> rival & 1) : (s.remB >> (rival - 8) & 1);
+}
+bool canRematch(const CareerSave& s, int rival) {
+  return crowned(s) && rival >= 0 && rival < NUM_RIVALS && RIVALS[rival].playable;
+}
+int remWins(const CareerSave& s) {
+  int n = 0;
+  for (int r = 0; r < NUM_RIVALS; r++) n += remWon(s, r);
+  return n;
+}
+float plusScale(const CareerSave& s) { return 1 + 0.25f * s.plus; }
+bool newCrown(CareerSave& s) {
+  if (!crowned(s) || s.plus >= MAX_PLUS) return false;
+  s.plus++;
+  s.beaten = 0;
+  s.evWon[0] = s.evWon[1] = 0;  // the leagues again; stars, garage, parts, feats and XP stay
+  memset(s.loss, 0, sizeof s.loss);
+  s.prize = 0;
+  return true;
 }
 
 void takePrize(CareerSave& s, int chip) {

@@ -41,8 +41,11 @@ namespace {
 const uint8_t BAYER4[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
 }
 
-void fillCircleDither(Canvas& g, int cx, int cy, int r, uint16_t col, float alpha) {
+void fillCircleDither(Canvas& g, int cx, int cy, int r, uint16_t col, float alpha) { fillCircleDitherPh(g, cx, cy, r, col, alpha, 0); }
+
+void fillCircleDitherPh(Canvas& g, int cx, int cy, int r, uint16_t col, float alpha, int ph) {
   if (r < 1 || alpha <= 0) return;
+  const int px = ph & 3, py = ph >> 2 & 3;
   int lvl = (int)(alpha * 16.0f + 0.5f);
   if (lvl <= 0) return;
   const int W = g.width(), H = g.height();
@@ -54,10 +57,10 @@ void fillCircleDither(Canvas& g, int cx, int cy, int r, uint16_t col, float alph
     int dy = y - cy;
     int hw = (int)sqrtf((float)(r * r - dy * dy) + 0.5f);
     int a = cx - hw < 0 ? 0 : cx - hw, b = cx + hw >= W ? W - 1 : cx + hw;
-    const uint8_t* row = BAYER4[y & 3];
+    const uint8_t* row = BAYER4[(y + py) & 3];
     uint16_t* line = buf + y * W;
     for (int x = a; x <= b; x++)
-      if (row[x & 3] < lvl) line[x] = pc;
+      if (row[(x + px) & 3] < lvl) line[x] = pc;
   }
 }
 

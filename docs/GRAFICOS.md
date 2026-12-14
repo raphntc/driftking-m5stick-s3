@@ -97,7 +97,7 @@ A tela não tem canal alfa, então a transparência é **simulada**:
 | **Chuva, neve, folhas, vaga‑lumes** | partículas simples por mapa (ver MAPAS.md) |
 | **Linhas de velocidade** | riscos nas bordas da tela acima de 120 km/h |
 | **Tremor de tela** | na batida e ao passar na zebra |
-| **Pneu pegando fogo de fumaça** | no combo ×5, a fumaça ganha a cor do vinil do carro, como fumaça colorida de evento de drift |
+| **Pneu pegando fogo de fumaça** | no combo ×5, a fumaça ganha a cor do vinil do carro, como fumaça colorida de evento de drift (feito na Parte 15) |
 
 ### 3.4 Carro mais vivo
 
@@ -196,7 +196,7 @@ quadros com erro (72 só com o pintor), com custo de 1,29× o Pôr do Sol.
 | G1 | **Medir no aparelho:** tempo por etapa no overlay + gráfico no celular | saber onde vai o tempo |
 | G2 | **Buffer duplo + DMA** (ou faixas) + preencher por linha em ponto fixo | FPS sobe sem mudar a imagem |
 | G3 | **Pontilhado de Bayer** + paleta por hora/mapa + qualidade automática | céu sem faixas e FPS estável |
-| G4 | Fumaça com transparência e cor por piso, marcas que somem, faíscas, linhas de velocidade | o drift "parece" drift |
+| G4 | Fumaça com transparência e cor por piso, marcas que somem, faíscas, linhas de velocidade | o drift "parece" drift. Fumaça 2.0 (Parte 15): sai das **duas rodas traseiras**, mais grossa com mais ângulo e acelerador; cada nuvem tem borda rala, miolo denso e topo iluminado, sobe e se espalha com a idade e fica mais tempo no ar; o pontilhado de cada uma é deslocado, então nuvens sobrepostas engrossam de verdade; mais escura à noite; no **combo ×5** ganha a cor do vinil do carro (80 nuvens no máximo) |
 | G5 | Rodas girando, suspensão, sombra pelo sol, luz de freio | carro vivo |
 | G6 | Noite: faróis, poças de luz, brilho, asfalto molhado com reflexo | Cidade Neon e touge noturno bonitos |
 | G7 | Sprites escalados + céu com nuvens, estrelas e silhuetas por mapa | cenários cheios sem cair o FPS |

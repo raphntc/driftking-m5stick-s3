@@ -707,11 +707,20 @@ fx:
   bool dust = (c.onGrass || (c.onDirt && (c.drifting || in.handbrake))) && c.speed > 40;  // grass, dirt (F7)
   const float fxRate = &c == &car ? 1.0f : 0.35f;  // bots: lighter fx (the smoke pool is shared)
   if (((c.drifting || (in.handbrake && c.speed > 40)) && !c.onGrass) || dust) {
-    smokeAcc += fxRate * dt * (dust ? 8.0f + c.speed * 0.06f : 12.0f + c.speed * 0.12f);
+    // the smoke comes from the two rear tyres, thicker with more angle and
+    // more throttle (a slow slide only whispers, a full lock pours out)
+    float ang = clampf(c.slip / 0.6f, 0, 1);
+    float thick = dust ? 1.0f : (0.45f + 1.3f * ang) * (0.6f + 0.6f * in.throttle);
+    smokeAcc += fxRate * dt * thick * (dust ? 8.0f + c.speed * 0.06f : 14.0f + c.speed * 0.12f);
     while (smokeAcc > 1) {
       smokeAcc -= 1;
-      V2 rr = c.pos - Fw * 6.0f + Rt * ((frand() - 0.5f) * 8.0f);
-      spawnSmoke(rr, c.vel * 0.15f, dust);
+      float side = (smokeHead & 1) ? 1.0f : -1.0f;  // left, right, left...
+      V2 rr = c.pos - Fw * 6.5f + Rt * (side * 4.5f + (frand() - 0.5f) * 2.0f);
+      // thrown out of the tyre: behind the car and out to its side
+      spawnSmoke(rr, c.vel * 0.12f + Rt * (side * 10.0f) - Fw * 6.0f, dust, dust ? 1.0f : 0.8f + 0.5f * ang);
+      // combo x5: the smoke takes the colour of the car's vinyl, like the
+      // coloured smoke of a drift show (GRAFICOS.md)
+      if (!dust && &c == &car && multiplier >= 4.99f) smoke[(smokeHead + MAX_SMOKE - 1) % MAX_SMOKE].dirt = 3;
     }
   }
   // rain: a mist of spray behind the rear wheels
@@ -722,6 +731,7 @@ fx:
       V2 rr = c.pos - Fw * 7.0f + Rt * ((frand() - 0.5f) * 9.0f);
       spawnSmoke(rr, c.vel * 0.35f, false);
       smoke[(smokeHead + MAX_SMOKE - 1) % MAX_SMOKE].dirt = 2;
+      smoke[(smokeHead + MAX_SMOKE - 1) % MAX_SMOKE].fade = 1.6f;
     }
   }
 }
@@ -1304,15 +1314,17 @@ void Game::spawnSparks(const V2& p, const V2& v, int n) {
   }
 }
 
-void Game::spawnSmoke(const V2& p, const V2& v, bool dirt) {
+void Game::spawnSmoke(const V2& p, const V2& v, bool dirt, float size) {
   Smoke& s = smoke[smokeHead];
   s.dirt = dirt;
+  s.ph = (uint8_t)(smokeHead * 7);  // each puff dithers on other pixels: overlaps add up
   smokeHead = (smokeHead + 1) % MAX_SMOKE;
   s.x = p.x; s.y = p.y;
   s.g = groundAt(car.pos, car.seg);
   s.vx = v.x + (frand() - 0.5f) * 20; s.vy = v.y + (frand() - 0.5f) * 20;
   s.life = 1.0f;
-  s.r = 1.5f + frand();
+  s.fade = dirt ? 1.3f : 0.75f + 0.35f / size;  // big tyre smoke hangs longer in the air
+  s.r = (1.2f + frand()) * size;
 }
 
 // ------------------------------------------------------------ autopilot
@@ -1881,10 +1893,10 @@ void Game::update(float dt, const Input& inRaw) {
   for (int i = 0; i < MAX_SMOKE; i++) {
     Smoke& s = smoke[i];
     if (s.life <= 0) continue;
-    s.life -= dt * 1.3f;
+    s.life -= dt * s.fade;
     s.x += s.vx * dt; s.y += s.vy * dt;
-    s.vx *= 0.96f; s.vy *= 0.96f;
-    s.r += dt * 7.0f;
+    s.vx *= 0.95f; s.vy *= 0.95f;
+    s.r += dt * (3.0f + 9.0f * s.life);  // billows fast out of the tyre, then spreads slowly
   }
   for (int i = 0; i < MAX_SPARK; i++) {
     Spark& k = sparks[i];

@@ -304,6 +304,21 @@ const Theme THEMES[] = {
     {0, 0, 0}, {200, 170, 190},
     1,
   },
+  {
+    "Quarto a tarde",
+    {150, 176, 204}, {172, 196, 222}, {192, 212, 230},  // the walls (wallpaper)
+    {255, 240, 200}, {255, 250, 230}, 0.6f,            // (no sun: the light of the window)
+    {150, 100, 62}, {96, 64, 42}, {176, 222, 255},     // furniture, its shade, the sky in the window
+    {176, 58, 62}, {164, 52, 56},                      // the rug
+    {200, 154, 100}, {192, 146, 94}, {70, 70, 84},     // cardboard road, a pencil line
+    {246, 206, 60}, {250, 242, 216},                   // the ruler on the edges
+    {248, 204, 40}, {226, 182, 30},                    // pencils
+    {200, 200, 206}, {255, 244, 210},
+    {206, 196, 186}, 190, 470,
+    SKY_ROOM, GROUND_CARPET, WALL_PENCIL, 0, false,
+    {236, 206, 96}, {255, 255, 255},                   // the rug's border
+    0,
+  },
 };
 
 // ---------------------------------------------------------------- Por do Sol
@@ -762,6 +777,20 @@ int16_t GEN_CTRL[2][GEN_MAXC][2] = {
 ZoneDef GEN_ZONES[2][2];
 ClipDef GEN_CLIPS[2][8];
 
+// ---------------------------------------------------------------- Quarto Gigante
+// Mp8: the car is a toy on a bedroom floor: a cardboard road on the rug,
+// pencils for guard-rails, books for ramps, toy blocks and a pencil cup
+static const int16_t QUARTO_CTRL[][2] = {
+  {300, 300}, {560, 240}, {820, 300}, {1000, 420}, {1180, 360}, {1380, 420}, {1460, 600},
+  {1380, 780}, {1180, 820}, {1000, 760}, {860, 840}, {900, 1020}, {1080, 1100}, {1300, 1080},
+  {1460, 1180}, {1420, 1360}, {1220, 1420}, {960, 1380}, {720, 1420}, {480, 1360}, {360, 1200},
+  {460, 1040}, {560, 900}, {440, 760}, {280, 700}, {220, 520}};
+// two books under the road: up the spine, along the cover, down again
+static const int16_t QUARTO_H[] = {0, 0, 9, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 10, 0, 0, 0, 0, 0, 0};
+static const PropRule QUARTO_PROPS[] = {{PROP_BOOKS, 7, 0, 0, 10, 30}, {PROP_TOYBLOCK, 5, 2, 0, 4, 40}, {PROP_MUG, 13, 5, 1, 8, 20}};
+static const ZoneDef QUARTO_ZONES[] = {{200, 290, {250, 500, 800}}, {560, 660, {300, 560, 900}}, {820, 900, {250, 500, 800}}};
+static const ClipDef QUARTO_CLIPS[] = {{150}, {245}, {430}, {610}, {770}, {930}};
+
 #define N(a) (uint8_t)(sizeof(a) / sizeof(a[0]))
 TrackDef TRACKS[] = {
   {"sol", "Por do Sol", SUNSET_CTRL, N(SUNSET_CTRL), 30, 5, 58, 8, &THEMES[0], nullptr, 0,
@@ -826,6 +855,10 @@ TrackDef TRACKS[] = {
   {"passo", "Passo Velho", PASSO_CTRL, N(PASSO_CTRL), 20, 3, 36, 0, &THEMES[19], PASSO_PROPS, N(PASSO_PROPS),
    PASSO_ZONES, N(PASSO_ZONES), PASSO_CLIPS, N(PASSO_CLIPS), "auroranaturnpike", {5000, 10000, 15000},
    PASSO_H, nullptr, nullptr, 0, false},
+  // ---- Parte 15: the Quarto Gigante
+  {"quarto", "Quarto Gigante", QUARTO_CTRL, N(QUARTO_CTRL), 30, 4, 52, 0, &THEMES[20], QUARTO_PROPS, N(QUARTO_PROPS),
+   QUARTO_ZONES, N(QUARTO_ZONES), QUARTO_CLIPS, N(QUARTO_CLIPS), "garagem2am", {6000, 12000, 18000},
+   QUARTO_H, nullptr, nullptr, 0, false},
   // ---- Parte 15: made on the device (gen.cpp)
   {"dia", "Pista do Dia", GEN_CTRL[0], 10, 30, 5, 58, 8, &THEMES[0], nullptr, 0,
    GEN_ZONES[0], 0, GEN_CLIPS[0], 0, "horizonteroxo", {6000, 12000, 18000}},
@@ -843,10 +876,10 @@ const int TRACK_DAILY = NUM_TRACKS - 2, TRACK_STREET = NUM_TRACKS - 1;
 //   line first wins.
 // Monte Kiri is in both: the touge is a drift road and a race road.
 const ModeDef MODES[] = {
-  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri festival cneon aero lago iroha passo cana dia rua"},
-  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri elevado cana patio deserto turnpike dia rua"},
+  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri festival cneon aero lago iroha passo cana quarto dia rua"},
+  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri elevado cana patio deserto turnpike quarto dia rua"},
   // duels (Parte 11): one rival, two heats with the roles swapped
-  {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri festival aero lago iroha", 1},
+  {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri festival aero lago iroha quarto", 1},
   {"touge", "Touge", 1, true, RANK_SCORE, false, false, 1, false, "kiri zigue iroha turnpike sete passo", 2},
   // M10: pressure, a road duel: whoever stays behind loses the bar
   {"pressao", "Pressao", 1, true, RANK_SCORE, false, false, 1, false, "sol porto zigue kiri elevado deserto turnpike cana", 3},

@@ -304,9 +304,9 @@ Grade Neon são bônus por estrelas.
 | Mp5 | Hora do dia, faróis à noite, chuva e neblina | mesma pista em 4 horários |
 | Mp6 | Centro com semáforos + Sprint A→B + atalhos | feito na Parte 12, com o Elevado e a Cidade Neon |
 | Mp7 | Eventos vivos: trem, ponte, guindaste, apagão | feito na Parte 12: ninguém fica dentro de via fechada no simulador |
-| Mp8 | **Quarto Gigante** e Festival | Festival feito na Parte 11 (gincana no estacionamento, arquibancadas, tendas, fumaça colorida, torcida que vibra num combo ×4); falta o Quarto Gigante |
-| Mp9 | **Pista do Dia** (gerador com semente) | 365 sementes passam no teste de pista válida |
-| Mp10 | **Sua Rua** (GPX) + editor de pista no navegador | importar uma rota real e correr nela |
+| Mp8 | **Quarto Gigante** e Festival | Festival feito na Parte 11 (gincana no estacionamento, arquibancadas, tendas, fumaça colorida, torcida que vibra num combo ×4). **Quarto Gigante feito na Parte 15:** carro de brinquedo no tapete, muro de lápis, rampas de livros, blocos e caneca; janela, pôsteres, cama, escrivaninha e estante ao fundo |
+| Mp9 | **Pista do Dia** (gerador com semente) | **Feito (Parte 15):** o celular manda a data; o aparelho gera o traçado (gen.cpp), o cenário, zonas e clipping points; os 365 dias de 2027 passam no teste de pista válida; recordes do dia zeram quando a data muda |
+| Mp10 | **Sua Rua** (GPX) + editor de pista no navegador | **Feito (Parte 15):** GPX ou desenho com o dedo no celular, simplificado para até 36 pontos; o aparelho escala para uma volta de ~4,8 km de jogo, suaviza e recusa rotas que se cruzam ou ficam estreitas; salvo na memória |
 
 ## Fontes (touge)
 

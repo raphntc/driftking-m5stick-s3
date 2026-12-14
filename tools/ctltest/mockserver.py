@@ -191,6 +191,16 @@ async def handler(ws):
                 if m == 'kendtest':  # teste: a carreira terminada (O Rei vencido)
                     CAREER.update({"cur": 10, "beat": 1023, "story": 2047, "rc": {}, "end": "A coroa e sua."})
                     await ws.send(json.dumps(CAREER))
+                if m.startswith('krem,'):  # C8: revanche vencida de uma vez, com o Lenda
+                    CAREER["rem"] = CAREER.get("rem", 0) | 1 << int(m[5:])
+                    await ws.send(json.dumps({"t": "kb", "r": int(m[5:]), "round": 2, "you": 2, "them": 0, "fmt": [0, 1, 0],
+                                              "res": [1, 1, -1], "yv": [61200, 21333, 0], "hv": [62900, 14824, 0],
+                                              "done": 1, "won": 1, "rm": 1, "ld": 1}))
+                    await ws.send(json.dumps(CAREER))
+                if m == 'kplus':
+                    CAREER.update({"plus": CAREER.get("plus", 0) + 1, "cur": 0, "beat": 0, "msg": "Nova Coroa+1"})
+                    await ws.send(json.dumps(CAREER))
+                    CAREER["msg"] = ""
                 if m.startswith('kstory,'):
                     CAREER["story"] |= 1 << int(m[7:])
                 if m.startswith('kpart,'):

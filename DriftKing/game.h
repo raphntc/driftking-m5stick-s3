@@ -139,7 +139,7 @@ struct Car {
 
 // ---------------------------------------------------------------- fx
 struct Skid { int16_t x1, y1, x2, y2; int16_t h; uint8_t grass; };
-struct Smoke { float x, y, vx, vy, life, r, g; uint8_t dirt; };
+struct Smoke { float x, y, vx, vy, life, r, g, fade; uint8_t dirt, ph; };  // dirt: 0 smoke, 1 dust, 2 rain spray, 3 coloured (combo x5); fade: life lost per second; ph: dither phase
 
 // Mp4: a civil car of the traffic. It rides a lane (distance along the lap +
 // lateral offset), lives only near the player and comes back ahead of him.
@@ -573,7 +573,7 @@ class Game {
   void scoring(float dt);
   void autopilot(const Car& c, Input& out);
   void addSkid(Car& c);
-  void spawnSmoke(const V2& p, const V2& v, bool dirt = false);
+  void spawnSmoke(const V2& p, const V2& v, bool dirt = false, float size = 1.0f);
   void spawnSparks(const V2& p, const V2& v, int n);
   void emit(GameEvent e) { events |= (1u << e); }
   void banner(const char* txt, uint16_t col, float t);
@@ -749,7 +749,7 @@ private:
   static const int MAX_SKID = 700;
   Skid skids[MAX_SKID];
   int skidHead = 0, skidCount = 0;
-  static const int MAX_SMOKE = 40;
+  static const int MAX_SMOKE = 80;
   Smoke smoke[MAX_SMOKE];
   int smokeHead = 0;
   float smokeAcc = 0;

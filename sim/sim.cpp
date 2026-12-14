@@ -1628,6 +1628,7 @@ int main(int argc, char** argv) {
       int from = 1;
       if (getenv("DKFROM")) {  // tuning: start at that rival with the ones before beaten, their cars at parts level 2
         from = atoi(getenv("DKFROM"));
+        if (from >= NUM_RIVALS) for (int e = 0; e < NUM_CAREER_EVENTS; e++) cs.evStars[e] = 3;  // DKFROM=10: straight to the post game
         for (int q = 1; q < from; q++) {
           int m = career::findModel(RIVALS[q].car);
           cs.beaten |= 1u << q;
@@ -1686,6 +1687,50 @@ int main(int argc, char** argv) {
              career::totalStars(cs), simT);
       if (career::current(cs) < NUM_RIVALS) { printf("FAIL: the career is not finished (%d rivals beaten)\n", career::current(cs)); fails++; }
       else printf("  O REI foi vencido: a coroa e sua (%d carros na garagem)\n", __builtin_popcount(cs.owned));
+      // ---- Parte 15 · C8: the rematch with the rival at his best (the Lenda
+      // car) and Nova Coroa+ (the list again, garage kept, stronger rivals)
+      if (career::crowned(cs)) {
+        int use = cs.car;
+        for (int m = 0; m < NUM_CAR_MODELS; m++)
+          if (career::owns(cs, m) && career::carIndex(cs, m) > career::carIndex(cs, use)) use = m;
+        const int rv = 0;
+        const RivalDef& R = RIVALS[rv];
+        int m = career::findModel(R.car);
+        bool won = false;
+        int tr = 0;
+        career::Battle b;
+        while (!won && tr < 6 && !fails) {
+          b = career::Battle();
+          b.rival = rv;
+          b.rematch = true;
+          tr++;
+          while (!b.done) {
+            career::setupRound(game, cs, b, use);
+            game.start();
+            if (!play()) { printf("FAIL: rematch round not finished\n"); fails++; break; }
+            career::finishRound(game, cs, b);
+          }
+          won = b.won;
+        }
+        bool maxed = true;
+        for (int p = 0; p < 6; p++) maxed &= cs.parts[m][p] == career::MAX_PART;
+        printf("  C8 rematch vs %s: won %d after %d tries, Lenda %d, %s parts maxed %d, gold %d,%d,%d, rematches won %d\n", R.name, won, tr,
+               career::remWon(cs, rv), CAR_MODELS[m].name, maxed, cs.paint[m].body[0], cs.paint[m].body[1], cs.paint[m].body[2],
+               career::remWins(cs));
+        if (!won || !career::remWon(cs, rv) || !maxed || career::current(cs) != NUM_RIVALS) { printf("FAIL: the rematch gives no Lenda car\n"); fails++; }
+        uint16_t owned = cs.owned;
+        uint32_t cr = cs.credits;
+        if (!career::newCrown(cs) || cs.plus != 1 || cs.beaten || career::current(cs) != 0 || cs.owned != owned || cs.credits != cr ||
+            !career::remWon(cs, rv) || career::canRematch(cs, rv) || career::leagueWins(cs, 0)) {
+          printf("FAIL: Nova Coroa+ does not start the list again with the garage kept\n");
+          fails++;
+        }
+        CareerSave fresh;
+        career::reset(fresh);
+        if (career::newCrown(fresh) || sizeof(CareerSave) != sizeof(fresh)) { printf("FAIL: Nova Coroa+ without the crown\n"); fails++; }
+        printf("  Nova Coroa+%d: %d rivals to beat again, %d cars kept, rewards x%.2f, save %d bytes\n", cs.plus, NUM_RIVALS,
+               __builtin_popcount(cs.owned), career::plusScale(cs), (int)sizeof(CareerSave));
+      }
     }
     career::leave(game);
     game.toTitle();

@@ -982,15 +982,20 @@ const career=(()=>{
     if(a==='ok')unpop();
     else if(a&&a.startsWith('story')){send('kstory,'+a.slice(5));K.story|=1<<+a.slice(5);unpop();render();}
     else if(a==='next'){unpop();active=true;send('knext');wake();menu.close();}
-    else if(a==='again'){unpop();active=true;send('kbat,'+B.r);wake();menu.close();}
+    else if(a==='again'){unpop();active=true;send((B.rm?'krem,':'kbat,')+B.r);wake();menu.close();}
     else if(a&&a.startsWith('prize')){send('kprize,'+a.slice(5));unpop();toast('PRÊMIO ESCOLHIDO!','#ffd600');}});
   function bar(){const c=K.cars.find(c=>c[0]===K.car)||[K.car,0,'D'];
     $('kbar').innerHTML='<span>REP <b>'+n0(K.rep)+'</b></span><span>créditos <b>'+n0(K.cr)+'</b></span><span>★ <b>'+K.stars+'</b></span><span>carro <b>'+esc(carName(K.car))+'</b> · ID '+c[1]+' <span class="cls '+c[2]+'">'+c[2]+'</span></span>'+(K.boost?'<span>+20% REP: <b>'+K.boost+'</b></span>':'');}
   function rounds(r){return r[12].map((x,i)=>(i===2&&r[12].length===3&&r[0]===10?'desempate: ':'')+FMT[x[0]]+' ('+esc(x[1])+')').join(' · ');}
+  const crowned=()=>K.cur>=10,lenda=i=>(K.rem|0)>>i&1;
   function lista(){let h='';
+    if(K.plus)h+='<div class="kcard"><h4>👑 NOVA COROA+'+K.plus+'</h4><div>Rivais mais fortes, prêmios ×'+(1+K.plus*.25).toFixed(2).replace('.',',')+'.</div></div>';
     K.riv.forEach((r,i)=>{const beat=K.beat>>i&1,cur=i===K.cur;
-      h+='<button class="mb kr'+(beat?' beat':'')+(!beat&&!cur?' lock':'')+(i===selR?' sel':'')+'" data-r="'+i+'"><span class="n">#'+r[0]+'</span><span>'+esc(r[1])+'<small>'+esc(carName(r[3]))+' · classe '+r[4]+' · '+esc(r[5])+'</small></span><span class="st">'+(beat?'✓ VENCIDO':cur?'◀ PRÓXIMO':'🔒')+'</span></button>';
+      h+='<button class="mb kr'+(beat?' beat':'')+(!beat&&!cur?' lock':'')+(i===selR?' sel':'')+'" data-r="'+i+'"><span class="n">#'+r[0]+'</span><span>'+esc(r[1])+'<small>'+esc(carName(r[3]))+' · classe '+r[4]+' · '+esc(r[5])+'</small></span><span class="st">'+(lenda(i)?'★ LENDA':beat?'✓ VENCIDO':cur?'◀ PRÓXIMO':'🔒')+'</span></button>';
       if(i===selR)h+=card(r,i);});
+    if(crowned())h+='<div class="kcard" id="kpost"><h4>PÓS-JOGO</h4><div>Revanches vencidas: '+K.riv.filter((_,i)=>lenda(i)).length+' / '+K.riv.length+'</div>'
+      +'<div>Na revanche o rival vem no melhor dele. Vença e ganhe a versão <b>Lenda</b> do carro: pintura dourada e todas as peças no máximo.</div>'
+      +((K.plus|0)<9?'<div>Nova Coroa+: a Lista dos Reis de novo, com a garagem, as peças e os feitos. Rivais mais fortes, prêmios maiores.</div><button class="mb go" data-plus="1">NOVA COROA+'+((K.plus|0)+1)+'</button>':'<div class="ok">Coroa+9: o topo!</div>')+'</div>';
     return h;}
   function card(r,i){const cur=i===K.cur,beat=K.beat>>i&1;
     const ok=(c,t)=>'<div class="'+(c?'ok':'no')+'">'+(c?'✓ ':'✗ ')+t+'</div>';
@@ -1002,7 +1007,8 @@ const career=(()=>{
       else if(r[9])h+='<div>Feito: '+esc(r[9])+'</div>';
       if(!r[11])h+='<div class="no">Batalha em breve (juiz, nitro e pressão chegam nas próximas partes)</div>';
       if(cur&&K.rc.hint)h+='<div class="q">Dica: '+esc(K.rc.hint)+'</div>';}
-    h+='<div class="row2"><button class="mb" data-v="'+i+'">VER NO M5STICK</button>'+(beat?'':'<button class="mb '+(r[10]?'go':'dis')+'" data-c="'+i+'">DESAFIAR<small>com o '+esc(carName(K.car))+'</small></button>')+'</div></div>';
+    if(crowned())h+=lenda(i)?'<div class="ok">★ Revanche vencida: o '+esc(carName(r[3]))+' Lenda é seu.</div>':'<div class="q">Revanche: '+esc(r[1])+' no melhor dele. Prêmio: o '+esc(carName(r[3]))+' Lenda.</div>';
+    h+='<div class="row2"><button class="mb" data-v="'+i+'">VER NO M5STICK</button>'+(crowned()&&r[11]?'<button class="mb go" data-rm="'+i+'">REVANCHE<small>com o '+esc(carName(K.car))+'</small></button>':beat?'':'<button class="mb '+(r[10]?'go':'dis')+'" data-c="'+i+'">DESAFIAR<small>com o '+esc(carName(K.car))+'</small></button>')+'</div></div>';
     return h;}
   function cars(){return '<div class="seg" id="kcars">'+K.cars.map(c=>'<button data-v="'+c[0]+'" class="'+(c[0]===K.car?'act':'')+'">'+esc(carName(c[0]))+'</button>').join('')+'</div>';}
   function liga(){const r=K.riv[Math.min(K.cur,K.riv.length-1)];if(!r)return '';
@@ -1038,6 +1044,8 @@ const career=(()=>{
     if(d.r!==undefined){selR=+d.r===selR?-1:+d.r;if(selR>=0)send('kview,'+selR);render();}
     else if(d.c!==undefined){if(b.classList.contains('dis')){toast('Faltam requisitos','#f66');return;}active=true;send('kbat,'+d.c);wake();menu.close();}
     else if(d.e!==undefined){active=true;send('kev,'+d.e);wake();menu.close();}
+    else if(d.rm!==undefined){active=true;send('krem,'+d.rm);wake();menu.close();}
+    else if(d.plus){if(b.dataset.sure){send('kplus');selR=-1;}else{b.dataset.sure=1;b.innerHTML='CONFIRMAR NOVA COROA+<small>os rivais voltam para a lista</small>';}}
     else if(d.p!==undefined)send('kpart,'+gcar+','+d.p);
     else if(d.k!==undefined){gp.p[+d.k]=d.h;render();}
     else if(d.t!==undefined){gp.p[2]=+d.t;render();}
@@ -1054,12 +1062,13 @@ const career=(()=>{
       +'<div>'+stars(m.stars)+'</div><div class="ok">+'+n0(m.rep)+' REP · +'+n0(m.cr)+' créditos</div>'+(m.first?'<div class="q">Primeira vitória neste evento!</div>':'')
       +'<button class="mb go" data-a="ok">CONTINUAR</button>');menu.open('car');}
   function battle(m){B=m;const r=K?K.riv[m.r]:null,nm=r?esc(r[1]):'rival';
-    let h='<h4>BATALHA · #'+(r?r[0]:'')+' '+nm+'</h4>';
+    let h='<h4>'+(m.rm?'REVANCHE':'BATALHA')+' · #'+(r?r[0]:'')+' '+nm+'</h4>';
     for(let i=0;i<3;i++){if(m.res[i]<0)continue;const f=m.fmt[i];
       h+='<div>Rodada '+(i+1)+' · '+FMT[f]+': você '+rv(f,m.yv[i])+' × '+(f===4?'alvo ':'')+rv(f,m.hv[i])+' → <b class="'+(m.res[i]?'ok':'no')+'">'+(m.res[i]?'você':nm)+'</b></div>';}
     if(m.nf)featToast(m.nf);if(m.ml)mastToast(m.ml);
     h+='<div><b>Placar: '+m.you+' × '+m.them+'</b></div>';
     if(!m.done)h+='<button class="mb go" data-a="next">'+(m.round===2?'DESEMPATE':'PRÓXIMA RODADA')+'<small>'+FMT[m.fmt[m.round]]+'</small></button>';
+    else if(m.won&&m.rm)h+='<div class="ok">REVANCHE VENCIDA!'+(m.ld?' O '+esc(r?carName(r[3]):'carro')+' LENDA é seu: dourado e com todas as peças no máximo (veja no M5Stick).':'')+'</div><button class="mb go" data-a="ok">CONTINUAR</button>';
     else if(m.won)h+='<div class="ok">VOCÊ VENCEU! O '+esc(r?carName(r[3]):'carro')+' é seu (veja no M5Stick).</div><div>Escolha 1 ficha de prêmio:</div><div class="row2"><button class="mb" data-a="prize0">+1.500 créditos</button><button class="mb" data-a="prize1">+20% REP<small>nos próximos 3 eventos</small></button></div><button class="mb" data-a="prize2">MOTOR NÍVEL 3<small>no carro ganho</small></button>';
     else h+='<div class="no">'+nm+' venceu.</div>'+(K&&K.rc.hint?'<div class="q">Dica: '+esc(K.rc.hint)+'</div>':'')+'<div class="row2"><button class="mb" data-a="ok">VOLTAR</button><button class="mb go" data-a="again">TENTAR DE NOVO</button></div>';
     pop(h);menu.open('car');}

@@ -786,9 +786,10 @@ static void sendCareer(const char* msg = "") {
   const int N = sizeof buf;
   int cur = career::current(cs);
   int n = snprintf(buf, N, "{\"t\":\"k\",\"rep\":%lu,\"cr\":%lu,\"car\":%d,\"cur\":%d,\"beat\":%u,\"prize\":%d,\"boost\":%d,"
-                   "\"story\":%d,\"stars\":%d,\"pc\":[%d,%d,%d],\"ppc\":%d,\"msg\":",
+                   "\"story\":%d,\"stars\":%d,\"pc\":[%d,%d,%d],\"ppc\":%d,\"plus\":%d,\"rem\":%d,\"msg\":",
                    (unsigned long)cs.rep, (unsigned long)cs.credits, cs.car, cur, cs.beaten, cs.prize, cs.repBoost, cs.story | cs.storyHi << 8,
-                   career::totalStars(cs), career::partCost(1), career::partCost(2), career::partCost(3), career::paintCost());
+                   career::totalStars(cs), career::partCost(1), career::partCost(2), career::partCost(3), career::paintCost(), cs.plus,
+                   cs.remA | cs.remB << 8);
   n += jstr(buf + n, N - n, msg);
   n += snprintf(buf + n, N - n, ",\"open\":");
   n += jstr(buf + n, N - n, CAREER_OPENING);
@@ -864,11 +865,12 @@ static void sendBattle() {
   const RivalDef& d = RIVALS[battle.rival < 0 ? 0 : battle.rival];
   int nr = d.nround == 3 ? 3 : 2;
   int n = snprintf(buf, sizeof buf, "{\"t\":\"kb\",\"r\":%d,\"round\":%d,\"you\":%d,\"them\":%d,\"done\":%d,\"won\":%d,\"res\":[%d,%d,%d],"
-                   "\"fmt\":[%d,%d,%d],\"yv\":[%lu,%lu,%lu],\"hv\":[%lu,%lu,%lu],\"nr\":%d,\"nf\":%lu,\"ml\":%d}",
+                   "\"fmt\":[%d,%d,%d],\"yv\":[%lu,%lu,%lu],\"hv\":[%lu,%lu,%lu],\"nr\":%d,\"nf\":%lu,\"ml\":%d,\"rm\":%d,\"ld\":%d}",
                    battle.rival, battle.round, battle.you, battle.them, battle.done, battle.won, battle.res[0], battle.res[1],
                    battle.res[2], d.round[0].fmt, d.round[1].fmt, d.round[2].fmt, (unsigned long)battle.youVal[0],
                    (unsigned long)battle.youVal[1], (unsigned long)battle.youVal[2], (unsigned long)battle.himVal[0],
-                   (unsigned long)battle.himVal[1], (unsigned long)battle.himVal[2], nr, (unsigned long)battle.newFeats, battle.mastery);
+                   (unsigned long)battle.himVal[1], (unsigned long)battle.himVal[2], nr, (unsigned long)battle.newFeats, battle.mastery, battle.rematch,
+                   battle.lenda);
   ws.broadcastTXT(buf, n);
 }
 
@@ -933,6 +935,26 @@ static void careerCommand(const char* b) {
     sendBattle();
     startRequested = true;
   }
+  else if (sscanf(b, "krem,%d", &a) == 1) {  // C8: revanche
+    if (!careerIdle() || !career::canRematch(cs, a)) { sendCareer("Revanche so depois da coroa"); return; }
+    battle = career::Battle();
+    battle.rival = (int8_t)a;
+    battle.rematch = true;
+    career::setupRound(game, cs, battle, cs.car);
+    careerEv = -1;
+    careerBattle = true;
+    game.hideChallenge();
+    sendBattle();
+    startRequested = true;
+  }
+  else if (strcmp(b, "kplus") == 0) {  // C8: Nova Coroa+
+    if (!careerIdle() || !career::newCrown(cs)) { sendCareer("Nova Coroa+ so depois de vencer O Rei"); return; }
+    battle = career::Battle();
+    saveCareer();
+    char m[48];
+    snprintf(m, sizeof m, "Nova Coroa+%d: a Lista dos Reis de novo!", cs.plus);
+    sendCareer(m);
+  }
   else if (strcmp(b, "knext") == 0) {
     if (!careerIdle() || battle.rival < 0 || battle.done) return;
     career::setupRound(game, cs, battle, cs.car);
@@ -982,8 +1004,8 @@ static void careerFinish() {
     battle.newFeats = 0;  // avisados uma vez
     battle.mastery = 0;
     sendCareer();
-    if (battle.done && battle.won) revealAt = millis() + 4500;
-    if (battle.done && battle.won && battle.rival == NUM_RIVALS - 1) jingle(SONG_CROWN);  // a coroa e sua
+    if (battle.done && battle.won && (!battle.rematch || battle.lenda)) revealAt = millis() + 4500;
+    if (battle.done && battle.won && battle.rival == NUM_RIVALS - 1 && !battle.rematch) jingle(SONG_CROWN);  // a coroa e sua
   }
 }
 
@@ -1234,7 +1256,7 @@ void loop() {
     if (game.state() == ST_FINISH && battle.won) {
       const RivalDef& d = RIVALS[battle.rival];
       int m = career::findModel(d.car);
-      snprintf(chTop, sizeof chTop, "NOVO CARRO NA GARAGEM");
+      snprintf(chTop, sizeof chTop, battle.lenda ? "VERSAO LENDA NA GARAGEM" : "NOVO CARRO NA GARAGEM");
       snprintf(chSub, sizeof chSub, "era de %s", d.name);
       game.toTitle();
       game.showChallenge(m, cs.paint[m], chTop, CAR_MODELS[m].name, chSub, d.respect);

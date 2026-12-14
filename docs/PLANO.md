@@ -480,6 +480,11 @@ entregue em 2 metades (a e b) se ficar comprida.
 - 2 jogadores (ESP‑NOW).
 - Gouraud no carro, texturas e sujeira (G12).
 - Mini editor de faixas de música + créditos da comunidade (S8).
+- **Feito até aqui:** Quarto Gigante, Pista do Dia, Sua Rua (GPX e desenho),
+  pós‑jogo C8 (revanches, Lenda, Nova Coroa+) e a **Fumaça 2.0** (pedido:
+  duas rodas, volume, cor do vinil no combo ×5). Faltam os extras do celular
+  (Ct5, Ct7, Ct10); ESP‑NOW, OTA, G12 e S8 ficam para quando houver o aparelho
+  em mãos.
 
 ### Parte 16 · Vitrine do projeto (README completo)
 - **Objetivo:** quem abre o repositório entende o jogo em 10 segundos e quer
