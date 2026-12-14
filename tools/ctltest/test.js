@@ -155,7 +155,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.locator('#gorig').click();
   await p.locator('#gok').click();
   await p.waitForTimeout(300);
-  check(log().trim().split('\n').filter(l => !l.startsWith('I ')).slice(-1)[0] === 'ptr', 'PINTURA ORIGINAL volta a cor de fabrica');
+  check(log().trim().split('\n').filter(l => !l.startsWith('I ') && !l.startsWith('p,')).slice(-1)[0] === 'ptr', 'PINTURA ORIGINAL volta a cor de fabrica');
   await p.locator('#mback').click();
   await p.locator('#mback').click();
 
