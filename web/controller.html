@@ -447,6 +447,7 @@ function ev(m){
     case 'count':vib(40);break;
     case 'go':vib(200);toast('VAI!','#3e5');break;
     case 'clip':vib(35);toast('CLIP!','#3e5');break;
+    case 'crowd':vib([20,20,20,20,20]);toast('A TORCIDA FOI À LOUCURA!','#f4c');music.cheer();break;
     case 'zone':if(m.v===0){vib(200);toast('ZONA FALHOU','#f55');}else{vib([30,30,30]);toast('ZONA '+stars(m.v-1),'#ffd600');}break;
     case 'star':toast('DESAFIO '+stars(m.v),'#ffd600');break;
     case 'gutter':vib([12,18,12,18,12]);break;  // roda na valeta: trepida
@@ -693,7 +694,13 @@ const music=(()=>{
   // menus: "Garagem 2AM"; corrida: a faixa do mapa (catalogo) ou "Horizonte Roxo"
   function state(st,track){const k=st+'|'+(track||'');if(k===lastSt)return;lastSt=k;
     const race=st===1||st===2||st===3;R.race=race;play(race?(track||'horizonteroxo'):'garagem2am');}
-  return {unlock,play,stop,state,volume,duck,load,tape,sting,game,setOwn,
+  // torcida (Mp8): um rugido de ruido que cresce e some, com palmas por cima
+  function cheer(){if(!AC||C.mus<=0)return;const t=AC.currentTime+0.02;
+    const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise;s.loop=true;f.type='bandpass';f.frequency.value=900;f.Q.value=0.7;
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.32*C.mus,t+0.35);g.gain.setTargetAtTime(0.0001,t+1.4,0.4);
+    f.frequency.setValueAtTime(700,t);f.frequency.linearRampToValueAtTime(1300,t+0.5);s.connect(f).connect(g).connect(master);s.start(t);s.stop(t+3.2);
+    for(let i=0;i<10;i++)noiseHit(t+0.1+i*0.16+Math.random()*0.05,0.12*C.mus,'bandpass',1600+Math.random()*600,0.06);}
+  return {unlock,play,stop,state,volume,duck,load,tape,sting,cheer,game,setOwn,
     own:()=>own?own.dataset.name:'',info:()=>cur?{id:cur.id,bar:cur.bar,st:cur.st,layer:R.layer,semi:R.semi,tape:R.tapeBar,f:filt?Math.round(filt.frequency.value):0}:(own&&!own.paused?{id:'own'}:null)};
 })();
 window.dkMusic=music;

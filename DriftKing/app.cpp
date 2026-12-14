@@ -924,6 +924,7 @@ static void handleEvents() {
     saveStars();
   }
   if (ev & (1 << EV_LAP)) { beep(1568, 150); sendEvent("lap", game.lap()); saveLapRecord(); }
+  if (ev & (1u << EV_CROWD)) { beep(1319, 60); sendEvent("crowd", 0); }  // a torcida do Festival (Mp8)
   if (ev & (1u << EV_HEAT)) {
     beep(game.duelHeat(game.duelHeatsDone() - 1).you >= game.duelHeat(game.duelHeatsDone() - 1).him ? 1760 : 440, 250);
     sendDuel();

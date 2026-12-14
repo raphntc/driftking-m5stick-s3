@@ -122,6 +122,7 @@ enum GameState : uint8_t { ST_TITLE = 0, ST_COUNTDOWN, ST_RACE, ST_PAUSED, ST_FI
 enum GameEvent : uint8_t {
   EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP, EV_ZONE, EV_CLIP, EV_STAR, EV_GUTTER, EV_MEDAL,
   EV_HEAT,  // duel: a heat is over (the next one starts by itself)
+  EV_CROWD,  // Mp8: the crowd cheers a big combo (x4 and up)
 };
 
 struct NetStatus {            // filled by the main sketch, shown on screen
@@ -337,6 +338,7 @@ class Game {
   int botCount() const { return nbots; }
   const Car& bot(int i) const { return bots[i]; }
   int carHits() const { return hits; }  // car-to-car contacts since the start
+  float crowd() const { return crowdHype; }
   int initsCount() const { return initsSeen; }  // special drift starts this run (M6)
   // opponents' level (0 easy, 1 normal, 2 hard) and number: 3..5 in the
   // race (M8), 0..5 in the drift (0 = alone, with the ghost and the stars)
@@ -504,6 +506,7 @@ class Game {
   uint32_t totalScore = 0, hiScore = 0, lastBanked = 0;
   bool gotNewHigh = false;
   float multiplier = 1;     // 1..5 in 0.5 steps (P3)
+  float crowdHype = 0;      // Mp8: seconds of cheering left (Festival)
   float chainTime = 0;      // time spent drifting in current chain
   float stepTime = 0;       // continuous drift since the last +0.5
   int lastSide = 0;         // side of the slide (-1/+1) for transitions

@@ -157,8 +157,13 @@ void drawBox(Canvas& g, const Cam3D& c, const Fog& fog, float x, float z, float 
   }
 }
 
+float g_crowdHype = 0;
+
 float propRadius(uint8_t kind) {
   switch (kind) {
+    case PROP_STAND: return 34;
+    case PROP_TENT: return 14;
+    case PROP_FLARE: return 16;
     case PROP_SHIP: return 110;
     case PROP_CRANE: return 40;
     case PROP_BUILDING: return 30;
@@ -296,6 +301,83 @@ void drawProp(Canvas& g, const Cam3D& c, const Fog& fog, const PropInst& p, cons
                    c.toCam(Vec3{p.x + nx * 2.1f * side - p.tx * 2.4f, 8, p.z + nz * 2.1f * side - p.tz * 2.4f})};
       TCol l = (p.var & 1) ? TCol{120, 220, 255} : TCol{255, 240, 170};
       fillPoly3D(g, c, q, 4, RGB((int)l.r, (int)l.g, (int)l.b));
+      break;
+    }
+    case PROP_STAND: {
+      // grandstand: three steps of seats facing the road, a roof, and the
+      // crowd as coloured dots that jump when a x5 combo goes by (Mp8)
+      float nx = -p.tz, nz = p.tx;
+      float side = ((c.pos.x - p.x) * nx + (c.pos.z - p.z) * nz) > 0 ? 1.0f : -1.0f;
+      const TCol seat{150, 156, 170}, roof{230, 40, 140};
+      for (int s = 0; s < 3; s++) {
+        float o = (s - 1) * 6.0f * side;  // the back row is the highest
+        drawBox(g, c, fog, p.x - nx * o, p.z - nz * o, p.tx, p.tz, 56, 6, 0, 3 + s * 4.0f, seat, sun);
+      }
+      for (int a = -1; a <= 1; a += 2)
+        drawBox(g, c, fog, p.x + p.tx * 27 * a - nx * 7 * side, p.z + p.tz * 27 * a - nz * 7 * side, p.tx, p.tz, 1.5f, 1.5f,
+                0, 20, TCol{90, 90, 96}, sun, false);
+      drawBox(g, c, fog, p.x - nx * 2 * side, p.z - nz * 2 * side, p.tx, p.tz, 58, 20, 20, 1.2f, roof, sun);
+      if (depth < 260) {
+        static const uint16_t SHIRT[6] = {RGB(240, 60, 60), RGB(60, 140, 240), RGB(250, 220, 40), RGB(240, 240, 240),
+                                          RGB(60, 200, 110), RGB(250, 120, 200)};
+        int px = depth < 120 ? 2 : 1;
+        for (int s = 0; s < 3; s++)
+          for (int m = 0; m < 14; m++) {
+            uint32_t h = (uint32_t)(p.var * 131 + s * 31 + m * 7) * 2654435761u;
+            float jump = g_crowdHype > 0 ? g_crowdHype * 2.2f * fabsf(sinf(time * 9 + (h >> 20))) : 0.4f * ((h >> 9) & 1) * fabsf(sinf(time * 2 + m));
+            float o = (s - 1) * 6.0f * side + 1.5f * side;
+            float al = (m - 6.5f) * 3.8f + ((h >> 12) & 3) * 0.4f;
+            Vec3 v = c.toCam(Vec3{p.x - nx * o + p.tx * al, 3 + s * 4.0f + 1.6f + jump, p.z - nz * o + p.tz * al});
+            if (v.z < c.nearZ + 1) continue;
+            float sx, sy;
+            c.project(v, sx, sy);
+            uint16_t col = SHIRT[(h >> 16) % 6];
+            if (g_crowdHype > 0 && ((h >> 4) & 3) == 0 && fmodf(time * 6 + m, 1.0f) < 0.3f) col = RGB(255, 255, 255);  // camera flashes
+            g.fillRect((int)sx, (int)sy - px, px, px * 2, col);
+          }
+      }
+      break;
+    }
+    case PROP_TENT: {
+      // festival tent: a striped box with a pointed roof (two triangles)
+      static const TCol TENT[4] = {{230, 50, 50}, {40, 120, 220}, {250, 200, 30}, {40, 170, 90}};
+      const TCol& tc = TENT[p.var & 3];
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 14, 14, 0, 6, TCol{240, 240, 236}, sun);
+      float nx = -p.tz, nz = p.tx;
+      Vec3 top = c.toCam(Vec3{p.x, 12, p.z});
+      Vec3 cn[4];
+      for (int i = 0; i < 4; i++) {
+        float a = (i == 0 || i == 3) ? 7.5f : -7.5f, b = (i < 2) ? 7.5f : -7.5f;
+        cn[i] = c.toCam(Vec3{p.x + p.tx * a + nx * b, 6, p.z + p.tz * a + nz * b});
+      }
+      for (int i = 0; i < 4; i++) {
+        Vec3 tri[3] = {cn[i], cn[(i + 1) & 3], top};
+        float k = (i & 1) ? 0.85f : 1.0f;
+        fillPoly3D(g, c, tri, 3, shadeFog(tc.r * k, tc.g * k, tc.b * k, depth, fog));
+      }
+      break;
+    }
+    case PROP_FLARE: {
+      // coloured smoke rising from a flare on the ground, drifting with the wind
+      static const TCol SMK[4] = {{255, 70, 120}, {80, 200, 255}, {255, 200, 40}, {150, 90, 255}};
+      const TCol& sc = SMK[p.var & 3];
+      Vec3 b = c.toCam(Vec3{p.x, 0.5f, p.z});
+      if (b.z > c.nearZ + 1 && depth < 300) {
+        float sx, sy;
+        c.project(b, sx, sy);
+        g.fillCircle((int)sx, (int)sy, 1, RGB(255, 240, 200));
+      }
+      for (int k = 0; k < 6; k++) {
+        float t = fmodf(time * 0.35f + k / 6.0f + (p.var & 7) * 0.13f, 1.0f);
+        Vec3 v = c.toCam(Vec3{p.x + t * 10 + sinf(time + k) * 1.5f, 1 + t * 26, p.z + t * 4});
+        if (v.z < c.nearZ + 2) continue;
+        float sx, sy;
+        c.project(v, sx, sy);
+        int r = (int)((2.0f + t * 7.0f) * c.focal / v.z);
+        if (r < 1) r = 1;
+        if (r > 16) r = 16;
+        fillCircleDither(g, (int)sx, (int)sy, r, shadeFog(sc.r, sc.g, sc.b, v.z, fog), 0.55f * (1 - t));
+      }
       break;
     }
     default:

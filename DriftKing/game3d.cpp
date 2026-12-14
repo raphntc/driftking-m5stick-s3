@@ -555,6 +555,7 @@ void Game::drawWorld3D(Canvas& g) {
     }
   }
   // scenery objects (culled by distance and view cone)
+  g_crowdHype = crowdHype > 0 ? fminf(1.0f, crowdHype) : 0.0f;
   int nprop = 0;
   for (int k = 0; k < track.nprops && ni < MAX_ITEMS - 12 && nprop < MAX_PROP_ITEMS; k++) {
     const PropInst& pr = track.props[k];

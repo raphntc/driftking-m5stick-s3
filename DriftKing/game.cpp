@@ -1316,6 +1316,10 @@ void Game::addMult(float v) {
   if (car.inGutter) return;  // the gutter is technique, not style: no combo
   float m = fminf(5.0f, multiplier + v);
   if (m > multiplier) {
+    if (m >= 4.0f && multiplier < 4.0f && TRACKS[trackIdx].crowd && st == ST_RACE) {
+      crowdHype = 2.5f;  // a x4-x5 combo: the stands go wild
+      emit(EV_CROWD);
+    }
     multiplier = m;
     emit(EV_MULT);
   }
@@ -1578,6 +1582,7 @@ void Game::finishRace() {
 void Game::update(float dt, const Input& inRaw) {
   time += dt;
   if (bannerT > 0) bannerT -= dt;
+  if (crowdHype > 0) crowdHype -= dt;
   if (crashCooldown > 0) crashCooldown -= dt;
 
   Input in = inRaw;

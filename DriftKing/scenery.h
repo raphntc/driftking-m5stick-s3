@@ -27,3 +27,5 @@ struct PropInst;
 void drawProp(Canvas& g, const Cam3D& c, const Fog& fog, const PropInst& p, const Theme& th, float depth, float time);
 // rough radius of an object (for culling)
 float propRadius(uint8_t kind);
+// Mp8: how much the crowd in the stands jumps (0 calm .. 1 wild), set per frame
+extern float g_crowdHype;

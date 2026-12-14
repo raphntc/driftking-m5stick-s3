@@ -37,7 +37,8 @@ enum WallStyle : uint8_t { WALL_TYRES = 0, WALL_CONCRETE, WALL_NEON, WALL_RAIL }
 // Scenery placed along the track by rules (MAPAS.md 5: props).
 enum PropKind : uint8_t {
   PROP_PALM = 0, PROP_KIOSK, PROP_BUILDING, PROP_CONTAINERS, PROP_CRANE, PROP_SHIP,
-  PROP_NEON, PROP_CONE, PROP_TOWER, PROP_CEDAR, PROP_PILLAR, PROP_VENDING, PROP_SIGN, PROP_COUNT
+  PROP_NEON, PROP_CONE, PROP_TOWER, PROP_CEDAR, PROP_PILLAR, PROP_VENDING, PROP_SIGN,
+  PROP_STAND, PROP_TENT, PROP_FLARE, PROP_COUNT  // Festival (Mp8): grandstand with crowd, tent, coloured smoke
 };
 struct PropRule {
   uint8_t kind;
@@ -83,6 +84,7 @@ struct TrackDef {
   uint8_t nhairpins;
   bool gutter;                  // concrete gutter on the inside of the curves
   uint8_t dirtFrom = 0, dirtTo = 0;  // F7: a dirt stretch, in % of the lap (none when equal)
+  bool crowd = false;           // Mp8: a crowd that cheers a x5 combo
 };
 
 // How a race is played and won.

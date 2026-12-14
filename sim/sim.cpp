@@ -224,14 +224,19 @@ int main(int argc, char** argv) {
       bool shotA = false, shotB = false;
       std::string zs;  // zone results: 0 failed, 1..4 = 0..3 stars
       std::string medals;  // hairpin medals: 0 none .. 3 gold
-      int gutters = 0;
+      int gutters = 0, cheers = 0;
       float clipMin[8];
       for (float& v : clipMin) v = 1e9f;
       while (game.state() != ST_FINISH && ts < 400) {
         Input in = game.demoInput();
         game.update(dt, in);
         ts += dt;
-        uint16_t ev = game.takeEvents();
+        uint32_t ev = game.takeEvents();
+        if (ev & (1u << EV_CROWD)) {
+          cheers++;
+          for (int u = 0; u < 30; u++) game.update(dt, game.demoInput());  // the stands mid-jump
+          if (cheers == 1) { char cn[48]; snprintf(cn, sizeof cn, "09_map_%s_torcida", TRACKS[k].id); dump(out, cn, net); }
+        }
         if (ev & (1 << EV_BANK)) bk++;
         if (ev & (1 << EV_WIPE)) wp++;
         if (ev & (1 << EV_CRASH)) cr++;
@@ -255,6 +260,10 @@ int main(int argc, char** argv) {
              "draw %.2f ms (x%.2f of Por do Sol), worst %.2f\n",
              TRACKS[k].id, tk.n, tk.len, tk.nprops, ts, game.score(), bk, wp, cr, zonesDone, clipsHit, avg,
              baseRel > 0 ? rel / baseRel : 1.0, worst);
+      if (TRACKS[k].crowd) {
+        printf("         the crowd cheered %d times (x5 combos)\n", cheers);
+        if (!cheers) { printf("FAIL: the crowd never cheers on %s\n", TRACKS[k].id); fails++; }
+      }
       if (tk.nhair) printf("         hairpin medals %s, gutter buzzes %d\n", medals.c_str(), gutters);
       if (tk.nhair && (int)medals.size() < tk.nhair * 3) { printf("FAIL: hairpin medals missing on %s\n", TRACKS[k].id); fails++; }
       if (tk.gutter && gutters == 0) { printf("FAIL: the gutter is never used on %s\n", TRACKS[k].id); fails++; }

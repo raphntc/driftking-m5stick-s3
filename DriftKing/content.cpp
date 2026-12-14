@@ -108,6 +108,21 @@ const Theme THEMES[] = {
     {0, 0, 0}, {0, 0, 0},
     2,
   },
+  {
+    "Festival",
+    {50, 110, 200}, {130, 180, 230}, {236, 220, 190},
+    {255, 220, 150}, {255, 250, 220}, 2.3f,
+    {110, 140, 120}, {90, 96, 110}, {255, 230, 160},
+    {96, 98, 104}, {90, 92, 98},                     // parking lot
+    {74, 76, 84}, {68, 70, 78}, {245, 245, 245},
+    {245, 200, 30}, {30, 30, 34},                    // yellow and black curbs
+    {230, 40, 140}, {245, 245, 245},                 // tyre walls, painted
+    {70, 72, 80}, {255, 236, 190},
+    {214, 222, 232}, 170, 450,
+    SKY_HILLS, GROUND_CONCRETE, WALL_TYRES, 5, false,
+    {0, 0, 0}, {252, 252, 255},
+    0,
+  },
 };
 
 // ---------------------------------------------------------------- Por do Sol
@@ -281,6 +296,28 @@ static const PropRule GARAGEM_PROPS[] = {
 static const ZoneDef GARAGEM_ZONES[] = {{60, 330, {715, 1235, 1950}}, {560, 830, {620, 1075, 1700}}};
 static const ClipDef GARAGEM_CLIPS[] = {{150}, {330}, {650}, {830}};
 
+// ---------------------------------------------------------------- Festival
+// Mp8: a drift festival in a parking lot. A technical course marked with
+// tyres: a sweeper by the grandstand, a U-turn, a chicane and a long
+// hairpin by the tents. Coloured smoke, and a crowd that cheers a x5 combo.
+static const int16_t FEST_CTRL[][2] = {
+  {250, 250}, {500, 250}, {750, 250}, {1000, 250}, {1160, 310},
+  {1180, 460}, {1060, 520}, {860, 500}, {720, 580}, {580, 500},
+  {460, 560}, {420, 700}, {520, 800}, {760, 820}, {920, 900},
+  {1120, 880}, {1230, 980}, {1160, 1120}, {1000, 1180}, {850, 1100},
+  {700, 1180}, {550, 1100}, {400, 1180}, {250, 1100}, {170, 940},
+  {150, 780}, {150, 540}, {170, 360},
+};
+static const PropRule FEST_PROPS[] = {
+  {PROP_STAND, 7, 2, 1, 26, 4},
+  {PROP_TENT, 11, 6, -1, 28, 14},
+  {PROP_FLARE, 9, 4, -1, 8, 4},
+  {PROP_CONE, 3, 1, 0, 2, 2},
+  {PROP_KIOSK, 23, 15, 1, 60, 20},
+};
+static const ZoneDef FEST_ZONES[] = {{298, 437, {500, 880, 1400}}, {552, 605, {180, 300, 480}}, {672, 810, {550, 950, 1500}}};
+static const ClipDef FEST_CLIPS[] = {{185}, {315}, {360}, {415}, {575}, {650}, {690}, {760}};
+
 #define N(a) (uint8_t)(sizeof(a) / sizeof(a[0]))
 const TrackDef TRACKS[] = {
   {"sol", "Por do Sol", SUNSET_CTRL, N(SUNSET_CTRL), 30, 5, 58, 8, &THEMES[0], nullptr, 0,
@@ -300,6 +337,9 @@ const TrackDef TRACKS[] = {
   {"garagem", "Garagem Espiral", GARAGEM_CTRL, N(GARAGEM_CTRL), 24, 3, 40, 6, &THEMES[6], GARAGEM_PROPS, N(GARAGEM_PROPS),
    GARAGEM_ZONES, N(GARAGEM_ZONES), GARAGEM_CLIPS, N(GARAGEM_CLIPS), "neonnachuva", {6000, 12500, 19000},
    GARAGEM_H, GARAGEM_W, nullptr, 0, false},
+  {"festival", "Festival", FEST_CTRL, N(FEST_CTRL), 30, 5, 58, 0, &THEMES[7], FEST_PROPS, N(FEST_PROPS),
+   FEST_ZONES, N(FEST_ZONES), FEST_CLIPS, N(FEST_CLIPS), "orlaproibida", {8000, 16000, 24000},
+   nullptr, nullptr, nullptr, 0, false, 0, 0, true},
 };
 const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 
@@ -311,10 +351,10 @@ const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 //   line first wins.
 // Monte Kiri is in both: the touge is a drift road and a race road.
 const ModeDef MODES[] = {
-  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri"},
+  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri festival"},
   {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri"},
   // duels (Parte 11): one rival, two heats with the roles swapped
-  {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri", 1},
+  {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri festival", 1},
   {"touge", "Touge", 1, true, RANK_SCORE, false, false, 1, false, "kiri zigue", 2},
 };
 const int NUM_MODES = sizeof(MODES) / sizeof(MODES[0]);
