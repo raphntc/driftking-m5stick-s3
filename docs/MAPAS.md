@@ -140,6 +140,20 @@ mas os nomes, as curvas e o cenário são nossos.
 - **Os adversários da IA** também desviam do trânsito (mudam o deslocamento
   lateral), e às vezes batem, o que abre chance de ultrapassar.
 
+### Como ficou (Parte 12, v0.13)
+- `traffic.cpp`: 8 carros civis (caixas com lanternas e pisca) nos mapas que
+  têm faixas (`TrackDef::lanes`: Orla, Porto, Pôr do Sol e Centro). Eles seguem
+  o carro da frente, dão seta e trocam de faixa, param no vermelho e reaparecem
+  entre 160 px atrás e 1.100 px à frente. A semente muda por partida, mas a
+  mesma partida se repete igual.
+- **Raspão:** passar de lado a até 7 px de um carro em drift dá +250 × mult e
+  +0,5 no multiplicador; o 3º raspão do combo é a **COSTURA** (+1.500 × mult).
+  Encostar (acima de 12 px/s) corta os pontos do combo pela metade; bater
+  (acima de 60) zera o combo e roda o carro.
+- **Hora do Rush** é um Drift Attack com trânsito; **Sprint A→B** é uma
+  corrida do ponto A ao ponto B do Centro, com o atalho no meio do quarteirão.
+  A IA e o piloto automático desviam e freiam atrás do trânsito.
+
 ---
 
 ## 3. Hora do dia e clima
@@ -162,13 +176,27 @@ Coisas que acontecem durante a corrida e obrigam a reagir:
 
 | Evento | Mapa | O que acontece |
 |---|---|---|
-| **Trem** | Pátio de Trem | cancela desce e o trem passa; dá para cruzar no último segundo (bônus) |
+| **Trem** | Centro (Pátio de Trem depois) | cancela desce e o trem passa; dá para cruzar no último segundo (bônus) |
 | **Ponte levadiça** | Porto | a ponte sobe; o caminho alternativo é mais longo |
 | **Guindaste** | Porto | container pendurado fecha uma faixa por alguns segundos |
 | **Apagão** | Cidade Neon | as luzes da cidade apagam; só os faróis iluminam |
 | **Chuva chegando** | qualquer | começa seco e vai molhando volta a volta |
 | **Atalhos** | Centro, Interior | bifurcações: o atalho é mais curto e mais estreito |
 | **Público** | Festival | barulho e flash no M5Stick quando o combo passa de ×5 |
+
+**Como ficou (Parte 12):** cada mapa guarda os eventos como dados
+(`LiveDef`: tipo, ponto da volta em ‰, período e início, em segundos), e um
+relógio único, zerado na largada, toca tudo junto com os semáforos.
+
+- **Trem** (Centro, a cada 34 s): a cancela desce por 3 s, o trem passa por 6 s
+  e a cancela sobe. Quem cruza enquanto ela desce ganha **+1.000 × mult** ("NO
+  ÚLTIMO SEGUNDO!"); com a cancela fechada o carro para.
+- **Ponte levadiça** (Porto, a cada 40 s): sobe, fica no alto 10 s e desce. Dá
+  para esperar ou pegar o **desvio** pela beira do cais, que é mais longo.
+- **Guindaste** (Porto, a cada 22 s): baixa um contêiner numa das faixas
+  (alternando o lado) por 6 s; o trânsito e a IA trocam de faixa.
+- **Apagão** (Cidade Neon, a cada 90 s): as luzes piscam e apagam por 11 s;
+  sobram os faróis e a neblina escura.
 
 ---
 
@@ -247,10 +275,10 @@ Grade Neon são bônus por estrelas.
 | Mp2 | Objetos de cenário + 3 temas novos (**Orla**, **Porto**, **Grade Neon**) | 3 mapas jogáveis e medidos no simulador |
 | Mp3 | Altura e largura por ponto: **Zigue‑Zague**, **Garagem Espiral** | subir e descer com a física da inclinação |
 | Mp3b | **Touge:** Monte Kiri + batalha de touge (gato e rato) + valeta | descer o Monte Kiri à noite contra a IA |
-| Mp4 | **Trânsito** + raspões + modo Hora do Rush | Orla com trânsito sem cair o FPS |
+| Mp4 | **Trânsito** + raspões + modo Hora do Rush | Orla com trânsito sem cair o FPS — feito na Parte 12 (1,10× o Pôr do Sol no simulador) |
 | Mp5 | Hora do dia, faróis à noite, chuva e neblina | mesma pista em 4 horários |
-| Mp6 | Centro com semáforos + Sprint A→B + atalhos | — |
-| Mp7 | Eventos vivos: trem, ponte, guindaste, apagão | — |
+| Mp6 | Centro com semáforos + Sprint A→B + atalhos | feito na Parte 12, com o Elevado e a Cidade Neon |
+| Mp7 | Eventos vivos: trem, ponte, guindaste, apagão | feito na Parte 12: ninguém fica dentro de via fechada no simulador |
 | Mp8 | **Quarto Gigante** e Festival | Festival feito na Parte 11 (gincana no estacionamento, arquibancadas, tendas, fumaça colorida, torcida que vibra num combo ×4); falta o Quarto Gigante |
 | Mp9 | **Pista do Dia** (gerador com semente) | 365 sementes passam no teste de pista válida |
 | Mp10 | **Sua Rua** (GPX) + editor de pista no navegador | importar uma rota real e correr nela |

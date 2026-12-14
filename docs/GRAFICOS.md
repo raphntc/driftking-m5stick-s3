@@ -136,6 +136,15 @@ viaduto, túnel). Opções, da mais barata para a mais cara:
    objetos**; o chão continua sem ele. Testar se cabe na RAM; se não, usar 8
    bits por pixel.
 
+**Como ficou (G10, Parte 12):** um buffer de profundidade de 16 bits
+(`g_zbuf`, 64 KB, na PSRAM se houver). Cada polígono calcula o plano de 1/z na
+tela a partir do maior triângulo, e o preenchimento testa a profundidade em
+ponto fixo. Ele só liga em mapas com viaduto (`TrackDef::deck`, o Elevado) e
+quando o cruzamento está à vista a menos de 380 unidades; no resto, o pintor
+continua sozinho. Sem o buffer, a parte de baixo do viaduto e os pilares não
+são desenhados, para nunca cobrir a pista. No simulador, o Elevado tem 0
+quadros com erro (72 só com o pintor), com custo de 1,29× o Pôr do Sol.
+
 ---
 
 ## 4. Câmera
@@ -193,7 +202,7 @@ viaduto, túnel). Opções, da mais barata para a mais cara:
 | G7 | Sprites escalados + céu com nuvens, estrelas e silhuetas por mapa | cenários cheios sem cair o FPS |
 | G8 | Câmeras (FOV dinâmico, balanço no drift, para‑choque, vista de cima, olhar para trás) | — |
 | G9 | HUD animado e transições | — |
-| G10 | Ordem de desenho correta (divisão, buffer de profundidade parcial) | viadutos e carros colados sem erro |
+| G10 | Ordem de desenho correta (divisão, buffer de profundidade parcial) | viadutos e carros colados sem erro — feito na Parte 12 |
 | G11 | Replay com câmeras de TV + modo foto | — |
 | G12 | Extras: Gouraud no carro, texturas pequenas, sujeira | se sobrar desempenho |
 

@@ -388,6 +388,14 @@ IA de drift e tandem só ficam bons com dois eixos e transferência de peso.
   segura uma distância que diminui com a habilidade (22 px a mais de 50 px) e
   freia se chegar perto demais.
 
+**Trânsito (Parte 12, v0.13):** o raspão entra como mais uma manobra de
+risco: passar a até 7 px de um carro civil em drift vale +250 × mult e +0,5 no
+multiplicador, e 3 no mesmo combo fazem a **costura** (+1.500 × mult).
+Encostar corta os pontos do combo pela metade, e bater zera. Furar o sinal
+vermelho do Centro em drift vale +600 × mult, e cruzar a cancela do trem no
+último segundo, +1.000 × mult. O detalhamento do combo no celular mostra os
+raspões.
+
 ### Como testar cada entrega
 
 O simulador (`./sim/run.sh`) ganha testes de mecânica:

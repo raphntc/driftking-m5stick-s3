@@ -64,7 +64,7 @@
   rápida, no recorde, na vitória e na derrota de um duelo, e cada rival tem um
   tema curto na tela de desafio. No duelo, o celular soma uma **camada de
   tensão** (zumbido grave e coração) que cresce quando os carros se colam.
-- 🗺️ **8 mapas cheios de curva** (16 a 28 por volta, com S, grampos e
+- 🗺️ **11 mapas cheios de curva** (16 a 28 por volta, com S, grampos e
   chicanes): Pôr do Sol, **Orla** (praia, coqueiros, quiosques e prédios),
   **Porto** (contêineres, guindastes e navio), **Grade Neon** (synthwave com
   grade no chão) e três com **subidas e descidas**: **Zigue‑Zague** (serra com
@@ -73,7 +73,15 @@
   **Festival**: gincana num estacionamento, com arquibancadas cheias, tendas e
   fumaça colorida; a torcida pula e dispara flashes num combo ×4. O Zigue‑Zague
   tem um **trecho de terra** que escorrega mais. Céu com nuvens, estrelas e
-  silhuetas que acompanham a curva.
+  silhuetas que acompanham a curva. Na cidade: o **Centro** (quarteirões com
+  esquinas de 90°, semáforos e um atalho pelo meio do quarteirão), o
+  **Elevado** (via expressa que passa por cima de si mesma) e a **Cidade
+  Neon** (avenidas apertadas à noite).
+- 🚕 **Cidade viva**: **trânsito** com seta, freio e sinal vermelho; raspar
+  num carro em drift dá bônus, e 3 raspões fazem a **costura**. **Eventos
+  vivos**: o trem fecha a cancela no Centro (passe no último segundo), a ponte
+  levadiça sobe no Porto (espere ou pegue o desvio), o guindaste baixa um
+  contêiner numa faixa e a Cidade Neon sofre um **apagão**.
 - 🌧️ **Hora do dia e clima**: dia, tarde ou noite, seco, chuva (menos aderência,
   spray e asfalto molhado com reflexo), neblina ou **neve** (chão branco, flocos
   e aderência pela metade). À noite, faróis iluminam o
@@ -98,7 +106,9 @@
   duas baterias contra um rival trocando de líder e perseguidor, com um juiz que
   dá nota de linha, ângulo e estilo (e proximidade para quem persegue); e
   **Touge**, gato e rato na descida do Monte Kiri, em que o perseguidor ganha a
-  diferença e quem ultrapassa leva vantagem.
+  diferença e quem ultrapassa leva vantagem; **Hora do Rush**, Drift
+  Attack no meio do trânsito; e **Sprint A→B**, do ponto A ao ponto B do
+  Centro, com atalho.
 - 🦶 **Iniciações**: clutch kick (tire e pise de novo no acelerador), pêndulo,
   freio de mão, freio e power over; as técnicas valem bônus no multiplicador.
 - 🚦 **Rivais no Drift**: de 1 a 5 carros que também derrapam e pontuam pela
@@ -331,6 +341,8 @@ DriftKing/
   game.h / game.cpp    jogo: pista, física, pontuação, IA de demonstração, HUD
   game3d.cpp           desenho 3D da corrida (câmera, céu, pista, cenário)
   duel.cpp             duelos: tandem com juiz, touge, baterias e IA perseguidora
+  traffic.cpp          trânsito: carros civis, faixas, raspões e colisão
+  city.cpp             cidade: semáforos, Sprint A→B, atalhos e eventos vivos
   palette.h            cores do HUD (compartilhadas por game.cpp e duel.cpp)
   scenery.h / .cpp     objetos de cenário (sprites escalados e caixas 3D)
   render3d.h / .cpp    renderizador 3D: câmera, polígonos (direto no buffer), neblina
@@ -377,7 +389,11 @@ do Sol aos mesmos quadros desenhados sem eles). No modo Corrida, **50
 corridas** com 3 a 5 rivais em todos os mapas (a IA tem de terminar todas, e o
 piloto automático, um jogador médio, tem de ganhar algumas e perder outras) e
 os 3 níveis sem o equilíbrio pela distância: a IA dá 270 voltas sem rodar, e
-cada nível fica 3–8% mais rápido que o anterior. O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
+cada nível fica 3–8% mais rápido que o anterior. Na cidade, a Hora do Rush
+roda em 4 mapas (a Orla com trânsito custa no máximo 1,6× o Pôr do Sol, e o
+placar se repete igual), o Elevado é desenhado sem nenhum quadro com erro na
+pista, o Sprint termina no ponto B e o atalho economiza tempo, e nos eventos
+vivos ninguém fica dentro de uma via fechada. O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
 lado, em 3/4 com faróis abertos, de trás freando, de cima e nos 3 níveis de
 detalhe.
 

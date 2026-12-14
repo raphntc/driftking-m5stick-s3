@@ -378,6 +378,26 @@ entregue em 2 metades (a e b) se ficar comprida.
 - **Pronto quando:** a Orla com trânsito roda a ≥ 25 fps, e não há erro de desenho
   no Elevado.
 - **Depende de:** 9 (os carros da IA) e 7.
+- **Feito:** `traffic.cpp` põe 8 carros civis na **Hora do Rush** (Orla, Porto,
+  Pôr do Sol e Centro). Eles seguem a faixa, dão seta para trocar de faixa, param
+  no sinal vermelho e reaparecem à frente. Passar raspando de lado enquanto
+  derrapa dá **+250** e +0,5 no multiplicador, e o terceiro raspão do combo é uma
+  **COSTURA** (+1.500). Encostar corta os pontos do combo pela metade, e bater
+  forte acaba com ele. `city.cpp` traz o **Centro**: um mapa de quarteirões
+  com 3 semáforos (verde, amarelo e vermelho; passar no vermelho dá +600 com
+  risco de trânsito cruzando), o **Sprint A→B** (largada num ponto e chegada em
+  outro) e um **atalho** pelo meio do quarteirão que economiza uns 10 s. O
+  **Elevado** é uma pista que passa por cima de si mesma, e a **Cidade Neon**
+  é um labirinto de avenidas à noite. **Mp7:** no Centro, uma passagem de nível
+  com cancela e trem (passar no último segundo dá +1.000); no Porto, uma **ponte
+  levadiça** que sobe (dá para esperar ou pegar o desvio) e um **guindaste** que
+  baixa um contêiner numa das faixas; na Cidade Neon, um **apagão** que deixa
+  só os faróis. A IA, o piloto automático e o trânsito param ou desviam.
+  **G10:** um buffer de profundidade (1/z por triângulo, em PSRAM) liga só
+  quando o cruzamento do Elevado está à vista. No simulador, o Elevado tem 0
+  quadros com erro de desenho (eram 72 só com a ordem do pintor), com um custo
+  de 1,29× o Pôr do Sol. A Orla com trânsito custa 1,10×. Falta medir o FPS no
+  aparelho.
 
 ### Parte 13 · A Coroa → **v1.0**
 - **Objetivo:** a carreira completa.
@@ -480,7 +500,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 9 · Adversários (falta jogar no aparelho)
 - [x] Parte 10 · Carreira v1 (falta jogar no aparelho)
 - [x] Parte 11 · Duelos (falta jogar no aparelho)
-- [ ] Parte 12 · Cidade viva
+- [x] Parte 12 · Cidade viva (falta medir o FPS no aparelho)
 - [ ] Parte 13 · A Coroa (v1.0)
 - [ ] Parte 14 · Som e acabamento
 - [ ] Parte 15 · Extras
