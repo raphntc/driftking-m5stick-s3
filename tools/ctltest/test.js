@@ -123,8 +123,8 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   check(await p.locator('#l_md button').count() === 4, 'quatro modos vindos do M5Stick (Drift, Corrida, Tandem e Hora do Rush)');
   await p.locator('#l_md button').nth(0).click();
   await p.waitForTimeout(150);
-  const dmaps = await p.locator('#l_tr button').count();
-  check(dmaps === 4 && !(await p.locator('#l_tr').innerText()).includes('Por do Sol'), 'Drift: so os mapas de curvas (' + dmaps + ')');
+  const dmaps = await p.locator('#l_tr button:not(.rued)').count();
+  check(dmaps === 6 && !(await p.locator('#l_tr').innerText()).includes('Por do Sol'), 'Drift: so os mapas de curvas (' + dmaps + ')');
   await p.locator('#l_tr button').nth(0).click();
   await p.waitForTimeout(150);
   check(await p.locator('#s_cars').isVisible(), 'modo -> mapa -> carro');
@@ -277,6 +277,51 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.waitForTimeout(500);
   check(log().includes('photo,0') && !(await p.locator('#rpbar').isVisible()), 'sair da foto e do replay');
   await p.evaluate(() => window.dkMenu.close());
+
+  // Parte 15 · Mp9/Mp10: a data vai ao conectar; Pista do Dia e Sua Rua na
+  // lista do Drift; a Sua Rua vem de um GPX ou de um desenho com o dedo
+  {
+    const d = new Date(), ymd = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    check(log().includes('day,' + ymd), 'data do celular enviada (day,' + ymd + ')');
+    await p.evaluate(() => window.dkMenu.open('modes'));
+    await p.waitForTimeout(200);
+    await p.locator('#l_md button').nth(0).click();
+    await p.waitForTimeout(300);
+    const lt = await p.locator('#l_tr').innerText();
+    check(lt.includes('Pista do Dia') && lt.includes('hoje') && lt.includes('Sua Rua') && lt.includes('CRIAR SUA RUA'), 'Pista do Dia e Sua Rua na lista do Drift');
+    await p.locator('#l_tr .rued').click();
+    await p.waitForTimeout(200);
+    check(await p.locator('#rua').isVisible(), 'editor da Sua Rua abre');
+    // um GPX: uma volta de quarteirao com 400 pontos (lat/lon reais de exemplo)
+    let gpx = '<?xml version="1.0"?><gpx version="1.1" creator="t"><trk><trkseg>';
+    const lat0 = -23.55, lon0 = -46.63, R = 0.004;
+    for (let i = 0; i < 400; i++) {
+      const a = i / 400 * Math.PI * 2, r = R * (1 + 0.25 * Math.sin(3 * a));
+      gpx += '<trkpt lat="' + (lat0 + r * Math.sin(a)).toFixed(6) + '" lon="' + (lon0 + 1.4 * r * Math.cos(a)).toFixed(6) + '"/>';
+    }
+    gpx += '</trkseg></trk></gpx>';
+    await p.locator('#ruaf').setInputFiles({ name: 'volta.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpx) });
+    await p.waitForTimeout(400);
+    const np = await p.evaluate(() => window.dkStreet.pts().length);
+    check(np >= 8 && np <= 36 && (await p.locator('#ruas').innerText()).includes('GPX'), 'GPX de 400 pontos simplificado para ' + np);
+    await p.screenshot({ path: out + '/ctl_rua.png' });
+    await p.locator('#ruasend').click();
+    await p.waitForTimeout(500);
+    const sent = log().split('\n').filter(l => l.startsWith('rua,')).pop() || '';
+    check(sent.split(',').length === 1 + 2 * np && (await p.locator('#ruas').innerText()).includes('Pronto'), 'rota enviada ao M5Stick e aceita');
+    // desenho com o dedo: um oval
+    await p.locator('#ruad').click();
+    const bb = await p.locator('#ruac').boundingBox();
+    await p.mouse.move(bb.x + 150 + 110, bb.y + 100);
+    await p.mouse.down();
+    for (let i = 1; i <= 60; i++) { const a = i / 60 * Math.PI * 2; await p.mouse.move(bb.x + 150 + 110 * Math.cos(a), bb.y + 100 + 70 * Math.sin(a)); }
+    await p.mouse.up();
+    await p.waitForTimeout(200);
+    const nd = await p.evaluate(() => window.dkStreet.pts().length);
+    check(nd >= 6 && nd <= 36, 'desenho com o dedo vira ' + nd + ' pontos');
+    await p.locator('#ruax').click();
+    await p.evaluate(() => window.dkMenu.close());
+  }
 
   // Parte 7: eurobeat do touge e synthwave da noite
   for (const id of ['descidadekiri', 'valetaturbo', 'neonnachuva']) {

@@ -20,8 +20,10 @@ CATALOG = {"t": "l", "tr": [["sol", "Por do Sol", "Entardecer", "horizonteroxo",
                             ["neon", "Grade Neon", "Grade Neon", "horizonteroxo", 1],
                             ["zigue", "Zigue-Zague", "Tarde na serra", "valetaturbo", 0],
                             ["kiri", "Monte Kiri", "Noite no Monte Kiri", "descidadekiri", 3],
-                            ["garagem", "Garagem Espiral", "Garagem a noite", "neonnachuva", 0]],
-           "md": [["da", "Drift", 3, 0, [1, 3, 5, 6]], ["corrida", "Corrida", 3, 1, [0, 2, 4, 5]],
+                            ["garagem", "Garagem Espiral", "Garagem a noite", "neonnachuva", 0],
+                            ["dia", "Pista do Dia", "Canyon do deserto", "poeiravermelha", 0],
+                            ["rua", "Sua Rua", "Centro a tarde", "conteiner808", 0]],
+           "md": [["da", "Drift", 3, 0, [1, 3, 5, 6, 7, 8]], ["corrida", "Corrida", 3, 1, [0, 2, 4, 5]],
                   ["tandem", "Tandem", 1, 0, [1, 3, 6], 1], ["rush", "Hora do Rush", 2, 0, [0, 1, 2], 0, 2]],
            "car": [["proto", "Prototipo DK", "C", "ff680a", "0ad2ff", 0, [10, 10, 10, 10, 10, 10]],
                    ["pardal", "Pardal R", "D", "ece4e4", "1a1a20", 1, [8, 9, 11, 11, 10, 9]],
@@ -164,6 +166,10 @@ async def handler(ws):
                     else:
                         cfg["cm"] = int(a[1])
                     await ws.send(json.dumps(cfg))
+                if m.startswith('rua,'):  # Mp10: a rota da Sua Rua
+                    n = (len(m.split(',')) - 1) // 2
+                    await ws.send(json.dumps({"t": "rua", "ok": int(n >= 4), "n": n, "cl": 4, "zn": 2,
+                                              "why": "" if n >= 4 else "rota curta demais"}))
                 if m == 'fintest':  # teste: a corrida terminou (G11)
                     RACE["st"] = 4
                 if m == 'replay':  # G11: liga / desliga o replay

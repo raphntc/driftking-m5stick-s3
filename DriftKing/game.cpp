@@ -249,8 +249,9 @@ void Game::begin(uint32_t highScore) {
   hiScore = highScore;
   car3d::paintOf(CAR_MODELS[carIdx], paint);
   setMode(0);
-  setTrack(0);
   st = ST_TITLE;
+  makeDaily(0);  // Mp9: a Pista do Dia before the phone tells the date
+  setTrack(0);
 }
 
 bool Game::setTrack(int idx) {

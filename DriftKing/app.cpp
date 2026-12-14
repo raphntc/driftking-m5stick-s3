@@ -350,6 +350,74 @@ static void loadPaint() {
   if (p.pattern < PT_COUNT) game.setPaint(p);
 }
 
+// ---- Parte 15 · Mp9/Mp10: os mapas feitos no aparelho
+// apaga recordes, TOP 10, estrelas e fantasmas de um mapa (a pista mudou)
+static void clearRecords(int track) {
+  char k[24];
+  const char* id = TRACKS[track].id;
+  for (int m = 0; m < NUM_MODES; m++) {
+    static const char* PRE[3] = {"hs", "bl", "t"};
+    for (const char* pre : PRE) {
+      snprintf(k, sizeof k, "%s_%s_%s", pre, id, MODES[m].id);
+      if (strlen(k) < 16 && prefs.isKey(k)) prefs.remove(k);
+    }
+    snprintf(k, sizeof k, "/g_%s_%s.bin", id, MODES[m].id);
+    if (fsOk && LittleFS.exists(k)) LittleFS.remove(k);
+  }
+  snprintf(k, sizeof k, "s_%s", id);
+  if (prefs.isKey(k)) prefs.remove(k);
+  if (game.trackIndex() == track) loadRecords();
+}
+// a Pista do Dia da data do celular: so na tela de titulo (no meio de uma
+// corrida fica para depois); o recorde e do dia, entao zera quando muda
+static uint32_t dayPending = 0;
+static void applyDay(uint32_t ymd) {
+  if (ymd < 20000101 || ymd > 29991231) return;
+  if (game.state() != ST_TITLE) { dayPending = ymd; return; }
+  dayPending = 0;
+  if (ymd == game.dailyDate() || !game.makeDaily(ymd)) return;
+  if (prefs.getUInt("dday", 0) != ymd) {
+    prefs.putUInt("dday", ymd);
+    clearRecords(TRACK_DAILY);
+  }
+  sendCatalog();
+  mapDirty = true;
+}
+// Sua Rua: "rua,x,y,x,y,..." em metros (o celular ja simplificou a rota)
+static void streetCommand(uint8_t num, const uint8_t* payload, size_t length) {
+  static char b[1200];
+  static int16_t pts[GEN_MAXC][2];
+  size_t n = length < sizeof(b) - 1 ? length : sizeof(b) - 1;
+  memcpy(b, payload, n);
+  b[n] = 0;
+  int np = 0;
+  char* p = b + 4;
+  while (*p && np < GEN_MAXC) {
+    long x = strtol(p, &p, 10);
+    if (*p != ',') break;
+    long y = strtol(p + 1, &p, 10);
+    pts[np][0] = (int16_t)(x < -30000 ? -30000 : x > 30000 ? 30000 : x);
+    pts[np][1] = (int16_t)(y < -30000 ? -30000 : y > 30000 ? 30000 : y);
+    np++;
+    if (*p == ',') p++;
+  }
+  bool ok = false;
+  const char* why = "";
+  if (game.state() != ST_TITLE) why = "termine a corrida antes";
+  else if (np < 4) why = "rota curta demais";
+  else if (!(ok = game.makeStreet(pts, np))) why = "a rota nao vira uma volta (se cruza ou e estreita)";
+  if (ok) {
+    prefs.putBytes("rua", pts, np * 4);
+    clearRecords(TRACK_STREET);
+    sendCatalog();
+    mapDirty = true;
+  }
+  char out[160];
+  int k = snprintf(out, sizeof out, "{\"t\":\"rua\",\"ok\":%d,\"n\":%d,\"cl\":%d,\"zn\":%d,\"why\":\"%s\"}", ok ? 1 : 0, np,
+                   TRACKS[TRACK_STREET].nclips, TRACKS[TRACK_STREET].nzones, why);
+  ws.sendTXT(num, out, k);
+}
+
 static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
     case WStype_CONNECTED:
@@ -365,6 +433,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
       game.setLookBack(false);
       break;
     case WStype_TEXT: {
+      if (length > 4 && memcmp(payload, "rua,", 4) == 0) { streetCommand(num, payload, length); break; }
       char buf[48];
       size_t n = length < sizeof(buf) - 1 ? length : sizeof(buf) - 1;
       memcpy(buf, payload, n);
@@ -376,6 +445,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         ws.sendTXT(num, out, n2);
       }
       else if (strcmp(buf, "start") == 0) startRequested = true;
+      else if (strncmp(buf, "day,", 4) == 0) applyDay((uint32_t)strtoul(buf + 4, nullptr, 10));  // Mp9: a data do celular
       else if (strcmp(buf, "replay") == 0) {  // G11: replay do melhor drift (liga/desliga)
         if (game.replaying()) game.replayStop();
         else game.replayStart();
@@ -619,13 +689,14 @@ static void sendTop() {
 
 // catalogo para os menus do celular: mapas, modos, carros e a escolha atual
 static void sendCatalog() {
-  static char buf[2400];
+  static char buf[4096];  // 22 mapas, 7 modos e 12 carros: ~3 KB (o limite antigo cortava os touges)
+  const int LIM = (int)sizeof(buf) - 256;
   int n = snprintf(buf, sizeof(buf), "{\"t\":\"l\",\"tr\":[");
-  for (int i = 0; i < NUM_TRACKS && n < 900; i++)
+  for (int i = 0; i < NUM_TRACKS && n < LIM; i++)
     n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",\"%s\",\"%s\",%d]", i ? "," : "", TRACKS[i].id,
                   TRACKS[i].name, TRACKS[i].theme->name, TRACKS[i].music, starsOf(i));
   n += snprintf(buf + n, sizeof(buf) - n, "],\"md\":[");
-  for (int i = 0; i < NUM_MODES && n < 950; i++)
+  for (int i = 0; i < NUM_MODES && n < LIM; i++)
   {
     // modes: id, name, laps, race (1) or drift (0), the maps of the mode and
     // the duel kind (0 none, 1 tandem, 2 touge) and the traffic (Mp4)
@@ -639,7 +710,7 @@ static void sendCatalog() {
   n += snprintf(buf + n, sizeof(buf) - n, "],\"car\":[");
   // cars: id, name, class, signature paint (body, vinyl, pattern), and the
   // spec x10 (power, top speed, grip, steering, drift, mass) for the garage
-  for (int i = 0; i < NUM_CAR_MODELS && n < 2000; i++) {
+  for (int i = 0; i < NUM_CAR_MODELS && n < LIM; i++) {
     const CarModel& m = CAR_MODELS[i];
     const CarSpec& sp = m.spec;
     n += snprintf(buf + n, sizeof(buf) - n,
@@ -1069,6 +1140,16 @@ static void bootSequence() {
   fsOk = LittleFS.begin(true);
   soundOn = prefs.getBool("sound", true);
   game.begin(0);
+  {  // Mp9/Mp10: a ultima Pista do Dia e a Sua Rua salva
+    uint32_t dd = prefs.getUInt("dday", 0);
+    if (dd) game.makeDaily(dd);
+    size_t rb = prefs.getBytesLength("rua");
+    if (rb >= 16 && rb <= GEN_MAXC * 4) {
+      static int16_t pts[GEN_MAXC][2];
+      prefs.getBytes("rua", pts, rb);
+      game.makeStreet(pts, (int)(rb / 4));
+    }
+  }
   game.setAssist(prefs.getUChar("assist", 1));
   game.setPhysics(prefs.getUChar("phys", 1));
   game.setRivals(prefs.getUChar("ail", 1), prefs.getUChar("aic", 5), prefs.getUChar("aid", 3));
@@ -1129,6 +1210,8 @@ void loop() {
   uint32_t now = millis();
   net.stations = WiFi.softAPgetStationNum();
   net.controller = controllers > 0;
+
+  if (dayPending && game.state() == ST_TITLE) applyDay(dayPending);
 
   // ---- botoes do M5Stick
   if (M5.BtnA.wasClicked()) startRequested = true;

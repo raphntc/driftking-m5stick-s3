@@ -352,6 +352,13 @@ class Game {
   // Parte 14: what the engine sound needs from the player car this frame
   void engineInput(EngineIn& e) const;
   float throttleNow() const { return thrNow; }
+  // Mp9/Mp10 (gen.cpp): the maps made on the device. Only on the title
+  // screen (they build in the game's track and put the current one back).
+  bool makeDaily(uint32_t ymd);                      // the Pista do Dia of that date (YYYYMMDD)
+  bool makeStreet(const int16_t (*pts)[2], int n);   // Sua Rua from a route in metres; false = it does not fit
+  uint32_t dailyDate() const { return dailyYmd; }
+  int genTries() const { return genTry; }
+  static bool trackValid(const Track& t, float* minR = nullptr, float* minD = nullptr);
   bool replaying() const { return rpOn; }
   // G11: replay with TV cameras (the best drift of the run, or its last 10 s)
   // and the photo mode (the camera orbits the car, the phone saves the frame)
@@ -606,6 +613,10 @@ class Game {
 
   GameState st = ST_TITLE;
   float thrNow = 0;  // the player's throttle this frame (engine sound)
+  uint32_t dailyYmd = 0;
+  int genTry = 0;
+  bool genInstall(int k);   // build TRACKS[k] into the track and check it
+  void genFinish(int k);    // clips, zones and stars from its curves
   bool rpOn = false, phOn = false;
   struct RpSnap { float x, y; int16_t hd, seg; int8_t steer, pitch; uint8_t slip, spd, fl, pad; };
   RpSnap* rpRing = nullptr;   // last 10 s of every car (allocated the first race)

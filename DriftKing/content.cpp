@@ -755,8 +755,15 @@ static const PropRule PASSO_PROPS[] = {{PROP_BAMBOO, 2, 0, 0, 4, 18}, {PROP_LANT
 static const ZoneDef PASSO_ZONES[] = {{130, 290, {480, 800, 1280}}, {500, 680, {540, 900, 1440}}};
 static const ClipDef PASSO_CLIPS[] = {{85}, {214}, {341}, {464}, {591}, {713}, {836}};
 
+// Mp9/Mp10: room for the maps made at run time; until then a plain oval
+int16_t GEN_CTRL[2][GEN_MAXC][2] = {
+  {{400, 300}, {700, 250}, {1000, 300}, {1200, 450}, {1200, 650}, {1000, 800}, {700, 850}, {400, 800}, {250, 650}, {250, 450}},
+  {{400, 300}, {700, 250}, {1000, 300}, {1200, 450}, {1200, 650}, {1000, 800}, {700, 850}, {400, 800}, {250, 650}, {250, 450}}};
+ZoneDef GEN_ZONES[2][2];
+ClipDef GEN_CLIPS[2][8];
+
 #define N(a) (uint8_t)(sizeof(a) / sizeof(a[0]))
-const TrackDef TRACKS[] = {
+TrackDef TRACKS[] = {
   {"sol", "Por do Sol", SUNSET_CTRL, N(SUNSET_CTRL), 30, 5, 58, 8, &THEMES[0], nullptr, 0,
    SUNSET_ZONES, N(SUNSET_ZONES), SUNSET_CLIPS, N(SUNSET_CLIPS), "horizonteroxo", {6000, 12000, 18000},
    nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2},
@@ -819,8 +826,14 @@ const TrackDef TRACKS[] = {
   {"passo", "Passo Velho", PASSO_CTRL, N(PASSO_CTRL), 20, 3, 36, 0, &THEMES[19], PASSO_PROPS, N(PASSO_PROPS),
    PASSO_ZONES, N(PASSO_ZONES), PASSO_CLIPS, N(PASSO_CLIPS), "auroranaturnpike", {5000, 10000, 15000},
    PASSO_H, nullptr, nullptr, 0, false},
+  // ---- Parte 15: made on the device (gen.cpp)
+  {"dia", "Pista do Dia", GEN_CTRL[0], 10, 30, 5, 58, 8, &THEMES[0], nullptr, 0,
+   GEN_ZONES[0], 0, GEN_CLIPS[0], 0, "horizonteroxo", {6000, 12000, 18000}},
+  {"rua", "Sua Rua", GEN_CTRL[1], 10, 30, 4, 54, 0, &THEMES[8], CENTRO_PROPS, N(CENTRO_PROPS),
+   GEN_ZONES[1], 0, GEN_CLIPS[1], 0, "conteiner808", {6000, 12000, 18000}},
 };
 const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
+const int TRACK_DAILY = NUM_TRACKS - 2, TRACK_STREET = NUM_TRACKS - 1;
 
 // Two ways to play:
 // - Drift: the maps made only of curves; whoever scores more wins. Alone, the
@@ -830,8 +843,8 @@ const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 //   line first wins.
 // Monte Kiri is in both: the touge is a drift road and a race road.
 const ModeDef MODES[] = {
-  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri festival cneon aero lago iroha passo cana"},
-  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri elevado cana patio deserto turnpike"},
+  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri festival cneon aero lago iroha passo cana dia rua"},
+  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri elevado cana patio deserto turnpike dia rua"},
   // duels (Parte 11): one rival, two heats with the roles swapped
   {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri festival aero lago iroha", 1},
   {"touge", "Touge", 1, true, RANK_SCORE, false, false, 1, false, "kiri zigue iroha turnpike sete passo", 2},

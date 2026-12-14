@@ -200,6 +200,85 @@ int main(int argc, char** argv) {
   printf("manual: %d km/h after 2s throttle, handbrake drift %s\n", kmh, drifted ? "OK" : "NO");
   if (!drifted) { printf("FAIL: handbrake did not start a drift\n"); fails++; }
 
+  // ---- 5b. Parte 15 · Mp9/Mp10: the maps made on the device. Every day of a
+  // year gives a valid Pista do Dia (no curve tighter than 55 px, no part
+  // touching another, 3.6 to 6.5 km of the game), the same date gives the
+  // same map, the bot drives a week of them; a street route with square
+  // corners becomes Sua Rua and a route that goes and comes back along the
+  // same street is refused
+  {
+    printf("\nmaps made on the device:\n");
+    static const int MD[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int bad = 0, tries = 0, maxTry = 0, themes = 0;
+    float minR = 1e9f, minD = 1e9f, lmin = 1e9f, lmax = 0;
+    uint32_t seenTheme = 0;
+    int16_t first[2] = {0, 0};
+    for (int m = 0, day = 0; m < 12; m++)
+      for (int dd = 1; dd <= MD[m]; dd++, day++) {
+        uint32_t ymd = 20270000u + (m + 1) * 100 + dd;
+        game.toTitle();
+        bool ok = game.makeDaily(ymd);
+        game.setTrack(TRACK_DAILY);
+        float r, md;
+        bool v = Game::trackValid(game.track, &r, &md);
+        if (!ok || !v) { printf("  %u: not valid (R %.0f, gap %.0f)\n", ymd, r, md); bad++; }
+        tries += game.genTries();
+        maxTry = std::max(maxTry, game.genTries());
+        minR = std::min(minR, r);
+        minD = std::min(minD, md);
+        lmin = std::min(lmin, game.track.len);
+        lmax = std::max(lmax, game.track.len);
+        seenTheme |= 1u << (TRACKS[TRACK_DAILY].theme - THEMES);
+        if (day == 0) { first[0] = GEN_CTRL[0][2][0]; first[1] = GEN_CTRL[0][2][1]; }
+        if (day % 52 == 0) {  // a week of them driven by the bot, start to finish
+          game.setMode(0);
+          game.start();
+          float ts = 0;
+          int bk = 0;
+          while (game.state() != ST_FINISH && ts < 400) { game.update(dt, game.demoInput()); ts += dt; bk += (game.takeEvents() >> EV_BANK) & 1; }
+          printf("  %u: %-24s %3d pts %4.0f px, R %3.0f, %d clips %d zones, bot %.0fs %u pts %d banks\n", ymd,
+                 TRACKS[TRACK_DAILY].theme->name, game.track.n, game.track.len, r, TRACKS[TRACK_DAILY].nclips,
+                 TRACKS[TRACK_DAILY].nzones, ts, game.score(), bk);
+          char nm[32];
+          snprintf(nm, sizeof nm, "10_dia_%u", ymd);
+          if (day == 0 || day == 156) dump(out, nm, net);
+          if (game.state() != ST_FINISH || !bk) { printf("FAIL: the bot cannot drive the Pista do Dia %u\n", ymd); fails++; }
+        }
+      }
+    for (int i = 0; i < 32; i++) themes += (seenTheme >> i) & 1;
+    game.toTitle();
+    game.makeDaily(20270101);
+    bool same = GEN_CTRL[0][2][0] == first[0] && GEN_CTRL[0][2][1] == first[1];
+    printf("  365 days: %d not valid, %.2f tries a day (max %d), tightest curve %.0f px, closest parts %.0f px, "
+           "laps %.0f..%.0f px, %d sceneries; the same date gives the same map: %s\n",
+           bad, tries / 365.0, maxTry, minR, minD, lmin, lmax, themes, same ? "yes" : "NO");
+    if (bad || !same || themes < 6) { printf("FAIL: Pista do Dia\n"); fails++; }
+    // Sua Rua: a block of a city, square corners, in metres
+    static const int16_t BLOCK[][2] = {{0, 0}, {420, 0}, {420, 180}, {300, 180}, {300, 320}, {520, 320},
+                                       {520, 560}, {0, 560}, {0, 300}, {120, 300}, {120, 150}, {0, 150}};
+    bool s1 = game.makeStreet(BLOCK, 12);
+    game.setTrack(TRACK_STREET);
+    float r, md;
+    bool v1 = Game::trackValid(game.track, &r, &md);
+    printf("  Sua Rua (a city block): %s after %d tries, %.0f px, tightest curve %.0f px, %d clips %d zones\n",
+           s1 && v1 ? "ok" : "REFUSED", game.genTries(), game.track.len, r, TRACKS[TRACK_STREET].nclips, TRACKS[TRACK_STREET].nzones);
+    game.setMode(0);
+    game.start();
+    float ts = 0;
+    while (game.state() != ST_FINISH && ts < 400) { game.update(dt, game.demoInput()); ts += dt; game.takeEvents(); }
+    dump(out, "10_rua", net);
+    printf("  Sua Rua driven by the bot in %.0f s, %u pts\n", ts, game.score());
+    if (!s1 || !v1 || game.state() != ST_FINISH) { printf("FAIL: Sua Rua from a city block\n"); fails++; }
+    game.toTitle();
+    static const int16_t BACK[][2] = {{0, 0}, {500, 0}, {1000, 0}, {1000, 8}, {500, 8}, {0, 8}};  // there and back
+    bool s2 = game.makeStreet(BACK, 6);
+    printf("  a route there and back along the same street: %s\n", s2 ? "ACCEPTED" : "refused");
+    if (s2) { printf("FAIL: Sua Rua took a route that cannot be a lap\n"); fails++; }
+    game.makeStreet(BLOCK, 12);  // the city block for the map checks below
+    game.makeDaily(20261214);
+    game.setTrack(0);
+  }
+
   // ---- 6. every map: overlap check, bot race, captures and drawing cost
   {
     printf("\nmaps:\n");

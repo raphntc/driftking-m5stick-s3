@@ -138,7 +138,15 @@ bool modeHasTrack(int mode, int track);
 int firstTrackOf(int mode);
 
 extern const Theme THEMES[];
-extern const TrackDef TRACKS[];
+extern TrackDef TRACKS[];   // not const: the last two are made at run time (Mp9/Mp10)
 extern const int NUM_TRACKS;
+// Mp9/Mp10: the maps made on the device. TRACK_DAILY is the Pista do Dia
+// (drawn from the date), TRACK_STREET is Sua Rua (a GPX route or a track
+// drawn on the phone). Their points, zones and clips live in RAM.
+extern const int TRACK_DAILY, TRACK_STREET;
+static const int GEN_MAXC = 64;
+extern int16_t GEN_CTRL[2][GEN_MAXC][2];
+extern ZoneDef GEN_ZONES[2][2];
+extern ClipDef GEN_CLIPS[2][8];
 extern const ModeDef MODES[];
 extern const int NUM_MODES;
