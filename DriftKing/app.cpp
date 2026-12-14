@@ -341,6 +341,8 @@ static void sendTop();
 static void sendCatalog();
 static bool mapDirty = true;  // mandar o mini-mapa (Ct3) na proxima telemetria
 static void careerCommand(const char* b);
+static void careerImport(uint8_t num, const uint8_t* hex, size_t len);
+static void careerExport(uint8_t num);
 static void leaveCareer();
 // the paint chosen in the garage for the current car (if any)
 static void loadPaint() {
@@ -434,6 +436,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
       break;
     case WStype_TEXT: {
       if (length > 4 && memcmp(payload, "rua,", 4) == 0) { streetCommand(num, payload, length); break; }
+      if (length > 5 && memcmp(payload, "kimp,", 5) == 0) { careerImport(num, payload + 5, length - 5); break; }  // Ct10
       char buf[48];
       size_t n = length < sizeof(buf) - 1 ? length : sizeof(buf) - 1;
       memcpy(buf, payload, n);
@@ -452,6 +455,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
       }
       else if (strncmp(buf, "photo,", 6) == 0) game.photo(buf[6] == '1');  // G11: modo foto
       else if (strcmp(buf, "shot") == 0) shotClient = num;  // G11: manda o quadro
+      else if (strcmp(buf, "kexp") == 0) careerExport(num);  // Ct10: backup
       else if (buf[0] == 'k') careerCommand(buf);
       else if (strncmp(buf, "assist,", 7) == 0) {  // ajudas: 0 pro, 1 normal, 2 iniciante
         game.setAssist(atoi(buf + 7));
@@ -901,6 +905,49 @@ static void leaveCareer() {
 }
 
 static bool careerIdle() { return game.state() == ST_TITLE || game.state() == ST_FINISH; }
+
+// ---- Ct10: backup da carreira. O celular baixa o save (os bytes em hex,
+// com a versao e uma soma) e pode devolver depois: confere e grava
+static uint16_t careerSum(const uint8_t* p, size_t n) {
+  uint16_t s = 0x5a5a;
+  for (size_t i = 0; i < n; i++) s = (uint16_t)((s << 3 | s >> 13) ^ p[i]);
+  return s;
+}
+static void careerExport(uint8_t num) {
+  static char out[sizeof(CareerSave) * 2 + 80];
+  const uint8_t* p = (const uint8_t*)&cs;
+  int k = snprintf(out, sizeof out, "{\"t\":\"kx\",\"v\":%d,\"ck\":%u,\"d\":\"", cs.version, careerSum(p, sizeof cs));
+  static const char HX[] = "0123456789abcdef";
+  for (size_t i = 0; i < sizeof cs; i++) { out[k++] = HX[p[i] >> 4]; out[k++] = HX[p[i] & 15]; }
+  k += snprintf(out + k, sizeof out - k, "\"}");
+  ws.sendTXT(num, out, k);
+}
+static void careerImport(uint8_t num, const uint8_t* hex, size_t len) {
+  // "kimp,<ck>,<hex>"
+  char* end = nullptr;
+  char ckb[8] = {0};
+  size_t i = 0;
+  while (i < len && i < 7 && hex[i] != ',') { ckb[i] = (char)hex[i]; i++; }
+  unsigned long ck = strtoul(ckb, &end, 10);
+  const uint8_t* h = hex + i + 1;
+  size_t hl = len > i + 1 ? len - i - 1 : 0;
+  CareerSave t;
+  uint8_t* p = (uint8_t*)&t;
+  bool ok = hl == sizeof t * 2;
+  for (size_t j = 0; ok && j < sizeof t; j++) {
+    auto nib = [](uint8_t c) -> int { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; };
+    int a = nib(h[2 * j]), b = nib(h[2 * j + 1]);
+    if (a < 0 || b < 0) ok = false;
+    else p[j] = (uint8_t)(a << 4 | b);
+  }
+  if (!ok || careerSum(p, sizeof t) != ck || !career::valid(t)) { sendCareer("Backup invalido ou de outra versao"); return; }
+  if (!careerIdle()) { sendCareer("Termine a corrida antes de restaurar"); return; }
+  cs = t;
+  battle = career::Battle();
+  saveCareer();
+  sendCareer("Carreira restaurada!");
+  (void)num;
+}
 
 static void careerCommand(const char* b) {
   int a = 0, c = 0, d = 0;

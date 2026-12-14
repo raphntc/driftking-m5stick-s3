@@ -44,13 +44,17 @@
   biblioteca 3D.
 - 💨 **Física de drift 2.0** a 120 Hz: inércia de giro, curva de pneu que solta a
   traseira, acelerador que controla o ângulo, freio de mão, contra‑esterço e
-  três níveis de ajuda. Combos com multiplicador até **x5**, fumaça
-  transparente, poeira na grama, marcas que somem e faíscas no muro.
+  três níveis de ajuda. Combos com multiplicador até **x5**, fumaça das duas
+  rodas traseiras que engrossa com o ângulo, sobe e se espalha (e ganha a cor
+  do vinil no combo ×5), poeira na grama, marcas que somem e faíscas no muro.
 - 📱 **Controle virtual no celular** pelo Wi‑Fi do M5Stick: volante (toque ou
   inclinação), acelerador, freio, freio de mão, placar ao vivo e vibração.
   O celular também é o **menu**: modo, mapa, carro, recordes e ajustes.
-- 🕹️ **Visual oldschool**: fundo animado no controle (Estrada Infinita ou Grade
-  Synthwave) que acelera com o carro, filtro CRT, fonte pixel própria, céu
+  Layouts Clássico, **Canhoto**, **Arcade** (◀ ▶) e **Uma mão**; **gamepad**
+  Bluetooth (gatilhos analógicos) e **backup da carreira** num arquivo.
+- 🕹️ **Visual oldschool**: fundo animado no controle (Estrada Infinita, Grade
+  Synthwave, **Fita VHS**, **Fliperama**, **Painel anos 90** ou **LCD de
+  bolso**) que acelera com o carro, filtro CRT, fonte pixel própria, céu
   pontilhado no M5Stick e filtro de linhas opcional.
 - 🎵 **Trilha original e reativa**: sequenciador próprio no celular (Web Audio,
   sem arquivos de áudio) com "Garagem 2AM" nos menus e uma faixa por mapa na
@@ -67,7 +71,7 @@
   phonk brasileiro no Interior, phonk industrial no Pátio e no Aeroporto,
   synthwave gelada no Lago e eurobeat nos touges. No duelo, o celular soma uma **camada de
   tensão** (zumbido grave e coração) que cresce quando os carros se colam.
-- 🗺️ **20 mapas cheios de curva** (16 a 28 por volta, com S, grampos e
+- 🗺️ **23 mapas cheios de curva** (16 a 28 por volta, com S, grampos e
   chicanes): Pôr do Sol, **Orla** (praia, coqueiros, quiosques e prédios),
   **Porto** (contêineres, guindastes e navio), **Grade Neon** (synthwave com
   grade no chão) e três com **subidas e descidas**: **Zigue‑Zague** (serra com
@@ -86,7 +90,10 @@
   **Lago Congelado** (gelo com metade da aderência). E mais quatro touges:
   **Iroha Duplo** (outono, 7 grampos com medalha), **Turnpike** (curvas
   rápidas ao amanhecer), **Sete Curvas** (sete grampos, do ponto A ao B) e
-  **Passo Velho** (estreito, entre bambus e lanternas).
+  **Passo Velho** (estreito, entre bambus e lanternas). O **Quarto Gigante**
+  (carrinho no tapete, muro de lápis e rampas de livros), a **Pista do Dia**
+  (um traçado novo gerado a cada data) e **Sua Rua** (um GPX ou um desenho
+  com o dedo vira pista).
 - 🚕 **Cidade viva**: **trânsito** com seta, freio e sinal vermelho; raspar
   num carro em drift dá bônus, e 3 raspões fazem a **costura**. **Eventos
   vivos**: o trem fecha a cancela no Centro (passe no último segundo), a ponte
@@ -154,6 +161,9 @@
   vencer com nitro, drift de 300 m, 3 vitórias com carro classe A…). O Rei
   pede todos os rivais vencidos e 30 estrelas. Cada carro ganha **maestria**
   (5 níveis) conforme você pontua com ele. O progresso fica salvo no M5Stick.
+  Depois da coroa: **revanches** (o rival no melhor dele) que dão a versão
+  **Lenda** do carro dele, e a **Nova Coroa+**, a lista de novo com a
+  garagem e rivais mais fortes.
 - ⏱️ **Painel do carro no celular**: conta‑giros com a marcha, ângulo do drift
   e mini‑mapa com você e os rivais.
 - 👻 **Drift sozinho com fantasma**: o melhor percurso do mapa corre junto com
@@ -376,6 +386,7 @@ DriftKing/
   chip.h / .cpp        tocador chiptune de 2 vozes e as músicas do M5Stick
   engine.h / .cpp      som do motor: nota pelo giro, marchas, pneu e escapamento
   replay.cpp           replay do melhor drift com câmeras de TV e o modo foto
+  gen.cpp              Pista do Dia e Sua Rua: traçados gerados e conferidos no aparelho
   loading.h / .cpp     tela de carregamento 3D
   gfx.h                camada gráfica (M5GFX no aparelho, mock no PC)
   controller_html.h    página do controle e músicas embutidas com gzip (gerado)

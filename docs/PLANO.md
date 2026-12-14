@@ -480,11 +480,13 @@ entregue em 2 metades (a e b) se ficar comprida.
 - 2 jogadores (ESP‑NOW).
 - Gouraud no carro, texturas e sujeira (G12).
 - Mini editor de faixas de música + créditos da comunidade (S8).
-- **Feito até aqui:** Quarto Gigante, Pista do Dia, Sua Rua (GPX e desenho),
-  pós‑jogo C8 (revanches, Lenda, Nova Coroa+) e a **Fumaça 2.0** (pedido:
-  duas rodas, volume, cor do vinil no combo ×5). Faltam os extras do celular
-  (Ct5, Ct7, Ct10); ESP‑NOW, OTA, G12 e S8 ficam para quando houver o aparelho
-  em mãos.
+- **Feito na Parte 15:** Quarto Gigante, Pista do Dia, Sua Rua (GPX e
+  desenho), pós‑jogo C8 (revanches, Lenda, Nova Coroa+), a **Fumaça 2.0**
+  (pedido: duas rodas, volume, cor do vinil no combo ×5), os layouts Canhoto,
+  Arcade e Uma mão (Ct5), os temas VHS, Fliperama, Painel 90 e LCD (Ct7),
+  gamepad e backup da carreira (Ct10). Ficam para quando houver o aparelho em
+  mãos: 2º celular, OTA e 2 jogadores (ESP‑NOW); e, opcionais, layout
+  personalizado, Gouraud/texturas (G12) e o editor de música (S8).
 
 ### Parte 16 · Vitrine do projeto (README completo)
 - **Objetivo:** quem abre o repositório entende o jogo em 10 segundos e quer
@@ -555,7 +557,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 12 · Cidade viva (falta medir o FPS no aparelho)
 - [x] Parte 13 · A Coroa (v1.0)
 - [x] Parte 14 · Som e acabamento (v1.1)
-- [ ] Parte 15 · Extras
+- [x] Parte 15 · Extras (o que dá sem o aparelho; ESP‑NOW, OTA e 2º celular ficam para depois)
 - [ ] Parte 16 · Vitrine do projeto (README completo, banners e trailer)
 
 **Próximo passo:** Parte 1 (precisa do M5Stick) e, em paralelo, Parte 2 (dá

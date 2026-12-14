@@ -182,12 +182,12 @@ rápido conforme a velocidade, pisca na cor do combo e treme na batida.
 | Ct2 | **Papel de parede animado** (Estrada Infinita e Grade Synthwave) + filtro CRT + fonte pixel | fundo reage à velocidade sem atrasar os comandos |
 | Ct3 | Vibração com padrões + HUD completo (conta‑giros, ângulo, mini‑mapa) | — |
 | Ct4 | Telas do celular (início, modos, mapa, carro, ajustes) | escolher tudo pelo celular |
-| Ct5 | Layouts (canhoto, arcade, uma mão, personalizado) | — |
+| Ct5 | Layouts (canhoto, arcade, uma mão, personalizado) | **Feito na Parte 15** (menos o personalizado): Ajustes → Layout. Canhoto espelha volante e pedais; Arcade troca o volante por ◀ ▶ grandes (o volante vai até o fim e volta sozinho); Uma mão põe tudo do lado direito e liga as ajudas no nível Iniciante |
 | Ct6 | Pacote oldschool no M5Stick: modo atração, TOP 10 com iniciais, músicas | — |
-| Ct7 | Temas VHS, Fliperama, Painel anos 90 e LCD de bolso | 6 temas |
+| Ct7 | Temas VHS, Fliperama, Painel anos 90 e LCD de bolso | **Feito na Parte 15: 6 temas.** VHS (estrada lavada, linha de tracking, ▶ PLAY, contador = tempo da corrida, data de 1994, falha na batida); Fliperama (estrelas que viram riscos com a velocidade, gabinete, INSERT COIN / PLAYER 1); Painel anos 90 (VFD verde‑água: conta‑giros em barras, km/h em 7 segmentos, marcha, multiplicador); LCD de bolso (4 tons de verde, carrinho em pixels, e os botões também ficam verdes) |
 | Ct8 | Som do motor no celular | Parte 14: Web Audio seguindo o giro da telemetria (osciladores num filtro, pneu de ruído, turbo, estouros); Ajustes → Som do motor (M5Stick, celular, os dois ou nenhum) e o volume do motor |
 | Ct9 | Mensagens binárias, 60 Hz e reconexão; teste de contexto seguro e HTTPS | latência medida < 30 ms |
-| Ct10 | Gamepad físico, 2º celular, foto do jogo, backup e OTA | — |
+| Ct10 | Gamepad físico, 2º celular, foto do jogo, backup e OTA | **Parte 15:** gamepad (Gamepad API, mapeamento padrão: analógico ou setas = volante, RT/LT analógicos = acelerador/freio, A ou RB = freio de mão, X ou LB = nitro, Y = câmera, START = começar; assume quando usado e devolve o toque depois de 2 s parado) e **backup da carreira** (Ajustes → BAIXAR gera `driftking_carreira_AAAAMMDD.json` com o save em hex e uma soma; RESTAURAR confere a soma e a versão no M5Stick). A foto do jogo veio na Parte 14. Faltam o 2º celular e o OTA (precisam do aparelho) |
 
 **Teste:** o Playwright que já testa o controle passa a medir o tempo entre
 tocar e a mensagem sair (meta < 5 ms) com o papel de parede ligado, para

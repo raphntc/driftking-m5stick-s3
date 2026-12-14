@@ -550,6 +550,63 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   const lat = await p.evaluate(() => window.dkStats.lat);
   const avg = lat.reduce((a, b) => a + b, 0) / Math.max(1, lat.length);
   check(lat.length > 5 && avg < 5, 'toque->envio com fundo animado: media ' + avg.toFixed(2) + ' ms (' + lat.length + ' amostras)');
+  // ---- Parte 15 · Ct7: os temas novos do fundo (VHS, Fliperama, Painel 90, LCD)
+  await p.evaluate(() => window.dkHud({ t: 's', st: 2, sc: 1234, pd: 50, m: 2.5, sp: 128, lap: 1, laps: 3, tm: 83000, rp: 6400, g: 3, dr: 1, ps: 0, pn: 0, nt: -1 }));
+  for (const th of ['vhs', 'arc', 'vfd', 'lcd']) {
+    await p.locator('#cfgb').click();
+    await p.locator('#c_wp button[data-v=' + th + ']').click();
+    await p.locator('#cfgok').click();
+    await p.waitForTimeout(350);
+    await p.screenshot({ path: out + '/ctl_tema_' + th + '.png' });
+    const lit = await p.evaluate(() => { const c = document.getElementById('bg'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) n++; return n; });
+    check(lit > 200, 'tema ' + th + ' desenha o fundo (' + lit + ' pontos acesos)');
+  }
+  check(await p.evaluate(() => document.body.classList.contains('lcd')), 'tema LCD pinta os botoes de verde');
+  // ---- Ct5: layouts
+  const setLay = async v => { await p.locator('#cfgb').click(); await p.locator('#c_lay button[data-v=' + v + ']').click(); await p.locator('#cfgok').click(); await p.waitForTimeout(200); };
+  await setLay('lefty');
+  const gb = await p.locator('#gas').boundingBox(), sb = await p.locator('#steer').boundingBox();
+  check(gb.x < sb.x, 'canhoto: pedais a esquerda e volante a direita');
+  await p.screenshot({ path: out + '/ctl_lay_canhoto.png' });
+  await setLay('arcade');
+  check(await p.locator('#ar').isVisible() && !(await p.locator('#wheel').isVisible()), 'arcade: botoes de direcao no lugar do volante');
+  const ar = await p.locator('#ar').boundingBox();
+  await p.mouse.move(ar.x + ar.width / 2, ar.y + ar.height / 2); await p.mouse.down(); await p.waitForTimeout(450);
+  const ri = lastI()[2];
+  await p.mouse.up(); await p.waitForTimeout(450);
+  check(ri >= 90 && lastI()[2] === 0, 'arcade: segurar > vira tudo (' + ri + '), soltar volta ao centro (' + lastI()[2] + ')');
+  await p.screenshot({ path: out + '/ctl_lay_arcade.png' });
+  await setLay('one');
+  const g1 = await p.locator('#gas').boundingBox(), s1 = await p.locator('#steer').boundingBox();
+  check(s1.x > 200 && g1.x > 200 && log().includes('assist,2'), 'uma mao: tudo a direita e ajudas em iniciante');
+  await p.screenshot({ path: out + '/ctl_lay_umamao.png' });
+  await setLay('cls');
+  // ---- Ct10: gamepad (Gamepad API simulada)
+  await p.evaluate(() => {
+    const bt = v => ({ pressed: v > 0.5, value: v, touched: v > 0 });
+    window.__pad = { id: 'Controle Teste (STANDARD GAMEPAD)', connected: true, index: 0, mapping: 'standard', axes: [-0.6, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => bt(i === 7 ? 0.8 : i === 0 ? 1 : 0)) };
+    navigator.getGamepads = () => [window.__pad];
+    window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: window.__pad }));
+  });
+  await p.waitForTimeout(300);
+  let pi = lastI();
+  check(pi[2] < -30 && pi[3] === 80 && (pi[5] & 1), 'gamepad: analogico vira, RT 80% acelera, A = freio de mao (' + pi.slice(2).join(' ') + ')');
+  await p.evaluate(() => { window.__pad.connected = false; navigator.getGamepads = () => []; });
+  await p.waitForTimeout(300);
+  pi = lastI();
+  check(pi[2] === 0 && pi[3] === 0 && pi[5] === 0, 'gamepad desligado solta tudo');
+  // ---- Ct10: backup da carreira
+  await p.locator('#cfgb').click();
+  await p.locator('#kbak').click();
+  await p.waitForTimeout(400);
+  const bk = await p.evaluate(() => window.dkLastBackup);
+  check(bk && bk.data.d.length === 800 && /driftking_carreira_\d{8}\.json/.test(bk.name), 'backup: baixa o save (' + (bk && bk.name) + ')');
+  await p.evaluate(b => window.dkBackup.restore(JSON.stringify({ app: 'driftking', kind: 'carreira', v: b.v, ck: b.ck, d: b.d })), bk.data);
+  await p.waitForTimeout(400);
+  check(log().includes('kimp,4242,02'), 'backup: restaurar manda o save de volta');
+  check(!(await p.evaluate(() => window.dkBackup.restore('{"oi":1}'))), 'backup: arquivo estranho e recusado');
+  await p.locator('#cfgok').click();
+  await p.locator('#cfgb').click(); await p.locator('#c_wp button[data-v=road]').click(); await p.locator('#cfgok').click();
   check(errs.length === 0, 'sem erros no console ' + JSON.stringify(errs));
   await b.close();
   console.log(fails ? '\n' + fails + ' FALHAS' : '\nCONTROLE OK');

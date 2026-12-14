@@ -197,6 +197,13 @@ async def handler(ws):
                                               "res": [1, 1, -1], "yv": [61200, 21333, 0], "hv": [62900, 14824, 0],
                                               "done": 1, "won": 1, "rm": 1, "ld": 1}))
                     await ws.send(json.dumps(CAREER))
+                if m == 'kexp':  # Ct10: backup da carreira (400 bytes em hex)
+                    await ws.send(json.dumps({"t": "kx", "v": 2, "ck": 4242, "d": "02" + "ab" * 399}))
+                if m.startswith('kimp,'):
+                    ok = m.startswith('kimp,4242,02') and len(m) == len('kimp,4242,') + 800
+                    CAREER["msg"] = "Carreira restaurada!" if ok else "Backup invalido ou de outra versao"
+                    await ws.send(json.dumps(CAREER))
+                    CAREER["msg"] = ""
                 if m == 'kplus':
                     CAREER.update({"plus": CAREER.get("plus", 0) + 1, "cur": 0, "beat": 0, "msg": "Nova Coroa+1"})
                     await ws.send(json.dumps(CAREER))

@@ -73,6 +73,21 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;min-height
 #perf .big{font-size:14px;font-weight:900;color:#fff}
 /* fundo animado + CRT (CONTROLE.md 3.1/3.2) */
 #bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:0;display:none}
+/* Ct5 layouts: canhoto (espelhado), arcade (botoes de direcao), uma mao (tudo a direita) */
+#arc{position:absolute;inset:46px 10px 30px 10px;display:none;grid-template-columns:1fr 1fr;gap:10px;z-index:1}
+#al,#ar{background:linear-gradient(#3b4a8a,#232d5e);font-size:44px}
+body.lay-arcade #arc{display:grid}body.lay-arcade #wheel,body.lay-arcade .hint{display:none}
+body.lay-lefty main,body.lay-lefty #pedals{direction:rtl}body.lay-lefty main>*,body.lay-lefty #pedals>*{direction:ltr}
+body.lay-one main{grid-template-columns:1fr 1.3fr;grid-template-rows:.9fr 1.1fr}
+body.lay-one #steer{grid-column:2;grid-row:1}body.lay-one #pedals{grid-column:2;grid-row:2}
+body.lay-one #wheel{width:min(40%,30vh);border-width:10px}
+/* Ct7 tema LCD de bolso: 4 tons de verde, ate os botoes */
+body.lcd,body.lcd #app{background:#9bbc0f}
+body.lcd header{background:#306230;border-color:#0f380f}
+body.lcd #steer{background:rgba(139,172,15,.45)!important;border-color:#306230!important}
+body.lcd .btn{background:#8bac0f!important;color:#0f380f!important;border-color:#306230!important;box-shadow:0 6px 0 #306230;border-radius:6px}
+body.lcd #wheel{border-color:#306230}body.lcd #wheel:before{background:#306230}body.lcd #hub{background:#0f380f;box-shadow:none}
+body.lcd .stat small{color:#0f380f}body.lcd .stat span{color:#0f380f}
 .wp #bg{display:block}.wp #app{background:transparent}.wp html,.wp body{background:#05040c}
 .wp #steer{background:rgba(12,14,28,.42);border-color:rgba(255,255,255,.12)}
 .wp header{background:rgba(16,18,34,.82)}
@@ -186,6 +201,7 @@ body.rp #rpbar{display:flex}body.mopen #rpbar{display:none}
       <div class="hint" id="hint">arraste para os lados para virar</div>
       <button class="cbt" id="camb">C&Acirc;M</button><button class="cbt" id="lbk">&#9664;&#9664; TR&Aacute;S</button><button class="cbt" id="nit"><i></i><span>NITRO</span></button>
       <canvas id="gau"></canvas>
+      <div id="arc"><div class="btn" id="al">&#9664;</div><div class="btn" id="ar">&#9654;</div></div>
       <div id="wheel"><div id="hub"></div></div>
       <div id="bar"><div id="barv"></div></div>
     </div>
@@ -257,6 +273,8 @@ body.rp #rpbar{display:flex}body.mopen #rpbar{display:none}
       <div class="row"><span>Posição reta</span><button class="top" id="zero">ZERAR AGORA</button><output id="o_zero"></output></div>
     </div>
     <div>
+      <h3>LAYOUT</h3>
+      <div class="row"><span>Layout</span><div class="seg" id="c_lay"><button data-v="cls">Clássico</button><button data-v="lefty">Canhoto</button><button data-v="arcade">Arcade</button><button data-v="one">Uma mão</button></div><span></span></div>
       <h3>PEDAIS</h3>
       <div class="row"><span>Acelerador e freio</span><div class="seg" id="c_ana"><button data-v="1">Analógico</button><button data-v="0">Liga/desliga</button></div><span></span></div>
       <h3>JOGO (salvo no M5Stick)</h3>
@@ -264,7 +282,7 @@ body.rp #rpbar{display:flex}body.mopen #rpbar{display:none}
       <div class="row"><span>Física</span><div class="seg" id="g_ph"><button data-v="1">2.0</button><button data-v="0">Clássica</button></div><span></span></div>
       <div class="row"><span>Câmera</span><div class="seg" id="g_cm"><button data-v="0">Atrás</button><button data-v="1">Para-choque</button><button data-v="2">De cima</button></div><span></span></div>
       <h3>VISUAL E SOM</h3>
-      <div class="row"><span>Fundo animado</span><div class="seg" id="c_wp"><button data-v="0">Nenhum</button><button data-v="road">Estrada</button><button data-v="grid">Grade</button></div><span></span></div>
+      <div class="row"><span>Fundo animado</span><div class="seg" id="c_wp" style="flex-wrap:wrap"><button data-v="0">Nenhum</button><button data-v="road">Estrada</button><button data-v="grid">Grade</button><button data-v="vhs">VHS</button><button data-v="arc">Fliperama</button><button data-v="vfd">Painel 90</button><button data-v="lcd">LCD</button></div><span></span></div>
       <div class="row"><span>Filtro CRT</span><div class="seg" id="c_crt"><button data-v="1">Liga</button><button data-v="0">Desliga</button></div><span></span></div>
       <div class="row"><span>Fonte pixel</span><div class="seg" id="c_pixf"><button data-v="1">Liga</button><button data-v="0">Desliga</button></div><span></span></div>
       <div class="row"><span>Música (celular)</span><input type="range" id="c_mus" min="0" max="1" step="0.05"><output id="o_mus"></output></div>
@@ -277,6 +295,9 @@ body.rp #rpbar{display:flex}body.mopen #rpbar{display:none}
       <h3>TELA E DESEMPENHO</h3>
       <div class="row"><span>Conta-giros, ângulo e mapa</span><div class="seg" id="c_gau"><button data-v="1">Mostrar</button><button data-v="0">Esconder</button></div><span></span></div>
       <div class="row"><span>Painel de desempenho</span><div class="seg" id="c_perf"><button data-v="1">Mostrar</button><button data-v="0">Esconder</button></div><span></span></div>
+      <h3>CARREIRA E CONTROLE FÍSICO</h3>
+      <div class="row"><span>Backup da carreira</span><div class="seg"><button id="kbak">BAIXAR</button><label class="fbtn" style="flex:1;text-align:center">RESTAURAR<input type="file" id="kres" accept=".json,.dkc,application/json" hidden></label></div><span></span></div>
+      <div class="row"><span>Gamepad</span><div id="padst" style="font-size:12px;color:#9aa1bf">conecte um controle Bluetooth e aperte um botão</div><span></span></div>
       <h3>DIAGNÓSTICO</h3>
       <div id="diag"></div>
       <button class="top" id="reset" style="margin-top:8px">Voltar ao padrão</button>
@@ -291,7 +312,7 @@ const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 // ---------------- ajustes (salvos no celular)
-const DEF={sens:1,expo:0.3,dead:0.04,ret:'fast',tilt:28,zero:0,ana:1,perf:0,gau:1,wp:'road',crt:0,pixf:1,mus:0.6,eng:0.7,rad:0,ini:'AAA'};
+const DEF={sens:1,expo:0.3,dead:0.04,ret:'fast',tilt:28,zero:0,ana:1,perf:0,gau:1,wp:'road',crt:0,lay:'cls',pixf:1,mus:0.6,eng:0.7,rad:0,ini:'AAA'};
 let C=Object.assign({},DEF);
 try{Object.assign(C,JSON.parse(localStorage.getItem('dk.cfg')||'{}'));}catch(e){}
 const save=()=>{try{localStorage.setItem('dk.cfg',JSON.stringify(C));}catch(e){}};
@@ -314,7 +335,7 @@ function connect(){
   ws.onclose=()=>{$('dot').classList.remove('on');setPing(-1);showOverlay('Reconectando...','Verifique se o celular continua no Wi-Fi do DriftKing. A corrida fica pausada.');setTimeout(connect,800);};
   ws.onerror=()=>{try{ws.close();}catch(e){}};
   ws.onmessage=e=>{if(typeof e.data!=='string'){shot.frame(e.data);return;}let m;try{m=JSON.parse(e.data);}catch(_){return;}
-    if(m.t==='s'){lastTel=m;hud(m);}else if(m.t==='l')catalog(m);else if(m.t==='t')topTable(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);else if(m.t==='r')result(m);else if(m.t==='du')duelRes(m);else if(m.t==='mm')gauges.map(m);else if(m.t==='k')career.data(m);else if(m.t==='ko')career.outcome(m);else if(m.t==='kb')career.battle(m);else if(m.t==='shot')shot.head(m);else if(m.t==='rua')street.result(m);};
+    if(m.t==='s'){lastTel=m;hud(m);}else if(m.t==='l')catalog(m);else if(m.t==='t')topTable(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);else if(m.t==='r')result(m);else if(m.t==='du')duelRes(m);else if(m.t==='mm')gauges.map(m);else if(m.t==='k')career.data(m);else if(m.t==='ko')career.outcome(m);else if(m.t==='kb')career.battle(m);else if(m.t==='shot')shot.head(m);else if(m.t==='rua')street.result(m);else if(m.t==='kx')backup.got(m);};
 }
 function showOverlay(t,p){$('ovt').textContent=t;$('ovp').textContent=p;$('overlay').classList.add('show');}
 const open=()=>ws&&ws.readyState===1;
@@ -365,7 +386,7 @@ function hud(m){
   {const ry=m.ry|0;document.body.classList.toggle('fin',m.st===4);document.body.classList.toggle('rp',ry>0&&m.st===4);document.body.classList.toggle('ph',ry===2);
    $('rplab').innerHTML=ry===2?'&#128247; FOTO':'&#9679; REPLAY';}
   gauges.draw(m);
-  WPS.spd=m.sp;WPS.drift=m.dr?(S.steer<0?1:-1):0;
+  WPS.spd=m.sp;WPS.drift=m.dr?(S.steer<0?1:-1):0;WPS.rpm=m.rp|0;WPS.gear=m.g|0;WPS.mult=m.m||1;WPS.ms=m.tm|0;WPS.st=m.st;
   music.game(m);music.state(m.st,trackMusic());engine.update(m);
   const b=$('start');
   if(m.st!==lastState){const prev=lastState;lastState=m.st;
@@ -571,6 +592,8 @@ function setStat(id,txt){
 function applyLook(){
   document.body.classList.toggle('wp',C.wp!=='0'&&C.wp!==0);
   document.body.classList.toggle('crt',!!C.crt);
+  document.body.classList.toggle('lcd',C.wp==='lcd');
+  ['cls','lefty','arcade','one'].forEach(l=>document.body.classList.toggle('lay-'+l,C.lay===l));
   document.body.classList.toggle('nogau',!C.gau);
   for(const id in statCache)delete statCache[id];
   if(lastTel)hud(lastTel);
@@ -625,6 +648,69 @@ function drawGrid(dt){
   bgx.stroke();
   WPS.curve+=((WPS.drift*1.0)-WPS.curve)*Math.min(1,dt*2);
 }
+// ---- Ct7: temas VHS, Fliperama, Painel anos 90 e LCD de bolso
+function bgText(t,x,y,col,sc){sc=sc||1;bgx.fillStyle=col;t=String(t).toUpperCase();
+  for(let i=0;i<t.length;i++){const r=FONT[t[i]]||FONT['?'];for(let yy=0;yy<7;yy++)for(let xx=0;xx<5;xx++)if(r[yy]&(16>>xx))bgx.fillRect(x+(i*6+xx)*sc,y+yy*sc,sc,sc);}}
+const MESES=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
+const T7={t:0,stars:null};
+function drawVHS(dt){
+  drawRoad(dt);
+  bgx.fillStyle='rgba(150,130,170,.28)';bgx.fillRect(0,0,BW,BH);          // cores lavadas
+  T7.t+=dt;
+  const band=(T7.t*22)%(BH+30)-15,hit=WPS.shake>0;                       // linha de tracking descendo
+  for(let i=0;i<(hit?140:50);i++){bgx.fillStyle=Math.random()<.5?'#fff':'#9a9ab0';
+    bgx.fillRect(Math.random()*BW,(hit?Math.random()*BH:band+Math.random()*6),1+Math.random()*7,1);}
+  if(hit)for(let y=0;y<BH;y+=3){bgx.drawImage(bg,0,y,BW,1,(Math.random()-.5)*6,y,BW,1);}  // tracking falha na batida
+  if((T7.t%1.2)<.9){bgx.fillStyle='#fff';bgx.beginPath();bgx.moveTo(6,5);bgx.lineTo(11,8.5);bgx.lineTo(6,12);bgx.fill();bgText('PLAY',14,5,'#fff');}
+  bgText('SP',BW-16,5,'#fff');
+  const ms=WPS.st>=1&&WPS.st<=4?WPS.ms:0,sec=Math.floor(ms/1000);
+  bgText(Math.floor(sec/3600)+':'+String(Math.floor(sec/60)%60).padStart(2,'0')+':'+String(sec%60).padStart(2,'0'),6,BH-12,'#fff');
+  const d=new Date();bgText(MESES[d.getMonth()]+' '+String(d.getDate()).padStart(2,'0')+' 1994',BW-6-11*6,BH-12,'#fff');
+}
+function drawArcade(dt){
+  bgx.fillStyle='#000';bgx.fillRect(0,0,BW,BH);
+  if(!T7.stars){T7.stars=[];for(let i=0;i<90;i++)T7.stars.push([Math.random()*2-1,Math.random()*2-1,Math.random()*2+.1]);}
+  const v=0.4+WPS.spd/45,cy=BH/2;
+  T7.stars.forEach(st=>{const z0=st[2];st[2]-=dt*v;if(st[2]<.08){st[0]=Math.random()*2-1;st[1]=Math.random()*2-1;st[2]=2;return;}
+    const x=CX+st[0]/st[2]*40,y=cy+st[1]/st[2]*30,x0=CX+st[0]/z0*40,y0=cy+st[1]/z0*30,c=st[2]<.6?'#fff':st[2]<1.2?'#9ab':'#567';
+    bgx.strokeStyle=c;bgx.fillStyle=c;if(v>2.5){bgx.beginPath();bgx.moveTo(x0,y0);bgx.lineTo(x,y);bgx.stroke();}else bgx.fillRect(x,y,1,1);});
+  // gabinete: laterais e letreiro
+  bgx.fillStyle='#2a0d4a';bgx.fillRect(0,0,8,BH);bgx.fillRect(BW-8,0,8,BH);bgx.fillRect(0,0,BW,14);
+  bgx.fillStyle='#ff2f8f';bgx.fillRect(8,13,BW-16,1);bgx.fillRect(7,13,1,BH);bgx.fillRect(BW-8,13,1,BH);
+  bgText('DRIFT KING',CX-29,4,WPS.pulse>.1?'#0ff':'#ffd600');
+  T7.t+=dt;
+  if(WPS.st===2||WPS.st===3)bgText('PLAYER 1',CX-23,BH-11,'#0df');
+  else if(T7.t%1<.6)bgText('INSERT COIN',CX-32,BH-11,'#ffd600');
+}
+const SEG7={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+function seg7(x,y,w,h,dgt,on,off){const t=Math.max(1,Math.round(w/5)),S={a:[x,y,w,t],b:[x+w-t,y,t,h/2],c:[x+w-t,y+h/2,t,h/2],d:[x,y+h-t,w,t],e:[x,y+h/2,t,h/2],f:[x,y,t,h/2],g:[x,y+h/2-t/2,w,t]};
+  const lit=dgt===null?'':SEG7[dgt];for(const k in S){bgx.fillStyle=lit.includes(k)?on:off;const r=S[k];bgx.fillRect(r[0],r[1],r[2],r[3]);}}
+function drawVFD(dt){
+  const ON='#3dffd0',OFF='#0b2a24',RED='#ff5a4a';
+  bgx.fillStyle='#020806';bgx.fillRect(0,0,BW,BH);
+  const n=24,bw=(BW-24)/n,lit=Math.round(Math.min(1,(WPS.rpm||0)/9000)*n);           // conta-giros em barras
+  for(let i=0;i<n;i++){bgx.fillStyle=i<lit?(i>=n-4?RED:ON):OFF;bgx.fillRect(12+i*bw,12+(n-i)*0.5,bw-1.5,12-(n-i)*0.5);}
+  bgText('X1000 RPM',12,27,ON);
+  const sp=Math.min(999,Math.max(0,WPS.spd|0)),dw=26,dh=44,x0=CX-dw*1.7-6;            // velocimetro de 7 segmentos
+  [Math.floor(sp/100),Math.floor(sp/10)%10,sp%10].forEach((d,i)=>{const lead=(i===0&&sp<100)||(i===1&&sp<10);seg7(x0+i*(dw+6),40,dw,dh,lead?null:d,ON,OFF);});
+  bgText('KM/H',x0+3*(dw+6)+2,76,ON);
+  bgText('MARCHA',12,BH-16,ON);bgText(WPS.gear>0?String(WPS.gear):'N',12,BH-8,ON);
+  bgText('X'+String(WPS.mult||1).replace('.',','),BW-34,BH-12,WPS.mult>1?'#ffd600':ON);
+}
+const LCDP=['#0f380f','#306230','#8bac0f','#9bbc0f'];
+function drawLCD(dt){
+  bgx.fillStyle=LCDP[3];bgx.fillRect(0,0,BW,BH);
+  for(let x=0;x<BW;x+=2)bgx.fillStyle=LCDP[2],bgx.fillRect(x,HZ-6-Math.round(5*Math.abs(Math.sin(x*.07))),2,Math.round(5*Math.abs(Math.sin(x*.07)))+6);
+  WPS.curve+=((WPS.drift*1.0)-WPS.curve)*Math.min(1,dt*2);
+  for(let y=HZ;y<BH;y+=2){const p=(y-HZ+1)/(BH-HZ),z=1/p,cx=CX+WPS.curve*(1-p)*(1-p)*70,rw=8+p*120,st=Math.floor(z*3+WPS.pos)&1;
+    bgx.fillStyle=st?LCDP[2]:LCDP[3];bgx.fillRect(0,y,BW,2);
+    bgx.fillStyle=st?LCDP[0]:LCDP[1];bgx.fillRect(Math.round(cx-rw*.56),y,Math.round(rw*1.12),2);
+    bgx.fillStyle=LCDP[1];bgx.fillRect(Math.round(cx-rw*.5),y,Math.round(rw),2);}
+  const cx=CX-8+WPS.drift*-4;                                                          // o carrinho em pixels
+  ['..####..','.######.','##.##.##','########','#......#'].forEach((r,y)=>{for(let x=0;x<8;x++)if(r[x]==='#'){bgx.fillStyle=LCDP[0];bgx.fillRect(cx+x*2,BH-20+y*2,2,2);}});
+  bgText(String(WPS.spd|0).padStart(3,' ')+' KM/H',6,4,LCDP[0]);
+}
+const WP_DRAW={road:drawRoad,grid:drawGrid,vhs:drawVHS,arc:drawArcade,vfd:drawVFD,lcd:drawLCD};
 let bgLast=0,bgAcc=0;
 function bgFrame(t){
   requestAnimationFrame(bgFrame);
@@ -638,8 +724,8 @@ function bgFrame(t){
   WPS.pulse=Math.max(0,WPS.pulse-fdt*2);
   bgx.save();
   if(WPS.shake>0){WPS.shake-=fdt;bgx.translate((Math.random()-.5)*4,(Math.random()-.5)*3);}
-  bgx.translate(CX,BH/2);bgx.rotate(-WPS.curve*0.05);bgx.translate(-CX,-BH/2);
-  if(C.wp==='grid')drawGrid(fdt);else drawRoad(fdt);
+  if(C.wp==='road'||C.wp==='grid'||C.wp==='vhs'){bgx.translate(CX,BH/2);bgx.rotate(-WPS.curve*0.05);bgx.translate(-CX,-BH/2);}
+  (WP_DRAW[C.wp]||drawRoad)(fdt);
   bgx.restore();
 }
 bgSize();requestAnimationFrame(bgFrame);
@@ -1124,12 +1210,43 @@ function drawSteer(){
 }
 const RET={inst:1e9,fast:7,slow:2.5,hold:0};
 let lastT=performance.now();
+const ARC={l:0,r:0};
 function tick(t){const dt=Math.min(0.1,(t-lastT)/1000);lastT=t;
-  if(mode==='touch'&&!touching&&raw!==0&&C.ret!=='hold'){
+  if(pad.poll()){requestAnimationFrame(tick);return;}                 // Ct10: o gamepad manda
+  if(C.lay==='arcade'&&mode==='touch'){const want=ARC.r-ARC.l;         // Ct5 arcade: o volante vai ate o fim e volta
+    if(want!==raw){const r=(want?5:7)*dt;setRaw(Math.abs(want-raw)<=r?want:raw+Math.sign(want-raw)*r);}}
+  else if(mode==='touch'&&!touching&&raw!==0&&C.ret!=='hold'){
     const r=RET[C.ret]*dt;setRaw(Math.abs(raw)<=r?0:raw-Math.sign(raw)*r);}
   requestAnimationFrame(tick);}
 requestAnimationFrame(tick);
 
+// Ct5 arcade: dois botoes de direcao no lugar do volante
+[['al','l'],['ar','r']].forEach(([id,k])=>{const b=$(id);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();wake();stats.lastEv=performance.now();try{b.setPointerCapture(e.pointerId);}catch(_){};ARC[k]=1;b.classList.add('on');});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,()=>{ARC[k]=0;b.classList.remove('on');}));});
+// Ct10: controle fisico (Gamepad API, mapeamento padrao): analogico esquerdo
+// ou setas = volante; RT acelera, LT freia (analogicos); A ou RB = freio de
+// mao; X ou LB = nitro; Y = camera; START = comecar
+const pad=(()=>{let used=0,was=false,prev=[],name='';
+  window.addEventListener('gamepadconnected',e=>{name=e.gamepad.id;toast('CONTROLE CONECTADO','#0df');status();});
+  window.addEventListener('gamepaddisconnected',()=>{name='';used=0;status();toast('CONTROLE DESCONECTADO','#f55');});
+  function status(){const el=$('padst');if(el)el.textContent=name?'✔ '+name.slice(0,40):'conecte um controle Bluetooth e aperte um botão';}
+  function get(){const l=navigator.getGamepads?navigator.getGamepads():[];for(const g of l||[])if(g&&g.connected)return g;return null;}
+  function poll(){const g=get();if(!g){if(was){was=false;S.thr=S.brk=S.hb=S.nit=0;setRaw(0);}return false;}
+    const B=i=>g.buttons[i]||{value:0,pressed:false},bv=i=>B(i).value||(B(i).pressed?1:0);
+    let ax=g.axes[0]||0;if(Math.abs(ax)<0.08)ax=0;if(B(14).pressed)ax=-1;if(B(15).pressed)ax=1;
+    const thr=bv(7),brk=bv(6),hb=B(0).pressed||B(5).pressed,nit=B(2).pressed||B(4).pressed;
+    const press=i=>B(i).pressed&&!prev[i];
+    if(ax||thr>0.02||brk>0.02||hb||nit||g.buttons.some(b=>b.pressed))used=performance.now();
+    if(press(9)){send('start');menu.close();}
+    if(press(3)){G.cm=(G.cm+1)%3;syncGame();send('cam,'+G.cm);}
+    prev=g.buttons.map(b=>b.pressed);
+    if(performance.now()-used>2000){if(was){was=false;S.thr=S.brk=S.hb=S.nit=0;setRaw(0);}return false;}
+    was=true;stats.lastEv=performance.now();
+    S.thr=thr<0.02?0:thr;S.brk=brk<0.02?0:brk;S.hb=hb?1:0;S.nit=nit?1:0;setRaw(ax);
+    return true;}
+  return{poll,status,get name(){return name;}};})();
+window.dkPad=pad;
 const st=$('steer');let sp=null,sx=0,base=0;
 const RANGE=()=>Math.max(50,st.clientWidth*0.22/C.sens);
 st.addEventListener('pointerdown',e=>{if(mode!=='touch')return;e.preventDefault();wake();stats.lastEv=performance.now();
@@ -1207,7 +1324,7 @@ function syncCfg(){
   [['sens',v=>v.toFixed(2)+'x'],['expo',v=>Math.round(v*100)+'%'],['dead',v=>Math.round(v*100)+'%'],['tilt',v=>v+'°']].forEach(([k,f])=>{
     $('c_'+k).value=C[k];$('o_'+k).textContent=f(+C[k]);});
   $('o_zero').textContent=C.zero+'°';
-  [['c_ret','ret'],['c_ana','ana'],['c_gau','gau'],['c_perf','perf'],['c_wp','wp'],['c_crt','crt'],['c_pixf','pixf']].forEach(([id,k])=>{
+  [['c_ret','ret'],['c_ana','ana'],['c_gau','gau'],['c_perf','perf'],['c_wp','wp'],['c_crt','crt'],['c_pixf','pixf'],['c_lay','lay']].forEach(([id,k])=>{
     $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v==String(C[k])));});
   $('c_mus').value=C.mus;$('o_mus').textContent=Math.round(C.mus*100)+'%';
   $('c_eng').value=C.eng;$('o_eng').textContent=Math.round(C.eng*100)+'%';
@@ -1224,8 +1341,22 @@ $('c_mus').addEventListener('input',e=>{C.mus=+e.target.value;save();syncCfg();m
 $('c_eng').addEventListener('input',e=>{C.eng=+e.target.value;save();syncCfg();});
 $('c_rad').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;music.unlock();music.radio(+b.dataset.v);syncCfg();});
 $('radb').onclick=()=>{music.unlock();music.radio((C.rad+1)%6);syncCfg();};
-[['c_ret','ret',v=>v],['c_ana','ana',v=>+v],['c_gau','gau',v=>+v],['c_perf','perf',v=>+v],['c_wp','wp',v=>v],['c_crt','crt',v=>+v],['c_pixf','pixf',v=>+v]].forEach(([id,k,conv])=>
-  $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;C[k]=conv(b.dataset.v);save();syncCfg();if(k==='perf')showPerf(C.perf);}));
+[['c_ret','ret',v=>v],['c_ana','ana',v=>+v],['c_gau','gau',v=>+v],['c_perf','perf',v=>+v],['c_wp','wp',v=>v],['c_crt','crt',v=>+v],['c_pixf','pixf',v=>+v],['c_lay','lay',v=>v]].forEach(([id,k,conv])=>
+  $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;C[k]=conv(b.dataset.v);save();syncCfg();if(k==='perf')showPerf(C.perf);
+    if(k==='lay'){setRaw(0);if(C.lay==='one'&&G.as!==2){G.as=2;syncGame();send('assist,2');toast('UMA MÃO: AJUDAS EM INICIANTE','#0df');}}}));
+// Ct10: backup da carreira (o save do M5Stick num arquivo do celular)
+const backup=(()=>{
+  function got(m){const d=new Date(),blob=new Blob([JSON.stringify({app:'driftking',kind:'carreira',v:m.v,ck:m.ck,d:m.d})],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='driftking_carreira_'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';
+    window.dkLastBackup={name:a.download,data:{v:m.v,ck:m.ck,d:m.d}};document.body.appendChild(a);a.click();a.remove();toast('BACKUP SALVO!','#00e676');}
+  function restore(text){let o;try{o=JSON.parse(text);}catch(e){o=null;}
+    if(!o||o.app!=='driftking'||!/^[0-9a-f]+$/i.test(o.d||'')){toast('ARQUIVO NÃO É UM BACKUP','#f55');return false;}
+    send('kimp,'+(o.ck|0)+','+o.d);toast('RESTAURANDO…','#0df');return true;}
+  $('kbak').onclick=()=>{blip(990);send('kexp');};
+  $('kres').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(restore);e.target.value='';};
+  return{got,restore};})();
+window.dkBackup=backup;
 function diag(){
   const yes=(ok,txt)=>'<span class="'+(ok?'ok2':'no2')+'">'+(ok?'✔ ':'✘ ')+txt+'</span>';
   const lat=stats.lat.length?stats.lat.reduce((a,b)=>a+b,0)/stats.lat.length:0;
@@ -1233,6 +1364,7 @@ function diag(){
     yes(window.isSecureContext,'página segura (https)'),
     yes(typeof DeviceOrientationEvent!=='undefined','giroscópio (inclinar)')+(tiltSeen?' <b>funcionando</b>':''),
     yes(!!navigator.vibrate,'vibração'),
+    yes(!!navigator.getGamepads,'gamepad')+(pad.name?' <b>'+pad.name.slice(0,30)+'</b>':''),
     yes('wakeLock' in navigator,'Wake Lock')+' · tela acesa: <b>'+(wakeMode||'ao tocar')+'</b>',
     'ping <b>'+(stats.rtt?Math.round(stats.rtt)+' ms':'--')+'</b> · toque→envio <b>'+lat.toFixed(1)+' ms</b> · M5Stick recebe <b>'+stats.pk+'</b> pacotes/s',
   ].join('<br>');
