@@ -331,6 +331,7 @@ bool Game::setMode(int idx) {
   if (idx < 0 || idx >= NUM_MODES) return false;
   modeIdx = idx;
   modeDef = &MODES[idx];
+  if (!modeHasTrack(idx, trackIdx)) setTrack(firstTrackOf(idx));  // each mode has its maps
   return true;
 }
 
@@ -354,7 +355,7 @@ void Game::resetCar() {
 void Game::start() {
   if (topPending >= 0) enterInitials("DK ");
   resetCar();
-  spawnBots(modeDef->race ? aiCount : modeDef->bots);
+  spawnBots(modeDef->race ? aiCount : driftRivals);
   cam = car.pos;
   camYaw = car.heading;
   camSway = 0;
@@ -733,7 +734,7 @@ void Game::spawnBots(int n) {
   playerPlace = 0;
   for (int k = 0; k <= MAX_BOTS; k++) rac[k] = Racer();
   if (n > MAX_BOTS) n = MAX_BOTS;
-  const bool race = modeDef && modeDef->race;
+  const bool race = true;  // both modes: a 2-wide grid, rivals of a class close to the player's
   // race: rivals of a class close to the player's car, in a different order
   // each time (but the same for a given car and map)
   int pick[16], np = 0;
@@ -780,6 +781,48 @@ void Game::spawnBots(int n) {
 // errors at braking points) and 6 (balance without visible cheating: the gap
 // to the player changes the chance of error and the pace a little, never the
 // physics).
+uint32_t Game::racerPoints(int idx) const {
+  if (idx == 0) return totalScore + (uint32_t)pendingScore;
+  static const float SKILL[3] = {0.8f, 0.95f, 1.1f};
+  return (uint32_t)(rac[idx].pts + rac[idx].pend * SKILL[aiLevel]);
+}
+
+// drift rivals: the same points per metre, multiplier (+0.5 each 2 s) and
+// banking after 1.2 s of calm as the player; off the road or a spin loses the
+// chain. The level is how clean the AI links its drifts.
+void Game::botScoring(int k, float dt) {
+  const Car& b = bots[k];
+  Racer& R = rac[k + 1];
+  if (R.finish > 0) return;
+  static const float SKILL[3] = {0.8f, 0.95f, 1.1f};
+  bool sd = b.drifting && b.speed > 50 && !b.onGrass && b.slip > 0.18f && b.slip < 1.4f;
+  if (sd) {
+    float deg = b.slip * 57.3f, kmh = b.speed * 0.94f, dist = b.speed * dt;
+    R.pend += dist * pointsPerPx(deg, kmh) * R.mult;
+    R.sidePx += dist * sinf(b.slip);
+    R.maxDeg = fmaxf(R.maxDeg, deg);
+    R.maxKmh = fmaxf(R.maxKmh, kmh);
+    R.step += dt;
+    if (R.step >= 2.0f) { R.step -= 2.0f; R.mult = fminf(5.0f, R.mult + 0.5f); }
+    float lat = -b.vel.x * sinf(b.heading) + b.vel.y * cosf(b.heading);
+    int8_t side = lat > 0 ? 1 : -1;
+    if (R.side && side != R.side) { R.trans++; R.mult = fminf(5.0f, R.mult + 0.5f); }  // transition
+    R.side = side;
+    R.calm = 0;
+  } else if (R.pend > 0) {
+    R.calm += dt;
+    R.step = 0;
+    bool lost = b.onGrass || (b.slip >= 1.4f && b.speed > 20);
+    if (lost || R.calm > 1.2f) {
+      if (!lost) {  // banked: the same bonuses as the player's (P2)
+        float bonus = R.sidePx * 0.5f + R.maxDeg * 3.5f + R.maxKmh * 1.1f + R.trans * 100.0f;
+        R.pts += (R.pend + bonus * R.mult) * SKILL[aiLevel];
+      }
+      R.pend = 0; R.mult = 1; R.sidePx = R.maxDeg = R.maxKmh = 0; R.trans = 0; R.side = 0;
+    }
+  }
+}
+
 float Game::progressOf(int idx) const {
   const Racer& r = rac[idx];
   const Car& c = idx == 0 ? car : bots[idx - 1];
@@ -789,6 +832,12 @@ float Game::progressOf(int idx) const {
 
 int Game::place() const {
   if (playerPlace) return playerPlace;
+  if (!modeDef->race) {  // drift: by points
+    uint32_t me = racerPoints(0);
+    int p = 1;
+    for (int k = 1; k <= nbots; k++) p += racerPoints(k) > me;
+    return p;
+  }
   float me = progressOf(0);
   int p = 1;
   for (int k = 1; k <= nbots; k++) p += progressOf(k) > me;
@@ -798,8 +847,9 @@ int Game::place() const {
 int Game::order(int* idx) const {
   int n = nbots + 1;
   for (int i = 0; i < n; i++) idx[i] = i;
+  const bool pts = !modeDef->race;
   for (int i = 1; i < n; i++)
-    for (int j = i; j > 0 && progressOf(idx[j]) > progressOf(idx[j - 1]); j--) {
+    for (int j = i; j > 0 && (pts ? racerPoints(idx[j]) > racerPoints(idx[j - 1]) : progressOf(idx[j]) > progressOf(idx[j - 1])); j--) {
       int t = idx[j]; idx[j] = idx[j - 1]; idx[j - 1] = t;
     }
   if (playerPlace)  // the player's place is fixed when crossing the line
@@ -1429,9 +1479,11 @@ void Game::update(float dt, const Input& inRaw) {
     Car& b = bots[k];
     if (st == ST_RACE || st == ST_FINISH) {
       if (modeDef->race) aiDrive(k, bi, dt);
-      else {
+      else {  // drift: the autopilot is a drift driver; the level sets its pace
+        static const float THR[3] = {0.84f, 0.9f, 0.95f};
         autopilot(b, bi);
-        bi.throttle *= 0.9f;  // a calm pace: the player can catch the train
+        bi.throttle *= THR[aiLevel];
+        if (rac[k + 1].finish > 0 && time - rac[k + 1].finish > 4) { bi.throttle = 0; bi.brake = b.speed > 10 ? 0.4f : 0; }
       }
     } else {
       bi.brake = 1;
@@ -1441,8 +1493,9 @@ void Game::update(float dt, const Input& inRaw) {
     physics(b, bi, dt, false);
     if (hold) { b.vel = V2(0, 0); b.speed = 0; b.yawRate = 0; }
     animate(b, bi, dt);
+    if (st == ST_RACE || st == ST_FINISH) racerLaps(k + 1, b, ps);
+    if (!modeDef->race && st == ST_RACE) botScoring(k, dt);
     if (modeDef->race && (st == ST_RACE || st == ST_FINISH)) {
-      racerLaps(k + 1, b, ps);
       rac[k + 1].nitro = fminf(1, rac[k + 1].nitro + dt * (b.drifting ? 0.10f : 0.035f));
     }
   }
@@ -1455,7 +1508,7 @@ void Game::update(float dt, const Input& inRaw) {
 
   // ghost (M7): record this run, play back the best one alongside
   ghostOn = false;
-  if (modeDef->ghost && st == ST_RACE) {
+  if (ghostRun() && st == ST_RACE) {
     while (recN < GHOST_MAX && raceTime >= recN * GHOST_DT) {
       GhostSample& g = rec[recN++];
       g.x = (int16_t)car.pos.x;
@@ -1505,16 +1558,32 @@ void Game::update(float dt, const Input& inRaw) {
           playerPlace = p;
           static const uint32_t BONUS[6] = {5000, 3000, 1500, 800, 400, 200};
           totalScore += BONUS[p - 1 < 6 ? p - 1 : 5];
+        } else if (nbots) {  // drift with rivals: the place by points
+          // a rival still on the road is judged by its pace: its points
+          // stretched to the whole distance (then they are frozen)
+          float full = (float)laps() * track.n;
+          for (int k = 1; k <= nbots; k++) {
+            Racer& r = rac[k];
+            if (r.finish > 0) continue;
+            float prog = fmaxf(progressOf(k), 0.3f * full);
+            r.pts = (r.pts + r.pend) * fmaxf(1.0f, full / prog);
+            r.pend = 0;
+            r.finish = time;
+          }
+          rac[0].finish = time;
+          int p = 1;
+          for (int k = 1; k <= nbots; k++) p += racerPoints(k) > totalScore;
+          playerPlace = p;
         }
         if (totalScore > hiScore) { hiScore = totalScore; gotNewHigh = true; }
         topPending = top.rankOf(totalScore);
         if (topPending >= 0) emit(EV_TOP);
-        if (modeDef->stars) {
+        if (modeDef->stars && solo()) {  // the stars were set for 2 laps
           soloStars = 0;
-          while (soloStars < 3 && totalScore >= trackDef->soloStars[soloStars]) soloStars++;
+          while (soloStars < 3 && totalScore >= (uint32_t)trackDef->soloStars[soloStars] * modeDef->laps / 2) soloStars++;
           emit(EV_STAR);
         }
-        if (modeDef->ghost && recN > 1 && (ghostN == 0 || totalScore > ghostScore)) {
+        if (ghostRun() && recN > 1 && (ghostN == 0 || totalScore > ghostScore)) {
           memcpy(ghost, rec, recN * sizeof(GhostSample));
           ghostN = recN;
           ghostScore = totalScore;
@@ -1709,9 +1778,9 @@ void Game::drawHud(Canvas& g) {
     shadowText(g, buf, scrW - 2, scrH - 20, ac);
   }
 
-  // race: place and the nitro bar
+  // race / drift with rivals: place (and the nitro bar in the race)
   int zy = 27;
-  if (modeDef->race) {
+  if (rivals()) {
     int p = place();
     dkFont(g, DK_FONT_MED);
     g.setTextDatum(textdatum_t::top_left);
@@ -1721,6 +1790,8 @@ void Game::drawHud(Canvas& g) {
     snprintf(buf, sizeof(buf), "/%d", nbots + 1);
     shadowText(g, buf, 3 + 8 * (p >= 10 ? 2 : 1) + 2, 33, COL_GREY);
     zy = 45;
+  }
+  if (modeDef->race) {
     // nitro: bottom centre, blinking when full, bright while burning
     float nf = rac[0].nitro;
     int bw = 56, bx = scrW / 2 - bw / 2, by = scrH - 7;
@@ -1896,7 +1967,7 @@ void Game::drawFinish(Canvas& g) {
   centerPanel(g, cx, cy, 196, 112, gotNewHigh ? COL_YELLOW : COL_CYAN);
   g.setTextDatum(textdatum_t::top_center);
   dkFont(g, DK_FONT_MED);
-  if (modeDef->race && playerPlace) {  // race: the place, with its colour
+  if (playerPlace) {  // race / drift with rivals: the place, with its colour
     static const uint16_t PC[3] = {COL_YELLOW, COL_WHITE, COL_ORANGE};
     g.setTextColor(playerPlace <= 3 ? PC[playerPlace - 1] : COL_GREY);
     snprintf(buf, sizeof(buf), "%do LUGAR DE %d", playerPlace, nbots + 1);

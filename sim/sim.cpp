@@ -79,6 +79,7 @@ int main(int argc, char** argv) {
   const char* out = argc > 1 ? argv[1] : "sim/out";
   int fails = 0;
   game.begin(12345);
+  game.setRivals(1, 5, 0);  // drift alone unless a test asks for rivals
   initRef();
 
   // ---- 1. track sanity: non-adjacent parts of the track must not overlap
@@ -192,8 +193,8 @@ int main(int argc, char** argv) {
     int allClips = 0, starZones = 0;
     for (int k = 0; k < NUM_TRACKS; k++) {
       game.toTitle();
-      game.setTrack(k);
       game.setMode(0);
+      game.setTrack(k);
       const Track& tk = game.track;
       float md = 1e9f;
       for (int i = 0; i < tk.n; i++)
@@ -272,9 +273,10 @@ int main(int argc, char** argv) {
       int k = 0;
       while (k < NUM_TRACKS && strcmp(TRACKS[k].id, a.id) != 0) k++;
       game.toTitle();
-      game.setTrack(k);
       game.setMode(0);
+      game.setTrack(k);
       game.setAmbient(a.tod, a.weather);
+      game.setGhost(nullptr, 0, 0);  // the weather alone (drift alone races a ghost)
       game.start();
       float ts = 0;
       DrawCost cost;
@@ -309,8 +311,8 @@ int main(int argc, char** argv) {
   {
     auto toRace = [&](int k, int tod, int wx) {
       game.toTitle();
-      game.setTrack(k);
       game.setMode(0);
+      game.setTrack(k);
       game.setAmbient(tod, wx);
       game.start();
       for (int i = 0; i < 120 * 5 && game.state() != ST_RACE; i++) game.update(dt, Input());
@@ -376,8 +378,8 @@ int main(int argc, char** argv) {
     static const char* CAMS[] = {"chase", "bumper", "top"};
     for (int k : {0, 5}) {
       game.toTitle();
-      game.setTrack(k);
       game.setMode(0);
+      game.setTrack(k);
       game.start();
       for (int i = 0; i < 120 * 30; i++) game.update(dt, game.demoInput());
       for (int cm = 0; cm < Game::CAM_COUNT; cm++)
@@ -467,8 +469,8 @@ int main(int argc, char** argv) {
     int nD = 0, nS = 0;
     for (int m = 0; m < NUM_CAR_MODELS; m++) {
       game.toTitle();
-      game.setTrack(0);
       game.setMode(0);
+      game.setTrack(0);
       game.setCar(m);
       // straight line in empty space: 2 s and 10 s of throttle
       game.noWalls = true;
@@ -522,16 +524,17 @@ int main(int argc, char** argv) {
     }
 
     int trem = -1;
-    for (int m = 0; m < NUM_MODES; m++) if (MODES[m].bots >= 5) trem = m;
-    if (trem < 0) { printf("FAIL: no mode with 5 bots\n"); fails++; }
+    for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race) trem = m;  // drift with 5 rivals
+    if (trem < 0) { printf("FAIL: no drift mode\n"); fails++; }
+    game.setRivals(1, 5, 5);
     const char* MAPS[] = {"sol", "orla", "kiri"};
     for (const char* id : MAPS) {
       if (trem < 0) break;
       int k = 0;
       while (k < NUM_TRACKS && strcmp(TRACKS[k].id, id) != 0) k++;
       game.toTitle();
-      game.setTrack(k);
       game.setMode(trem);
+      game.setTrack(k);
       game.start();
       float ts = 0, travel[5] = {};
       int lastSeg[5];
@@ -593,17 +596,19 @@ int main(int argc, char** argv) {
     for (int m = 0; m < NUM_MODES; m++) if (MODES[m].race) corrida = m;
     if (corrida < 0) { printf("FAIL: no race mode\n"); fails++; }
     else {
+      int raceMaps[16], nRaceMaps = 0;
+      for (int t = 0; t < NUM_TRACKS; t++) if (modeHasTrack(corrida, t)) raceMaps[nRaceMaps++] = t;
       // 50 races: 3 levels, 3..5 rivals, every map, a few cars; the player is
       // the autopilot (a steady, average driver)
       int wins = 0, losses = 0, races = 0, dnf = 0, stuck = 0;
       int placeHist[7] = {};
       double lvlT[3] = {}; int lvlN[3] = {};
       for (int r = 0; r < 50; r++) {
-        int lvl = r % 3, cnt = 3 + (r / 3) % 3, tk = r % NUM_TRACKS, cm = (r * 5) % NUM_CAR_MODELS;
+        int lvl = r % 3, cnt = 3 + (r / 3) % 3, tk = raceMaps[r % nRaceMaps], cm = (r * 5) % NUM_CAR_MODELS;
         game.toTitle();
+        game.setMode(corrida);
         game.setTrack(tk);
         game.setCar(cm);
-        game.setMode(corrida);
         game.setRivals(lvl, cnt);
         game.start();
         float ts = 0, after = 0;
@@ -652,11 +657,11 @@ int main(int argc, char** argv) {
       int spins = 0, aiLaps = 0;
       bool spinning[Game::MAX_BOTS] = {};
       for (int r = 0; r < 3 * 6; r++) {
-        int lvl = r % 3, tk = (r / 3) % NUM_TRACKS;
+        int lvl = r % 3, tk = raceMaps[(r / 3) % nRaceMaps];
         game.toTitle();
+        game.setMode(corrida);
         game.setTrack(tk);
         game.setCar(0);
-        game.setMode(corrida);
         game.setRivals(lvl, 5);
         game.start();
         float ts = 0;
@@ -697,6 +702,48 @@ int main(int argc, char** argv) {
       }
     }
     game.setCar(0);
+    // ---- Drift with rivals: they score like the player, the most points wins
+    {
+      int dm = -1;
+      for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race) dm = m;
+      int dMaps[16], nd = 0, wins = 0, losses = 0, zero = 0, races = 0;
+      for (int t = 0; t < NUM_TRACKS; t++) if (modeHasTrack(dm, t)) dMaps[nd++] = t;
+      double lv[3] = {}; int lvn[3] = {};
+      for (int r = 0; r < 24; r++) {
+        int lvl = r % 3, cnt = 1 + (r / 3) % 5, tk = dMaps[(r / 2) % nd];
+        game.setRivals(lvl, 5, cnt);
+        game.toTitle();
+        game.setMode(dm);
+        game.setTrack(tk);
+        game.setCar((r * 7) % NUM_CAR_MODELS);
+        game.start();
+        float ts = 0;
+        while (game.state() != ST_FINISH && ts < 400) { game.update(dt, game.demoInput()); ts += dt; game.takeEvents(); }
+        if (game.state() != ST_FINISH || game.botCount() != cnt) { printf("FAIL: drift race %d (%d rivals)\n", r, game.botCount()); fails++; continue; }
+        races++;
+        int p = game.place();
+        wins += p == 1;
+        losses += p == game.racers();
+        for (int b = 1; b < game.racers(); b++) {
+          uint32_t pts = game.racerPoints(b);
+          if (pts == 0) zero++;
+          lv[lvl] += pts; lvn[lvl]++;
+        }
+        if (getenv("DKRACE")) {
+          printf("  d%02d lvl%d %-8s place %d/%d  you %u:", r, lvl, TRACKS[tk].id, p, game.racers(), game.score());
+          for (int b = 1; b < game.racers(); b++) printf(" %u", game.racerPoints(b));
+          printf("\n");
+        }
+        if (r == 4) dump(out, "14_drift_rivais_fim", net);
+      }
+      double a0 = lv[0] / std::max(1, lvn[0]), a1 = lv[1] / std::max(1, lvn[1]), a2 = lv[2] / std::max(1, lvn[2]);
+      printf("drift: %d races with 1-5 rivals, player won %d and was last %d, rival points by level %.0f / %.0f / %.0f\n",
+             races, wins, losses, a0, a1, a2);
+      if (zero) { printf("FAIL: %d drift rivals made no points\n", zero); fails++; }
+      if (wins == 0 || losses == 0) { printf("FAIL: drift: the player always wins or never wins\n"); fails++; }
+      if (!(a0 < a1 && a1 < a2)) { printf("FAIL: drift rival levels out of order\n"); fails++; }
+    }
+    game.setRivals(1, 5, 0);
     game.toTitle();
     game.setMode(0);
     game.setTrack(0);

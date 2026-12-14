@@ -359,7 +359,7 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
           if (ok) {
             if (prefs.getUChar("car", 0) != c) prefs.putUChar("ptc", 255);  // other car: its own paint
             else loadPaint();
-            prefs.putUChar("trk", t); prefs.putUChar("mod", m); prefs.putUChar("car", c);
+            prefs.putUChar("trk", game.trackIndex()); prefs.putUChar("md2", m); prefs.putUChar("car", c);
           }
           loadRecords();
           sendCatalog();
@@ -414,12 +414,13 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         sendConfig();
       }
       else if (strncmp(buf, "lb,", 3) == 0) game.setLookBack(buf[3] == '1');  // olhar para tras (segurando)
-      else if (strncmp(buf, "ai,", 3) == 0) {  // rivais do modo Corrida: ai,<nivel 0..2>,<quantos 3..5>
-        int lv = 1, ct = 5;
-        sscanf(buf + 3, "%d,%d", &lv, &ct);
-        game.setRivals(lv, ct);
+      else if (strncmp(buf, "ai,", 3) == 0) {  // rivais: ai,<nivel 0..2>,<corrida 3..5>,<drift 0..5>
+        int lv = 1, ct = 5, dc = -1;
+        sscanf(buf + 3, "%d,%d,%d", &lv, &ct, &dc);
+        game.setRivals(lv, ct, dc);
         prefs.putUChar("ail", game.rivalLevel());
         prefs.putUChar("aic", game.rivalCount());
+        prefs.putUChar("aid", game.driftRivalCount());
         sendConfig();
       }
       else if (strncmp(buf, "phys,", 5) == 0) {  // fisica: 0 classica, 1 = 2.0 (teste A/B)
@@ -447,24 +448,26 @@ static void sendTelemetry() {
                    game.speedKmh(), game.lap(), game.laps(), (unsigned long)game.raceMs(),
                    (unsigned long)game.bestLapMs(), (unsigned long)game.highScore(), game.drifting() ? 1 : 0,
                    (unsigned long)recordLapMs, game.trackIndex(), game.modeIndex(), game.topRank() + 1, game.getQuality(),
-                   game.raceMode() ? game.place() : 0, game.racers(), (int)(game.nitro() * 100));
+                   game.rivals() ? game.place() : 0, game.racers(), game.raceMode() ? (int)(game.nitro() * 100) : -1);
   ws.broadcastTXT(buf, n);
 }
 
-// resultado do modo Corrida: a ordem de chegada, com carro e tempo
-// (0 = ainda correndo); o jogador e o indice 0
+// resultado com rivais: a ordem, com o carro e o tempo de chegada (Corrida;
+// 0 = ainda correndo) ou os pontos (Drift); o jogador e o indice 0
 static void sendResult() {
   int idx[Game::MAX_BOTS + 1];
   int k = game.order(idx);
   char buf[300];
-  int n = snprintf(buf, sizeof(buf), "{\"t\":\"r\",\"e\":[");
+  const bool race = game.raceMode();
+  int n = snprintf(buf, sizeof(buf), "{\"t\":\"r\",\"k\":%d,\"e\":[", race ? 0 : 1);
   float start = game.racer(0).finish - game.raceMs() / 1000.0f;
   for (int i = 0; i < k; i++) {
     int r = idx[i];
     const Racer& rc = game.racer(r);
     int m = r == 0 ? game.carIndex() : game.bot(r - 1).model;
     n += snprintf(buf + n, sizeof(buf) - n, "%s[%d,\"%s\",%lu]", i ? "," : "", r == 0 ? 1 : 0, CAR_MODELS[m].name,
-                  rc.finish > 0 ? (unsigned long)((rc.finish - start) * 1000) : 0UL);
+                  !race ? (unsigned long)game.racerPoints(r)
+                        : rc.finish > 0 ? (unsigned long)((rc.finish - start) * 1000) : 0UL);
   }
   n += snprintf(buf + n, sizeof(buf) - n, "]}");
   ws.broadcastTXT(buf, n);
@@ -488,9 +491,9 @@ static void sendConfig() {
   char buf[128];
   int n = snprintf(buf, sizeof(buf),
                    "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f,\"sl\":%d,\"mu\":%d,\"hr\":%d,\"wx\":%d,\"cm\":%d,"
-                   "\"ai\":[%d,%d]}",
+                   "\"ai\":[%d,%d,%d]}",
                    game.assist(), game.physics(), game.assistPointMul(), game.scanlineFx ? 1 : 0, musicM5 ? 1 : 0,
-                   game.ambientTod(), game.ambientWeather(), game.camera(), game.rivalLevel(), game.rivalCount());
+                   game.ambientTod(), game.ambientWeather(), game.camera(), game.rivalLevel(), game.rivalCount(), game.driftRivalCount());
   ws.broadcastTXT(buf, n);
 }
 
@@ -515,8 +518,15 @@ static void sendCatalog() {
                   TRACKS[i].name, TRACKS[i].theme->name, TRACKS[i].music, starsOf(i));
   n += snprintf(buf + n, sizeof(buf) - n, "],\"md\":[");
   for (int i = 0; i < NUM_MODES && n < 950; i++)
-    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d,%d]", i ? "," : "", MODES[i].id, MODES[i].name, MODES[i].laps,
-                  MODES[i].race ? 1 : 0);
+  {
+    // modes: id, name, laps, race (1) or drift (0), and the maps of the mode
+    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d,%d,[", i ? "," : "", MODES[i].id, MODES[i].name,
+                  MODES[i].laps, MODES[i].race ? 1 : 0);
+    int k = 0;
+    for (int t = 0; t < NUM_TRACKS; t++)
+      if (modeHasTrack(i, t)) n += snprintf(buf + n, sizeof(buf) - n, "%s%d", k++ ? "," : "", t);
+    n += snprintf(buf + n, sizeof(buf) - n, "]]");
+  }
   n += snprintf(buf + n, sizeof(buf) - n, "],\"car\":[");
   // cars: id, name, class, signature paint (body, vinyl, pattern), and the
   // spec x10 (power, top speed, grip, steering, drift, mass) for the garage
@@ -635,10 +645,10 @@ static void handleEvents() {
     if (soundOn && musicM5) jingle(game.newHigh() || game.topRank() >= 0 ? SONG_RECORD : SONG_FINISH);
     else beep(2637, 400);
     sendEvent("finish", game.score());
-    if (game.raceMode()) sendResult();
+    if (game.rivals()) sendResult();
     saveLapRecord();
     if (game.takeGhostSaved()) saveGhost();
-    if (game.modeInfo().stars) sendCatalog();  // estrelas novas na lista de mapas
+    if (game.modeInfo().stars && game.solo()) sendCatalog();  // estrelas novas na lista de mapas
     if (game.newHigh()) {
       char k[16];
       recKey(k, sizeof k, "hs");
@@ -692,9 +702,9 @@ static void bootSequence() {
   game.begin(0);
   game.setAssist(prefs.getUChar("assist", 1));
   game.setPhysics(prefs.getUChar("phys", 1));
-  game.setRivals(prefs.getUChar("ail", 1), prefs.getUChar("aic", 5));
+  game.setRivals(prefs.getUChar("ail", 1), prefs.getUChar("aic", 5), prefs.getUChar("aid", 3));
   game.setTrack(prefs.getUChar("trk", 0));
-  game.setMode(prefs.getUChar("mod", 0));
+  game.setMode(prefs.getUChar("md2", 0));
   game.setCar(prefs.getUChar("car", 0));
   loadPaint();
   game.setAmbient(prefs.getUChar("hr", 0), prefs.getUChar("wx", 0));
@@ -797,7 +807,7 @@ void loop() {
     sendTelemetry();
     // corrida: a ordem de chegada enquanto os rivais terminam
     static uint8_t resTick = 0;
-    if (game.raceMode() && game.state() == ST_FINISH && ++resTick % 8 == 0) sendResult();
+    if (game.rivals() && game.state() == ST_FINISH && ++resTick % 8 == 0) sendResult();
   }
   if (now - lastPerf >= 500) {
     lastPerf = now;

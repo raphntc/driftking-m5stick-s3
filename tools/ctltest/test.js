@@ -119,15 +119,18 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.screenshot({ path: out + '/ctl_menu.png' });
   await p.locator('#s_home button[data-go=modes]').click();
   await p.waitForTimeout(200);
-  check(await p.locator('#l_md button').count() === 4, 'lista de modos vinda do M5Stick (com o Trem e a Corrida)');
-  await p.locator('#l_md button').nth(1).click();
-  await p.locator('#l_tr button').nth(1).click();
+  check(await p.locator('#l_md button').count() === 2, 'dois modos vindos do M5Stick (Drift e Corrida)');
+  await p.locator('#l_md button').nth(0).click();
+  await p.waitForTimeout(150);
+  const dmaps = await p.locator('#l_tr button').count();
+  check(dmaps === 4 && !(await p.locator('#l_tr').innerText()).includes('Por do Sol'), 'Drift: so os mapas de curvas (' + dmaps + ')');
+  await p.locator('#l_tr button').nth(0).click();
   await p.waitForTimeout(150);
   check(await p.locator('#s_cars').isVisible(), 'modo -> mapa -> carro');
   await p.screenshot({ path: out + '/ctl_menu_cars.png' });
   await p.locator('#race').click();
   await p.waitForTimeout(400);
-  check(log().includes('sel,1,1,0') && /sel,1,1,0\nstart/.test(log().replace(/\nI [^\n]*/g, '')), 'CORRER envia a escolha e o start');
+  check(log().includes('sel,1,0,0') && /sel,1,0,0\nstart/.test(log().replace(/\nI [^\n]*/g, '')), 'CORRER envia a escolha e o start');
   check(!(await p.locator('#menu').isVisible()), 'menu fecha ao correr');
 
   // garagem: escolher carro, cor e padrao (Parte 8)
@@ -202,11 +205,11 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.evaluate(() => window.dkMusic.tape());
   const tp = await p.evaluate(() => window.dkMusic.info());
   check(tp && tp.tape >= 0 && tp.layer === 0, 'fita parando: proximo compasso so bateria ' + JSON.stringify(tp));
-  // estrelas do Drift Solo na lista de mapas
+  // estrelas do Drift (sozinho) na lista de mapas
   await p.locator('#menub').click();
   await p.locator('#s_home button[data-go=modes]').click();
   await p.waitForTimeout(300);
-  await p.locator('#l_md button').nth(1).click();
+  await p.locator('#l_md button').nth(0).click();
   await p.waitForTimeout(200);
   const ltr = await p.locator('#l_tr').innerText();
   check(ltr.includes('★★★') && ltr.includes('★☆☆') && ltr.includes('☆☆☆'), 'estrelas do Drift Solo por mapa');
@@ -240,7 +243,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.waitForTimeout(300);
   await p.locator('#l_md button').nth(0).click();
   await p.waitForTimeout(200);
-  await p.locator('#l_tr button').nth(5).click();
+  await p.locator('#l_tr button').nth(2).click();
   await p.waitForTimeout(200);
   await p.locator('#g_hr button[data-v="3"]').click();
   await p.locator('#g_wx button[data-v="1"]').click();
@@ -248,6 +251,10 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   check(log().includes('amb,3,0') && log().includes('amb,3,1'), 'hora (noite) e clima (chuva) enviados');
   check(await p.locator('#g_wx button[data-v="1"]').evaluate(b => b.classList.contains('act')), 'chuva marcada pelo M5Stick');
   await p.screenshot({ path: out + '/ctl_ambient.png' });
+  check(await p.locator('#g_aid').isVisible() && !(await p.locator('#g_aic').isVisible()), 'Drift: rivais de Sozinho a 5');
+  await p.locator('#g_aid button[data-v="0"]').click();
+  await p.waitForTimeout(200);
+  check(/ai,\d,\d,0/.test(log()), 'Drift sozinho enviado (ai,..,0)');
   await p.evaluate(() => window.dkMenu.close());
   // camera (G8): botao troca, segurar olha para tras, ajustes escolhem
   await p.locator('#camb').dispatchEvent('pointerdown');
@@ -271,22 +278,23 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.locator('#menub').click();
   await p.locator('#s_home button[data-go=modes]').click();
   await p.waitForTimeout(300);
-  await p.locator('#l_md button').nth(3).click();
+  await p.locator('#l_md button').nth(1).click();
   await p.waitForTimeout(200);
+  check((await p.locator('#l_tr').innerText()).includes('Por do Sol') && await p.locator('#l_tr button').count() === 4, 'Corrida: os mapas de reta');
   await p.locator('#l_tr button').nth(0).click();
   await p.waitForTimeout(200);
-  check(await p.locator('#g_ail').isVisible(), 'corrida: escolha dos rivais aparece');
+  check(await p.locator('#g_ail').isVisible() && await p.locator('#g_aic').isVisible() && !(await p.locator('#g_aid').isVisible()), 'corrida: escolha dos rivais aparece (3 a 5)');
   await p.locator('#g_ail button[data-v="2"]').click();
   await p.waitForTimeout(150);
   await p.locator('#g_aic button[data-v="3"]').click();
   await p.waitForTimeout(300);
-  check(log().includes('ai,2,5') && log().includes('ai,2,3'), 'nivel dificil e 3 rivais enviados (ai,2,3)');
+  check(log().includes('ai,2,5,3') && log().includes('ai,2,3,3'), 'nivel dificil e 3 rivais enviados (ai,2,3,3)');
   check(await p.locator('#g_aic button[data-v="3"]').evaluate(b => b.classList.contains('act')), '3 rivais marcados pelo M5Stick');
   await p.screenshot({ path: out + '/ctl_race_menu.png' });
   await p.locator('#race').click();
   await p.waitForTimeout(600);
-  check(log().includes('sel,0,3,'), 'CORRER no modo Corrida');
-  check(await p.evaluate(() => document.body.classList.contains('race')), 'telemetria liga o painel da corrida');
+  check(log().includes('sel,0,1,'), 'CORRER no modo Corrida');
+  check(await p.evaluate(() => document.body.classList.contains('rivals') && document.body.classList.contains('nitro')), 'telemetria liga o painel da corrida');
   const pos = await p.evaluate(() => window.dkStatText('pos'));
   check(pos === '2/6', 'posicao na tela: ' + pos);
   check(await p.locator('#nit').isVisible(), 'botao NITRO aparece na corrida');

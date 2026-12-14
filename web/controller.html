@@ -112,7 +112,7 @@ canvas.px{image-rendering:pixelated;display:block}
 #nit i{position:absolute;left:0;bottom:0;top:0;width:0;background:#0df5;pointer-events:none}#nit span{position:relative}
 #nit.full{animation:nitp .5s infinite alternate}#nit.on{background:#fff;color:#023}
 @keyframes nitp{from{box-shadow:0 0 0 #0df}to{box-shadow:0 0 14px #0df}}
-body.race #nit,body.race #posw{display:flex}#posw{display:none}
+body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
 #res{position:fixed;left:10px;top:54px;background:#0d1020e8;border:1px solid #2a3150;border-radius:10px;padding:8px 10px;font:12px/1.5 ui-monospace,monospace;color:#cfd6ee;pointer-events:none;display:none;z-index:7;min-width:190px}
 #res.show{display:block}#res .r{display:flex;justify-content:space-between;gap:12px}#res .me{color:#ffd600;font-weight:900}#res h4{margin:0 0 3px;color:#0df;font-size:13px}
 .amb{grid-column:1/-1;display:grid;grid-template-columns:70px 1fr;gap:6px 10px;align-items:center;font-size:13px;color:#c8cde0}
@@ -192,7 +192,8 @@ body.race #nit,body.race #posw{display:flex}#posw{display:none}
   <div class="scr" id="s_cars"><h3>ESCOLHA O CARRO</h3><div class="list" id="l_car"></div>
     <div class="amb"><span>HORA</span><div class="seg" id="g_hr"><button data-v="0">Do mapa</button><button data-v="1">Dia</button><button data-v="2">Tarde</button><button data-v="3">Noite</button></div>
     <span>CLIMA</span><div class="seg" id="g_wx"><button data-v="0">Seco</button><button data-v="1">Chuva</button><button data-v="2">Neblina</button></div>
-    <span class="aiw">RIVAIS</span><div class="seg aiw" id="g_aic"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+    <span class="aiw air">RIVAIS</span><div class="seg aiw air" id="g_aic"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+    <span class="aiw aid">RIVAIS</span><div class="seg aiw aid" id="g_aid"><button data-v="0">Sozinho</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
     <span class="aiw">N&Iacute;VEL</span><div class="seg aiw" id="g_ail"><button data-v="0">F&aacute;cil</button><button data-v="1">Normal</button><button data-v="2">Dif&iacute;cil</button></div></div>
     <button class="mb big go" id="race">CORRER!<small id="raced"></small></button></div>
   <div class="scr" id="s_gar"><h3>GARAGEM</h3><div class="list" id="l_gar"></div>
@@ -304,8 +305,9 @@ function hud(m){
   setStat('spd',String(m.sp));
   setStat('lap',m.st===2||m.st===1||m.st===3?m.lap+'/'+m.laps:'-');
   // modo Corrida (Parte 9): posicao e nitro
-  const race=m.ps>0;document.body.classList.toggle('race',race);
-  if(race){setStat('pos',m.ps+'/'+m.pn);const n=$('nit');n.firstChild.style.width=(m.nt|0)+'%';n.classList.toggle('full',m.nt>=100);}
+  const riv=m.ps>0,nit=riv&&m.nt>=0;document.body.classList.toggle('rivals',riv);document.body.classList.toggle('nitro',nit);
+  if(riv)setStat('pos',m.ps+'/'+m.pn);
+  if(nit){const n=$('nit');n.firstChild.style.width=(m.nt|0)+'%';n.classList.toggle('full',m.nt>=100);}
   if(m.st!==4&&m.st!==lastState)$('res').classList.remove('show');
   WPS.spd=m.sp;WPS.drift=m.dr?(S.steer<0?1:-1):0;
   music.game(m);music.state(m.st,trackMusic());
@@ -334,13 +336,13 @@ function breakdown(m){
 }
 // ordem de chegada do modo Corrida
 function result(m){
-  const fmt=ms=>{if(!ms)return 'correndo';const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0');};
-  $('res').innerHTML='<h4>CHEGADA</h4>'+m.e.map((e,i)=>'<div class="r'+(e[0]?' me':'')+'"><span>'+(i+1)+'º '+(e[0]?'VOCÊ':e[1])+'</span><span>'+fmt(e[2])+'</span></div>').join('');
+  const fmt=m.k===1?(p=>p+' pts'):(ms=>{if(!ms)return 'correndo';const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0');});
+  $('res').innerHTML='<h4>'+(m.k===1?'PONTOS DO DRIFT':'CHEGADA')+'</h4>'+m.e.map((e,i)=>'<div class="r'+(e[0]?' me':'')+'"><span>'+(i+1)+'º '+(e[0]?'VOCÊ':e[1])+'</span><span>'+fmt(e[2])+'</span></div>').join('');
   $('res').classList.add('show');
 }
-let G={as:1,ph:1,sl:0,mu:1,hr:0,wx:0,cm:0,ail:1,aic:5};
-function gameCfg(m){const ai=m.ai||[1,5];G={as:m.as,ph:m.ph,sl:m.sl|0,mu:m.mu===undefined?1:m.mu,hr:m.hr|0,wx:m.wx|0,cm:m.cm|0,ail:ai[0],aic:ai[1]};syncGame();}
-function syncGame(){[['g_as','as'],['g_ph','ph'],['g_sl','sl'],['g_mu','mu'],['g_hr','hr'],['g_wx','wx'],['g_cm','cm'],['g_ail','ail'],['g_aic','aic']].forEach(([id,k])=>
+let G={as:1,ph:1,sl:0,mu:1,hr:0,wx:0,cm:0,ail:1,aic:5,aid:3};
+function gameCfg(m){const ai=m.ai||[1,5,3];G={as:m.as,ph:m.ph,sl:m.sl|0,mu:m.mu===undefined?1:m.mu,hr:m.hr|0,wx:m.wx|0,cm:m.cm|0,ail:ai[0],aic:ai[1],aid:ai[2]===undefined?3:ai[2]};syncGame();}
+function syncGame(){[['g_as','as'],['g_ph','ph'],['g_sl','sl'],['g_mu','mu'],['g_hr','hr'],['g_wx','wx'],['g_cm','cm'],['g_ail','ail'],['g_aic','aic'],['g_aid','aid']].forEach(([id,k])=>
   $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v==String(G[k]))));}
 [['g_as','assist','as'],['g_ph','phys','ph'],['g_sl','scan','sl'],['g_mu','mus','mu'],['g_cm','cam','cm']].forEach(([id,cmd,k])=>
   $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;G[k]=+b.dataset.v;syncGame();send(cmd+','+b.dataset.v);}));
@@ -348,8 +350,8 @@ function syncGame(){[['g_as','as'],['g_ph','ph'],['g_sl','sl'],['g_mu','mu'],['g
 ['g_hr','g_wx'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);
   G[id==='g_hr'?'hr':'wx']=+b.dataset.v;syncGame();send('amb,'+G.hr+','+G.wx);}));
 // rivais do modo Corrida (Parte 9): nivel e quantos
-['g_ail','g_aic'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);
-  G[id==='g_ail'?'ail':'aic']=+b.dataset.v;syncGame();send('ai,'+G.ail+','+G.aic);}));
+['g_ail','g_aic','g_aid'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);
+  G[id.slice(2)]=+b.dataset.v;syncGame();send('ai,'+G.ail+','+G.aic+','+G.aid);}));
 // nitro: queima enquanto segura
 (()=>{const b=$('nit');const set=v=>{if(v===!!S.nit)return;S.nit=v?1:0;b.classList.toggle('on',v);if(v)vib(30);push();};
   b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId);}catch(_){};set(true);});
@@ -643,14 +645,19 @@ function item(list,i,title,sub,on,cb){const b=document.createElement('button');b
   b.innerHTML=title+'<small>'+sub+'</small>';b.onclick=()=>{blip(880);cb(i);};list.appendChild(b);}
 function renderLists(){
   const md=$('l_md'),tr=$('l_tr'),car=$('l_car');md.innerHTML=tr.innerHTML=car.innerHTML='';
-  CAT.md.forEach((m,i)=>item(md,i,m[1],m[2]+' voltas'+(m[3]?' · contra rivais':''),i===SEL[1],i=>{SEL[1]=i;renderLists();menu.open('maps');}));
-  CAT.tr.forEach((t,i)=>item(tr,i,t[1],t[2]+(t[4]!==undefined&&CAT.md[SEL[1]]&&CAT.md[SEL[1]][0]==='solo'?' · '+starsH(t[4]):''),i===SEL[0],i=>{SEL[0]=i;renderLists();menu.open('cars');}));
+  CAT.md.forEach((m,i)=>item(md,i,m[1],m[2]+' voltas · '+(m[3]?'ganha quem chegar primeiro':'ganha quem fizer mais pontos · só curvas'),i===SEL[1],i=>{
+    SEL[1]=i;const ok=mapsOf(i);if(ok.indexOf(SEL[0])<0)SEL[0]=ok[0];renderLists();menu.open('maps');}));
+  const mode=CAT.md[SEL[1]]||[],drift=!mode[3];
+  mapsOf(SEL[1]).forEach(i=>{const t=CAT.tr[i];if(!t)return;item(tr,i,t[1],t[2]+(t[4]!==undefined&&drift?' · '+starsH(t[4]):''),i===SEL[0],i=>{SEL[0]=i;renderLists();menu.open('cars');});});
   CAT.car.forEach((c,i)=>item(car,i,carTitle(c),carSub(c),i===SEL[2],i=>{SEL[2]=i;renderLists();}));
   const nm=(a,i,k)=>a[i]?a[i][k]:'-';
-  document.querySelectorAll('#s_cars .aiw').forEach(e=>e.style.display=CAT.md[SEL[1]]&&CAT.md[SEL[1]][3]?'':'none');
+  document.querySelectorAll('#s_cars .air').forEach(e=>e.style.display=drift?'none':'');
+  document.querySelectorAll('#s_cars .aid').forEach(e=>e.style.display=drift?'':'none');
   $('raced').textContent=nm(CAT.md,SEL[1],1)+' · '+nm(CAT.tr,SEL[0],1)+' · '+nm(CAT.car,SEL[2],1);
   $('quickd').textContent=nm(CAT.md,CAT.sel[1],1)+' · '+nm(CAT.tr,CAT.sel[0],1)+' · '+nm(CAT.car,CAT.sel[2],1);
 }
+// mapas do modo (o Drift tem os de curvas, a Corrida os de reta)
+const mapsOf=m=>{const md=CAT.md[m];return md&&md[4]?md[4]:CAT.tr.map((_,i)=>i);};
 const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 const starsH=n=>'<b style="color:#ffd600">'+'★'.repeat(n)+'</b><span style="opacity:.45">'+'☆'.repeat(3-n)+'</span>';
 function trackMusic(){const t=CAT.tr[CAT.sel[0]];return t&&t[3]?t[3]:'';}

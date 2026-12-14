@@ -1,5 +1,6 @@
 // DriftKing - tracks, themes and modes (see content.h).
 #include "content.h"
+#include <string.h>
 
 const Theme THEMES[] = {
   {
@@ -302,10 +303,37 @@ const TrackDef TRACKS[] = {
 };
 const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 
+// Two ways to play:
+// - Drift: the maps made only of curves; whoever scores more wins. Alone, the
+//   ghost of the best run drives along and the map gives stars; with rivals
+//   (1 to 5), they drift too and are judged by the same points.
+// - Corrida: the maps with straights (room for the nitro); whoever crosses the
+//   line first wins.
+// Monte Kiri is in both: the touge is a drift road and a race road.
 const ModeDef MODES[] = {
-  {"da", "Drift Attack", 3, true, RANK_SCORE, false, false, 0},
-  {"solo", "Drift Solo", 2, true, RANK_SCORE, true, true, 0},
-  {"trem", "Trem de Drift", 3, true, RANK_SCORE, false, false, 5, false},
-  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true},
+  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri"},
+  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri"},
 };
 const int NUM_MODES = sizeof(MODES) / sizeof(MODES[0]);
+
+bool modeHasTrack(int mode, int track) {
+  if (mode < 0 || mode >= NUM_MODES || track < 0 || track >= NUM_TRACKS) return false;
+  const char* m = MODES[mode].maps;
+  if (!m) return true;
+  const char* id = TRACKS[track].id;
+  size_t l = strlen(id);
+  for (const char* p = m; *p;) {
+    while (*p == ' ') p++;
+    const char* e = p;
+    while (*e && *e != ' ') e++;
+    if ((size_t)(e - p) == l && strncmp(p, id, l) == 0) return true;
+    p = e;
+  }
+  return false;
+}
+
+int firstTrackOf(int mode) {
+  for (int t = 0; t < NUM_TRACKS; t++)
+    if (modeHasTrack(mode, t)) return t;
+  return 0;
+}

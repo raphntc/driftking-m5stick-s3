@@ -19,10 +19,9 @@ CATALOG = {"t": "l", "tr": [["sol", "Por do Sol", "Entardecer", "horizonteroxo",
                             ["porto", "Porto Brasa", "Porto ao anoitecer", "conteiner808", 3],
                             ["neon", "Grade Neon", "Grade Neon", "horizonteroxo", 1],
                             ["zigue", "Zigue-Zague", "Tarde na serra", "valetaturbo", 0],
-                            ["kiri", "Monte Kiri", "Noite no Monte Kiri", "descidadekiri", 0],
+                            ["kiri", "Monte Kiri", "Noite no Monte Kiri", "descidadekiri", 3],
                             ["garagem", "Garagem Espiral", "Garagem a noite", "neonnachuva", 0]],
-           "md": [["da", "Drift Attack", 3, 0], ["solo", "Drift Solo", 2, 0], ["trem", "Trem de Drift", 3, 0],
-                  ["corrida", "Corrida", 3, 1]],
+           "md": [["da", "Drift", 3, 0, [1, 3, 5, 6]], ["corrida", "Corrida", 3, 1, [0, 2, 4, 5]]],
            "car": [["proto", "Prototipo DK", "C", "ff680a", "0ad2ff", 0, [10, 10, 10, 10, 10, 10]],
                    ["pardal", "Pardal R", "D", "ece4e4", "1a1a20", 1, [8, 9, 11, 11, 10, 9]],
                    ["lince", "Lince S", "D", "d61c28", "f5f5f5", 0, [9, 9, 10, 10, 11, 10]],
@@ -60,7 +59,7 @@ log = open(sys.argv[2], 'w')
 WS_PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 8081
 
 
-RACE = {"on": False, "ai": [1, 5]}
+RACE = {"on": False, "ai": [1, 5, 3]}
 RESULT = {"t": "r", "e": [[0, "Raijin", 101230], [1, "Proto", 103400], [0, "Lince", 104010], [0, "Orca", 0],
                           [0, "Kumo", 0], [0, "Bisao", 0]]}
 
@@ -121,7 +120,7 @@ async def handler(ws):
                 if m == 'start' and RACE["on"]:
                     await ws.send(json.dumps(RESULT))
                 if m.startswith('ai,'):
-                    RACE["ai"] = [int(x) for x in m.split(',')[1:3]]
+                    RACE["ai"] = [int(x) for x in m.split(',')[1:4]]
                     await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8, "sl": 0, "mu": 1, "hr": 0, "wx": 0,
                                               "cm": 0, "ai": RACE["ai"]}))
                 if m == 'ptr':

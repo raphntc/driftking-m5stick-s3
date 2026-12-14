@@ -198,12 +198,15 @@ struct Racer {
   float finish = 0;      // race time at the line (0 = running)
   float nitro = 0;       // 0..1
   float boostT = 0;      // nitro burning (s)
+  // drift with rivals: the AI's points, judged like the player's
+  float pts = 0, pend = 0, mult = 1, step = 0, calm = 0;
+  float sidePx = 0, maxDeg = 0, maxKmh = 0; int8_t side = 0; uint8_t trans = 0;
 };
 
-// ghost run (M7): one pose every 100 ms, played back with interpolation
+// ghost run (M7): one pose every 150 ms, played back with interpolation
 struct GhostSample { int16_t x, z; int16_t head; };  // head in 1/4000 rad
-static const int GHOST_MAX = 1600;                    // 160 s
-static const float GHOST_DT = 0.1f;
+static const int GHOST_MAX = 1600;                    // 240 s (3 laps of drift)
+static const float GHOST_DT = 0.15f;
 
 class Game {
  public:
@@ -301,14 +304,22 @@ class Game {
   int botCount() const { return nbots; }
   const Car& bot(int i) const { return bots[i]; }
   int carHits() const { return hits; }       // car-to-car contacts since the start
-  // race mode (M8): opponents' level (0 easy, 1 normal, 2 hard) and number (3..5)
-  void setRivals(int level, int count) {
+  // opponents' level (0 easy, 1 normal, 2 hard) and number: 3..5 in the
+  // race (M8), 0..5 in the drift (0 = alone, with the ghost and the stars)
+  void setRivals(int level, int count, int driftCount = -1) {
     aiLevel = (uint8_t)(level < 0 ? 0 : (level > 2 ? 2 : level));
     aiCount = (uint8_t)(count < 3 ? 3 : (count > MAX_BOTS ? MAX_BOTS : count));
+    if (driftCount >= 0) driftRivals = (uint8_t)(driftCount > MAX_BOTS ? MAX_BOTS : driftCount);
   }
   int rivalLevel() const { return aiLevel; }
   int rivalCount() const { return aiCount; }
+  int driftRivalCount() const { return driftRivals; }
   bool raceMode() const { return modeDef->race; }
+  // drift alone: the ghost of the best run and the map's stars
+  bool solo() const { return !modeDef->race && driftRivals == 0; }
+  bool ghostRun() const { return modeDef->ghost && solo(); }
+  bool rivals() const { return nbots > 0; }   // a place to show (race or drift with rivals)
+  uint32_t racerPoints(int idx) const;        // drift: points of the player (0) or a rival
   int place() const;                          // 1 = leading (player)
   int racers() const { return nbots + 1; }
   float nitro() const { return rac[0].nitro; }
@@ -343,12 +354,13 @@ class Game {
   int nbots = 0, hits = 0;
   AiDriver ai[MAX_BOTS];
   Racer rac[1 + MAX_BOTS];
-  uint8_t aiLevel = 1, aiCount = 5;
+  uint8_t aiLevel = 1, aiCount = 5, driftRivals = 3;
   int playerPlace = 0, respawns = 0;
   void aiDrive(int k, Input& out, float dt);
   void steerTo(const Car& c, float want, float slipWant, Input& out);
   void racerLaps(int idx, const Car& c, int prevSeg);
   float progressOf(int idx) const;
+  void botScoring(int k, float dt);
   void burnNitro(int idx, Car& c, const Input& in, float dt);
   bool paintSet = false;
   void physics(Car& c, const Input& in, float dt, bool player);

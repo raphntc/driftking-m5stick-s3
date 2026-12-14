@@ -293,6 +293,15 @@ entregue em 2 metades (a e b) se ficar comprida.
   rodar, e os níveis em 144 / 136 / 131 s (5,4% e 4,1% de diferença). De
   quebra, corrigido um erro antigo: na contagem regressiva o freio virava ré
   e os carros recuavam; agora todos esperam parados. Falta jogar no aparelho.
+- **Dois modos** (pedido depois da Parte 9): **Drift**, só nos mapas de
+  curvas (Orla, Grade Neon, Garagem Espiral e Monte Kiri), ganha quem fizer
+  mais pontos: sozinho com fantasma e estrelas, ou com 1 a 5 rivais que
+  derrapam e pontuam pela mesma conta (o Drift Attack, o Drift Solo e o Trem
+  de Drift viraram este modo). **Corrida**, nos mapas com retas (Pôr do Sol,
+  Porto Brasa, Zigue‑Zague e Monte Kiri), ganha quem chegar primeiro. Cada
+  modo tem a sua lista de mapas (`ModeDef.maps`). No simulador, 24 provas de
+  drift com 1 a 5 rivais: o piloto automático ganhou 11 e ficou em último 6,
+  e os rivais fazem 11,8 / 15,7 / 22,0 mil pontos por nível.
 
 ### Parte 10 · Carreira v1 → v0.11
 - **Objetivo:** o coração do jogo: vencer o rival = ganhar o carro dele.
