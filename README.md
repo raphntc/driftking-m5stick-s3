@@ -350,7 +350,7 @@ Os recordes ficam salvos por mapa e por modo.
 
 ## Roadmap
 
-A **ordem de execução em 15 partes** está em **[docs/PLANO.md](docs/PLANO.md)**.
+A **ordem de execução em 16 partes** está em **[docs/PLANO.md](docs/PLANO.md)**.
 O plano completo está em **[docs/ROADMAP.md](docs/ROADMAP.md)**, e o plano de
 mecânicas de jogo (física, pontuação, tandem, IA, desafios), baseado em pesquisa
 de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)**. O modo carreira está em

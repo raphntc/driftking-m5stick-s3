@@ -156,7 +156,7 @@ um controle, então não trapaceiam.
 
 ## Ordem de execução
 
-A ordem oficial, juntando todos os planos em **15 partes** com versão,
+A ordem oficial, juntando todos os planos em **16 partes** com versão,
 critério de pronto e dependências, está em **[PLANO.md](PLANO.md)**.
 
 ## Riscos e limites conhecidos

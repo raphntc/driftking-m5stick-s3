@@ -1,6 +1,6 @@
 # DRIFT KING — Plano de execução em partes
 
-Este arquivo junta **todos os planos** em uma fila única de **15 partes**,
+Este arquivo junta **todos os planos** em uma fila única de **16 partes**,
 para fazer um pedaço de cada vez. Cada parte:
 
 - é **pequena o bastante** para uma rodada de trabalho;
@@ -39,6 +39,8 @@ flowchart LR
     P14[14 Som e acabamento] --> P15[15 Extras]
   end
   A --> B --> C --> D
+  B -.-> P16[16 Vitrine do projeto]
+  P16 -.-> D
 ```
 
 | Parte | Nome | Resultado para o jogador | Versão | Tamanho |
@@ -58,6 +60,7 @@ flowchart LR
 | 13 | A Coroa | rivais 6 a 1, mapas do Interior | **v1.0** | G |
 | 14 | Som e acabamento | motor, replay, HUD animado | v1.1 | M |
 | 15 | Extras | layouts, temas, pista do dia, sua rua, 2 jogadores | v1.x | — |
+| 16 | Vitrine do projeto | README completo com banners, trailer e galerias (refeito a cada versão) | — | M |
 
 **Tamanho:** P = pequeno, M = médio, G = grande. Uma parte G pode ser
 entregue em 2 metades (a e b) se ficar comprida.
@@ -342,6 +345,43 @@ entregue em 2 metades (a e b) se ficar comprida.
 - Gouraud no carro, texturas e sujeira (G12).
 - Mini editor de faixas de música + créditos da comunidade (S8).
 
+### Parte 16 · Vitrine do projeto (README completo)
+- **Objetivo:** quem abre o repositório entende o jogo em 10 segundos e quer
+  jogar: um README bonito, com banners, trailer e galerias.
+- **Quando:** pode ser feita a qualquer momento (a partir da Parte 8 já há
+  conteúdo de sobra); depois, o material é **regenerado a cada versão** por
+  script, sem trabalho manual.
+- **Itens:**
+  - **banners** gerados pelo próprio renderizador (`tools/banner/`): o
+    principal (animado em GIF/WebP, com fumaça e luzes piscando), um por
+    **mapa** (céu, cenário e o nome no estilo do jogo) e um da **garagem**
+    com os carros lado a lado;
+  - **trailer** curto (30 a 45 s, MP4 + GIF leve para o README) montado pelo
+    simulador: o piloto automático corre, uma "direção" escolhe as câmeras
+    (atrás, para‑choque, de cima, câmera de TV na beira da pista), cortes no
+    ritmo de uma faixa da trilha, letreiros ("12 CARROS", "7 MAPAS", "CONTROLE
+    PELO CELULAR") e o logo no fim; quadros salvos pelo `sim` e unidos com
+    `ffmpeg`;
+  - **GIFs curtos** de cada mecânica: drift com combo subindo, zona de drift
+    com estrelas, clipping, valeta e medalha do Monte Kiri, chuva à noite,
+    faróis escamoteáveis levantando, Trem de Drift com batida;
+  - **vídeo do controle** no celular (Playwright grava a tela): menu, garagem
+    trocando a pintura, volante e pedais, vibração nos eventos;
+  - **foto/montagem do aparelho**: M5Stick ao lado do celular (foto real
+    sua, quando houver; até lá, uma montagem com as capturas);
+  - **README reorganizado**: banner animado no topo, trailer logo abaixo,
+    selos (CI, versão, licença), "em 3 passos" para jogar, galeria de mapas e
+    de carros (tabela com miniatura, classe e arquétipo), "como jogar" com os
+    GIFs das mecânicas, controles, tecnologia (diagrama do renderizador e da
+    física), estrutura, desenvolvimento, roadmap e créditos;
+  - **versão em inglês** (`README.en.md`) com as mesmas imagens;
+  - `tools/showcase/make_all.sh` gera tudo, e o CI confere se o README aponta
+    só para arquivos que existem; os vídeos ficam leves (GIFs ≤ 3 MB, trailer
+    como MP4 anexado ao lançamento no GitHub).
+- **Pronto quando:** você abre o README no celular e no PC, o trailer e os
+  banners carregam rápido, e aprova a página.
+- **Depende de:** 8 (refazer depois de 13 e 14).
+
 ---
 
 ## Atalhos (se quiser algo divertido antes)
@@ -354,6 +394,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 | ouvir a música reagindo ao drift já | S1 + S2 | nenhum: usa os eventos que o jogo já manda (mult, bank, wipe, crash) |
 | um mapa novo rápido | Grade Neon | Parte 3 |
 | o modo atração com TOP 10 | Ct6 | nenhum |
+| um README de vitrine já | Parte 16 | nenhum: tudo sai do simulador |
 
 ---
 
@@ -374,6 +415,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [ ] Parte 13 · A Coroa (v1.0)
 - [ ] Parte 14 · Som e acabamento
 - [ ] Parte 15 · Extras
+- [ ] Parte 16 · Vitrine do projeto (README completo, banners e trailer)
 
 **Próximo passo:** Parte 1 (precisa do M5Stick) e, em paralelo, Parte 2 (dá
 para fazer quase toda no simulador e no Playwright).
