@@ -430,8 +430,12 @@ void Game::drawWorld3D(Canvas& g) {
       if (track.gutter && !gut) cc = fogCol(th.asphB, z);
       quad(i, j, sd * (hi - 1), sd * (hj - 1), sd * ci1, sd * cj1, gut ? -0.6f : 0, cc);
     }
-    quad(i, j, hi, hj, -hi, -hj, 0, fogCol(((i >> 1) & 1) ? ASPH_A : ASPH_B, z));
-    if ((i & 3) < 2) quad(i, j, 0.7f, 0.7f, -0.7f, -0.7f, 0, fogCol(LINE_C, z));  // dashed centre line
+    if (track.surf[i]) {  // dirt stretch (F7): brown, no painted line
+      quad(i, j, hi, hj, -hi, -hj, 0, fogCol(((i >> 1) & 1) ? dirtA : dirtB, z));
+    } else {
+      quad(i, j, hi, hj, -hi, -hj, 0, fogCol(((i >> 1) & 1) ? ASPH_A : ASPH_B, z));
+    }
+    if ((i & 3) < 2 && !track.surf[i]) quad(i, j, 0.7f, 0.7f, -0.7f, -0.7f, 0, fogCol(LINE_C, z));  // dashed centre line
     float h = hi;
     if (i == 0) {  // checkered start/finish line
       const int cells = 8;
@@ -766,6 +770,20 @@ void Game::drawWorld3D(Canvas& g) {
       int y = (int)((h >> 10) % 1000 + time * sp) % (scrH + 20) - 10;
       int len = 5 + (h >> 20) % 5;
       lineDither(g, x, y, x - (int)(len * slant * 2), y + len, rc, 0.55f);
+    }
+  }
+  // ---- snow (M6): slow flakes drifting sideways, pushed back by the speed
+  if (weatherSel == 3) {
+    float push = clampf(car.speed / 300.0f, 0.0f, 0.8f);
+    uint16_t sc = night ? RGB(170, 175, 195) : RGB(245, 248, 255);
+    for (int k = 0; k < 40; k++) {
+      uint32_t h = hash32(k * 2654435761u + 7);
+      float sp = 22 + (h >> 24) % 26;
+      float sw = sinf(time * (1.0f + (h & 7) * 0.2f) + k) * 6;
+      int x = (int)((h % 997) * scrW / 997 + sw + scrW * 4) % scrW;
+      int y = (int)((h >> 10) % 1000 + time * sp * (1 + push * 3)) % (scrH + 4) - 2;
+      int s = (h >> 20) & 1;
+      g.fillRect(x, y, 1 + s, 1 + s, sc);
     }
   }
   dkProf.mark(PF_FX);

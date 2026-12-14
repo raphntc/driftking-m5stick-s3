@@ -112,7 +112,7 @@ canvas.px{image-rendering:pixelated;display:block}
 #nit i{position:absolute;left:0;bottom:0;top:0;width:0;background:#0df5;pointer-events:none}#nit span{position:relative}
 #nit.full{animation:nitp .5s infinite alternate}#nit.on{background:#fff;color:#023}
 @keyframes nitp{from{box-shadow:0 0 0 #0df}to{box-shadow:0 0 14px #0df}}
-body.nitro #nit,body.rivals #posw{display:flex}#posw{display:none}
+body.nitro #nit,body.rivals #posw,body.duel #duw{display:flex}#posw,#duw{display:none}
 #res{position:fixed;left:10px;top:54px;background:#0d1020e8;border:1px solid #2a3150;border-radius:10px;padding:8px 10px;font:12px/1.5 ui-monospace,monospace;color:#cfd6ee;pointer-events:none;display:none;z-index:7;min-width:190px}
 #res.show{display:block}#res .r{display:flex;justify-content:space-between;gap:12px}#res .me{color:#ffd600;font-weight:900}#res h4{margin:0 0 3px;color:#0df;font-size:13px}
 body.mopen #res{display:none}
@@ -161,6 +161,7 @@ body.mopen #res{display:none}
     <div class="stat"><small>KM/H</small><span id="spd">0</span></div>
     <div class="stat"><small>VOLTA</small><span id="lap">-</span></div>
     <div class="stat" id="posw"><small>POS</small><span id="pos">-</span></div>
+    <div class="stat" id="duw"><small id="dul">DUELO</small><span id="duv">-</span></div>
     <div class="sp"></div>
     <div id="ping">--ms</div>
     <button class="top" id="tilt">TOQUE</button>
@@ -205,7 +206,7 @@ body.mopen #res{display:none}
   <div class="scr" id="s_maps"><h3>ESCOLHA O MAPA</h3><div class="list" id="l_tr"></div></div>
   <div class="scr" id="s_cars"><h3>ESCOLHA O CARRO</h3><div class="list" id="l_car"></div>
     <div class="amb"><span>HORA</span><div class="seg" id="g_hr"><button data-v="0">Do mapa</button><button data-v="1">Dia</button><button data-v="2">Tarde</button><button data-v="3">Noite</button></div>
-    <span>CLIMA</span><div class="seg" id="g_wx"><button data-v="0">Seco</button><button data-v="1">Chuva</button><button data-v="2">Neblina</button></div>
+    <span>CLIMA</span><div class="seg" id="g_wx"><button data-v="0">Seco</button><button data-v="1">Chuva</button><button data-v="2">Neblina</button><button data-v="3">Neve</button></div>
     <span class="aiw air">RIVAIS</span><div class="seg aiw air" id="g_aic"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
     <span class="aiw aid">RIVAIS</span><div class="seg aiw aid" id="g_aid"><button data-v="0">Sozinho</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
     <span class="aiw">N&Iacute;VEL</span><div class="seg aiw" id="g_ail"><button data-v="0">F&aacute;cil</button><button data-v="1">Normal</button><button data-v="2">Dif&iacute;cil</button></div></div>
@@ -289,7 +290,7 @@ function connect(){
   ws.onclose=()=>{$('dot').classList.remove('on');setPing(-1);showOverlay('Reconectando...','Verifique se o celular continua no Wi-Fi do DriftKing. A corrida fica pausada.');setTimeout(connect,800);};
   ws.onerror=()=>{try{ws.close();}catch(e){}};
   ws.onmessage=e=>{if(typeof e.data!=='string')return;let m;try{m=JSON.parse(e.data);}catch(_){return;}
-    if(m.t==='s'){lastTel=m;hud(m);}else if(m.t==='l')catalog(m);else if(m.t==='t')topTable(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);else if(m.t==='r')result(m);else if(m.t==='mm')gauges.map(m);else if(m.t==='k')career.data(m);else if(m.t==='ko')career.outcome(m);else if(m.t==='kb')career.battle(m);};
+    if(m.t==='s'){lastTel=m;hud(m);}else if(m.t==='l')catalog(m);else if(m.t==='t')topTable(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);else if(m.t==='r')result(m);else if(m.t==='du')duelRes(m);else if(m.t==='mm')gauges.map(m);else if(m.t==='k')career.data(m);else if(m.t==='ko')career.outcome(m);else if(m.t==='kb')career.battle(m);};
 }
 function showOverlay(t,p){$('ovt').textContent=t;$('ovp').textContent=p;$('overlay').classList.add('show');}
 const open=()=>ws&&ws.readyState===1;
@@ -327,6 +328,11 @@ function hud(m){
   const riv=m.ps>0,nit=riv&&m.nt>=0;document.body.classList.toggle('rivals',riv);document.body.classList.toggle('nitro',nit);
   if(riv)setStat('pos',m.ps+'/'+m.pn);
   if(nit){const n=$('nit');n.firstChild.style.width=(m.nt|0)+'%';n.classList.toggle('full',m.nt>=100);}
+  // duelo (Parte 11): quem lidera e a distancia / proximidade
+  const du=m.du|0;document.body.classList.toggle('duel',du>0);
+  if(du){$('dul').textContent=(m.dl?'LÍDER':'PERSEGUIDOR')+' · B'+m.hn;
+    if(du===1)setStat('duv',m.dl?(m.gs/10).toFixed(1)+'S':m.px+'%');
+    else{const g=(m.dl?m.gs:-m.gs)/10;setStat('duv',(g>=0?'+':'')+g.toFixed(1)+'S');}}
   if(m.st!==4&&m.st!==lastState)$('res').classList.remove('show');
   gauges.draw(m);
   WPS.spd=m.sp;WPS.drift=m.dr?(S.steer<0?1:-1):0;
@@ -393,6 +399,15 @@ function breakdown(m){
   const b=$('bkd');b.style.opacity=1;clearTimeout(breakdown.h);breakdown.h=setTimeout(()=>b.style.opacity=0,3200);
 }
 // ordem de chegada do modo Corrida
+// duelo: as baterias (depois de cada uma e no fim)
+function duelRes(m){const T=m.k===1,f=v=>T?(v/10).toFixed(0):((v>=0?'+':'')+(v/10).toFixed(1)+' s');
+  let h='<h4>'+(m.w?(m.w===1?'VOCÊ VENCEU O DUELO':'DERROTA'):(T?'TANDEM':'TOUGE'))+'</h4>';
+  m.h.forEach((x,i)=>{h+='<div class="r'+(x[0]>=x[1]?' me':'')+'"><span>B'+(i+1)+' '+(x[2]?'líder':'perseg.')+'</span><span>'+(T?f(x[0])+' × '+f(x[1]):f(x[0])+(x[7]===1?' passou!':x[7]===2?' passado':''))+'</span></div>';
+    if(T&&i===m.h.length-1)h+='<div class="r"><span>'+(x[2]?'linha '+x[3]+' · ângulo '+x[4]+' · estilo '+x[5]:'proximidade '+x[6]+' · ângulo '+x[4])+'</span></div>';});
+  if(m.om&&!m.w&&m.h.length===2)h+='<div class="r me"><span>EMPATE: MAIS UMA!</span></div>';
+  if(m.w)h+='<div class="r"><span>total</span><span>'+(T?f(m.ty)+' × '+f(m.th):f(m.ty))+'</span></div>';
+  $('res').innerHTML=h;$('res').classList.add('show');
+  if(m.w)vib(m.w===1?[60,40,60,40,200]:400);}
 function result(m){
   const fmt=m.k===1?(p=>p+' pts'):(ms=>{if(!ms)return 'correndo';const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0');});
   $('res').innerHTML='<h4>'+(m.k===1?'PONTOS DO DRIFT':'CHEGADA')+'</h4>'+m.e.map((e,i)=>'<div class="r'+(e[0]?' me':'')+'"><span>'+(i+1)+'º '+(e[0]?'VOCÊ':e[1])+'</span><span>'+fmt(e[2])+'</span></div>').join('');
@@ -704,13 +719,16 @@ function item(list,i,title,sub,on,cb){const b=document.createElement('button');b
   b.innerHTML=title+'<small>'+sub+'</small>';b.onclick=()=>{blip(880);cb(i);};list.appendChild(b);}
 function renderLists(){
   const md=$('l_md'),tr=$('l_tr'),car=$('l_car');md.innerHTML=tr.innerHTML=car.innerHTML='';
-  CAT.md.forEach((m,i)=>item(md,i,m[1],m[2]+' voltas · '+(m[3]?'ganha quem chegar primeiro':'ganha quem fizer mais pontos · só curvas'),i===SEL[1],i=>{
+  const DESC=m=>m[5]===1?'1 rival · 2 baterias, líder e perseguidor · nota do juiz e proximidade':m[5]===2?'1 rival · descida, gato e rato · ganha quem abrir distância':
+    m[2]+' voltas · '+(m[3]?'ganha quem chegar primeiro':'ganha quem fizer mais pontos · só curvas');
+  CAT.md.forEach((m,i)=>item(md,i,m[1],DESC(m),i===SEL[1],i=>{
     SEL[1]=i;const ok=mapsOf(i);if(ok.indexOf(SEL[0])<0)SEL[0]=ok[0];renderLists();menu.open('maps');}));
-  const mode=CAT.md[SEL[1]]||[],drift=!mode[3];
+  const mode=CAT.md[SEL[1]]||[],drift=!mode[3]&&!mode[5];
   mapsOf(SEL[1]).forEach(i=>{const t=CAT.tr[i];if(!t)return;item(tr,i,t[1],t[2]+(t[4]!==undefined&&drift?' · '+starsH(t[4]):''),i===SEL[0],i=>{SEL[0]=i;renderLists();menu.open('cars');});});
   CAT.car.forEach((c,i)=>item(car,i,carTitle(c),carSub(c),i===SEL[2],i=>{SEL[2]=i;renderLists();}));
   const nm=(a,i,k)=>a[i]?a[i][k]:'-';
-  document.querySelectorAll('#s_cars .air').forEach(e=>e.style.display=drift?'none':'');
+  const duel=mode[5]>0;
+  document.querySelectorAll('#s_cars .air').forEach(e=>e.style.display=mode[3]&&!duel?'':'none');
   document.querySelectorAll('#s_cars .aid').forEach(e=>e.style.display=drift?'':'none');
   $('raced').textContent=nm(CAT.md,SEL[1],1)+' · '+nm(CAT.tr,SEL[0],1)+' · '+nm(CAT.car,SEL[2],1);
   $('quickd').textContent=nm(CAT.md,CAT.sel[1],1)+' · '+nm(CAT.tr,CAT.sel[0],1)+' · '+nm(CAT.car,CAT.sel[2],1);

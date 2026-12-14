@@ -82,6 +82,7 @@ struct TrackDef {
   const HairpinDef* hairpins;   // touge hairpins with medals (Mp3b)
   uint8_t nhairpins;
   bool gutter;                  // concrete gutter on the inside of the curves
+  uint8_t dirtFrom = 0, dirtTo = 0;  // F7: a dirt stretch, in % of the lap (none when equal)
 };
 
 // How a race is played and won.
@@ -97,6 +98,7 @@ struct ModeDef {
   uint8_t bots;                 // other cars on the track (1.2), driven by the autopilot
   bool race;                    // race against AI opponents: positions, nitro (M8)
   const char* maps;             // ids of the maps of this mode, space separated (nullptr = all)
+  uint8_t duel = 0;             // DuelKind: 1 tandem, 2 touge (one rival, two heats)
 };
 // is the map in the mode's list?
 bool modeHasTrack(int mode, int track);

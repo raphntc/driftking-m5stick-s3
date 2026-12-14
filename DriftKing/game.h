@@ -54,6 +54,7 @@ struct Track {
   float h[MAXP];              // road height (Mp3), 0 on flat maps
   float ws[MAXP];             // width scale (1 = the base widths)
   int8_t bend[MAXP];          // side the road turns to: +1 left, -1 right, 0 straight
+  uint8_t surf[MAXP];         // F7: 0 asphalt, 1 dirt
   // racing line (M8 layer 1): lateral offset from the centre (+ = left, px)
   // and target speed (px/s / 2) at each point, computed when the track is built
   int8_t lineOff[MAXP];
@@ -99,6 +100,12 @@ struct Car {
   float spinF = 0, spinR = 0;  // wheel rotation (drawing)
   float pitch = 0;       // body dive / squat (drawing)
   bool boost = false;    // nitro burning: more power (6.1)
+  // M6: how the drift started (F4) and the clutch kick (F3)
+  float riseAgo = 9, kickT = 0, hbAgo = 9, flickAgo = 9, brakeAgo = 9, lastThr = 0;
+  int8_t steerSign = 0;
+  uint8_t initKind = 0;  // 0 plain, 1 handbrake, 2 clutch kick, 3 feint, 4 brake, 5 power over
+  bool initNew = false;  // a drift just started (the scoring reads it)
+  bool onDirt = false;   // F7: dirt under the car
   // previous rear-wheel positions for skid marks
   V2 lastRL, lastRR;
   bool skidActive = false;
@@ -113,7 +120,8 @@ enum GameState : uint8_t { ST_TITLE = 0, ST_COUNTDOWN, ST_RACE, ST_PAUSED, ST_FI
 
 // Events reported to the network layer (phone haptics / sounds).
 enum GameEvent : uint8_t {
-  EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP, EV_ZONE, EV_CLIP, EV_STAR, EV_GUTTER, EV_MEDAL
+  EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP, EV_ZONE, EV_CLIP, EV_STAR, EV_GUTTER, EV_MEDAL,
+  EV_HEAT,  // duel: a heat is over (the next one starts by itself)
 };
 
 struct NetStatus {            // filled by the main sketch, shown on screen
@@ -204,6 +212,25 @@ struct Racer {
   float sidePx = 0, maxDeg = 0, maxKmh = 0; int8_t side = 0; uint8_t trans = 0;
 };
 
+// duels (MECANICAS 6.2, MAPAS Mp3b): one rival, two heats with the roles
+// swapped, "MAIS UMA!" on a tie. Tandem is judged (line, angle and style,
+// plus proximity and imitation for the chaser); touge by the gap at the line.
+enum DuelKind : uint8_t { DUEL_OFF = 0, DUEL_TANDEM, DUEL_TOUGE };
+struct JudgeAcc {  // one car, one heat
+  float curveT = 0, curveDriftT = 0, driftT = 0, angSum = 0, kmhSum = 0;
+  float proxT = 0, proxSum = 0, matchSum = 0, calm = 0;
+  int trans = 0, faults = 0, inits = 0;
+  bool wasDrift = false;
+  int8_t side = 0;
+  bool wasOff = false, wasSpin = false;
+};
+struct DuelHeat {
+  float you = 0, him = 0;  // tandem: notes 0..100; touge: seconds (+ = good for you)
+  uint8_t youLead = 0;
+  uint8_t line = 0, ang = 0, style = 0, prox = 0;  // the player's breakdown (tandem)
+  uint8_t pass = 0;        // touge: 1 you passed him, 2 he passed you
+};
+
 // ghost run (M7): one pose every 150 ms, played back with interpolation
 struct GhostSample { int16_t x, z; int16_t head; };  // head in 1/4000 rad
 static const int GHOST_MAX = 1600;                    // 240 s (3 laps of drift)
@@ -220,7 +247,8 @@ class Game {
   int modeIndex() const { return modeIdx; }
   const TrackDef& trackInfo() const { return *trackDef; }
   // Mp5: time of day (0 = the map's own, 1 day, 2 dusk, 3 night) and
-  // weather (0 dry, 1 rain, 2 fog). Rain: grip -25%, wet road.
+  // weather (0 dry, 1 rain, 2 fog, 3 snow). Rain: grip -25%, wet road;
+  // snow (M6): grip -45%, white ground and flakes.
   void setAmbient(int tod, int weather);
   int ambientTod() const { return todSel; }
   int ambientWeather() const { return weatherSel; }
@@ -233,7 +261,7 @@ class Game {
   void setLookBack(bool on) { lookBack = on; }
   bool lookingBack() const { return lookBack; }
   const ModeDef& modeInfo() const { return *modeDef; }
-  int laps() const { return modeDef->laps; }
+  int laps() const { return duelKind ? 1 : modeDef->laps; }
   void setHighScore(uint32_t h) { hiScore = h; }
   // physics model: 1 = fisica 2.0 (dois eixos), 0 = classica
   void setPhysics(int m) { physModel = m ? 1 : 0; }
@@ -280,10 +308,10 @@ class Game {
   float countdown() const { return cdTime; }
 
   // events since last call (bitmask of 1<<GameEvent) plus last banked value
-  uint16_t takeEvents() { uint16_t e = events; events = 0; return e; }
+  uint32_t takeEvents() { uint32_t e = events; events = 0; return e; }
   uint32_t lastBank() const { return lastBanked; }
   // autopilot input for the current car (attract mode / tests)
-  Input demoInput() { Input i; autopilot(car, i); autoNitro(i); return i; }
+  Input demoInput() { Input i; autopilot(car, i); autoNitro(i); if (duelKind == DUEL_TANDEM && !duelLead && st == ST_RACE) chaseCtl(i, 1.0f); return i; }
   void autoNitro(Input& in) const;
   float carSlip() const { return car.slip; }
   // drift zones / clips: stars of the last zone (0..3, -1 failed)
@@ -308,7 +336,8 @@ class Game {
   static const int MAX_BOTS = 5;
   int botCount() const { return nbots; }
   const Car& bot(int i) const { return bots[i]; }
-  int carHits() const { return hits; }       // car-to-car contacts since the start
+  int carHits() const { return hits; }  // car-to-car contacts since the start
+  int initsCount() const { return initsSeen; }  // special drift starts this run (M6)
   // opponents' level (0 easy, 1 normal, 2 hard) and number: 3..5 in the
   // race (M8), 0..5 in the drift (0 = alone, with the ghost and the stars)
   void setRivals(int level, int count, int driftCount = -1) {
@@ -352,6 +381,21 @@ class Game {
   }
   void hideChallenge() { chOn = false; }
   bool challengeShown() const { return chOn; }
+  // duels: set before start() (career: with a lineup of one rival)
+  // (the mode sets it: the Tandem and Touge modes)
+  void setDuel(int kind) { duelKind = (uint8_t)(kind < 0 || kind > DUEL_TOUGE ? 0 : kind); }
+  int duel() const { return duelKind; }
+  bool duelYouLead() const { return duelLead; }
+  int duelHeatNo() const { return heatNo; }         // heat being run (0..)
+  int duelHeatsDone() const { return heatsDone; }
+  const DuelHeat& duelHeat(int i) const { return heats[i]; }
+  int duelWinner() const { return duelWin; }        // 0 running, 1 you, 2 him
+  bool duelOneMore() const { return oneMore; }
+  float duelGapPx() const { return gapPx; }         // leader ahead of the chaser (px)
+  float duelGapS() const { return gapS; }           // the same in seconds
+  float duelProx() const { return proxNow; }        // tandem: chaser's proximity now (0..1)
+  void duelTotals(float& you, float& him) const;
+  static const int MAX_HEATS = 4;
   bool aiBand = true;  // balance by the gap to the player (off: tests measure the levels)
   // paint of the player car (signature paint of the model by default)
   void setPaint(const CarPaint& p) { paint = p; paintSet = true; }
@@ -417,12 +461,31 @@ class Game {
   void drawTitle(Canvas& g, const NetStatus& net);
   void drawFinish(Canvas& g);
   void drawChallenge(Canvas& g);
+  // duels (duel.cpp)
+  uint8_t duelKind = 0;
+  bool duelLead = true, oneMore = false;
+  int heatNo = 0, heatsDone = 0, duelWin = 0, hits0 = 0;
+  DuelHeat heats[MAX_HEATS];
+  JudgeAcc jdg[2];
+  float heatPause = 0, passT = 0, gapPx = 0, gapS = 0, proxNow = 0;
+  void duelPlace();
+  void duelStep(float dt);
+  void duelAi(Input& bi, float dt);
+  void chaseCtl(Input& in, float skill) const;  // the chaser holds its gap behind the leader
+  void judgeStep(JudgeAcc& J, const Car& c, float dt);
+  float judgeNote(const JudgeAcc& J, uint8_t* line, uint8_t* ang, uint8_t* style) const;
+  void endHeat(int passBy);
+  void finishRace();
+  float progressPx(int idx) const;
+  void drawDuelHud(Canvas& g);
+  void drawDuelPanel(Canvas& g, bool final);
 
   GameState st = ST_TITLE;
   const TrackDef* trackDef = nullptr;
   Theme live{};                    // the map's theme with time of day and weather applied
   uint8_t todSel = 0, weatherSel = 0;
   float gripMul = 1.0f, sprayAcc = 0;
+  TCol dirtA{150, 112, 70}, dirtB{136, 100, 62};  // F7: dirt colours, lit like the map
   void buildAmbient();
   const ModeDef* modeDef = nullptr;
   int trackIdx = 0, modeIdx = 0;
@@ -485,7 +548,7 @@ class Game {
   int soloStars = -1;
   uint32_t ghostScore = 0;
   float zoneLastPts = 0;
-  int zoneLastStars = 0, zonesHit = 0, clipsHit = 0;
+  int zoneLastStars = 0, zonesHit = 0, clipsHit = 0, initsSeen = 0;
   int carIdx = 0;
   int attract = 0;
   float attractT = 0;
@@ -510,5 +573,5 @@ class Game {
   float bannerT = 0;
   float time = 0;
 
-  uint16_t events = 0;
+  uint32_t events = 0;
 };

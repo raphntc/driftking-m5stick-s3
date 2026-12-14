@@ -471,7 +471,7 @@ static void sendMap() {
 }
 
 static void sendTelemetry() {
-  char buf[384];
+  char buf[512];
   int n = snprintf(buf, sizeof(buf),
                    "{\"t\":\"s\",\"st\":%d,\"sc\":%lu,\"pd\":%lu,\"m\":%.1f,\"sp\":%d,\"lap\":%d,\"laps\":%d,"
                    "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d,\"rl\":%lu,\"tk\":%d,\"md\":%d,\"tp\":%d,\"q\":%d,"
@@ -480,7 +480,15 @@ static void sendTelemetry() {
                    game.speedKmh(), game.lap(), game.laps(), (unsigned long)game.raceMs(),
                    (unsigned long)game.bestLapMs(), (unsigned long)game.highScore(), game.drifting() ? 1 : 0,
                    (unsigned long)recordLapMs, game.trackIndex(), game.modeIndex(), game.topRank() + 1, game.getQuality(),
-                   game.rivals() ? game.place() : 0, game.racers(), game.raceMode() ? (int)(game.nitro() * 100) : -1);
+                   game.rivals() && !game.duel() ? game.place() : 0, game.racers(),
+                   game.raceMode() && !game.duel() ? (int)(game.nitro() * 100) : -1);
+  // duelo: tipo, quem lidera, bateria, distancia (px e decimos de s) e proximidade
+  if (game.duel()) {
+    n--;
+    n += snprintf(buf + n, sizeof buf - n, ",\"du\":%d,\"dl\":%d,\"hn\":%d,\"gp\":%d,\"gs\":%d,\"px\":%d}", game.duel(),
+                  game.duelYouLead() ? 1 : 0, game.duelHeatNo() + 1, (int)game.duelGapPx(), (int)(game.duelGapS() * 10),
+                  (int)(game.duelProx() * 100));
+  }
   // HUD (Ct3): marcha, giro, angulo e as posicoes no mini-mapa (voce primeiro)
   int gear, rpm, ang;
   game.hudGauges(gear, rpm, ang);
@@ -489,6 +497,23 @@ static void sendTelemetry() {
                 mmx(game.player().pos.x), mmy(game.player().pos.y));
   for (int i = 0; i < game.botCount() && n < (int)sizeof buf - 16; i++)
     n += snprintf(buf + n, sizeof buf - n, ",%d,%d", mmx(game.bot(i).pos.x), mmy(game.bot(i).pos.y));
+  n += snprintf(buf + n, sizeof buf - n, "]}");
+  ws.broadcastTXT(buf, n);
+}
+
+// duelo: as baterias ate agora (depois de cada uma e no fim)
+static void sendDuel() {
+  char buf[600];
+  float you, him;
+  game.duelTotals(you, him);
+  int n = snprintf(buf, sizeof buf, "{\"t\":\"du\",\"k\":%d,\"w\":%d,\"om\":%d,\"ty\":%d,\"th\":%d,\"h\":[", game.duel(),
+                   game.duelWinner(), game.duelOneMore() ? 1 : 0, (int)(you * 10), (int)(him * 10));
+  for (int i = 0; i < game.duelHeatsDone(); i++) {
+    const DuelHeat& H = game.duelHeat(i);
+    // voce e ele (x10), voce liderou, linha, angulo, estilo, proximidade, ultrapassagem
+    n += snprintf(buf + n, sizeof buf - n, "%s[%d,%d,%d,%d,%d,%d,%d,%d]", i ? "," : "", (int)(H.you * 10), (int)(H.him * 10),
+                  H.youLead, H.line, H.ang, H.style, H.prox, H.pass);
+  }
   n += snprintf(buf + n, sizeof buf - n, "]}");
   ws.broadcastTXT(buf, n);
 }
@@ -560,13 +585,14 @@ static void sendCatalog() {
   n += snprintf(buf + n, sizeof(buf) - n, "],\"md\":[");
   for (int i = 0; i < NUM_MODES && n < 950; i++)
   {
-    // modes: id, name, laps, race (1) or drift (0), and the maps of the mode
+    // modes: id, name, laps, race (1) or drift (0), the maps of the mode and
+    // the duel kind (0 none, 1 tandem, 2 touge)
     n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d,%d,[", i ? "," : "", MODES[i].id, MODES[i].name,
                   MODES[i].laps, MODES[i].race ? 1 : 0);
     int k = 0;
     for (int t = 0; t < NUM_TRACKS; t++)
       if (modeHasTrack(i, t)) n += snprintf(buf + n, sizeof(buf) - n, "%s%d", k++ ? "," : "", t);
-    n += snprintf(buf + n, sizeof(buf) - n, "]]");
+    n += snprintf(buf + n, sizeof(buf) - n, "],%d]", MODES[i].duel);
   }
   n += snprintf(buf + n, sizeof(buf) - n, "],\"car\":[");
   // cars: id, name, class, signature paint (body, vinyl, pattern), and the
@@ -870,7 +896,7 @@ static void setupNetwork() {
 
 // ------------------------------------------------------------ game glue
 static void handleEvents() {
-  uint16_t ev = game.takeEvents();
+  uint32_t ev = game.takeEvents();
   if (!ev) return;
   if (ev & (1 << EV_COUNT)) { beep(880, 120); sendEvent("count", 0); }
   if (ev & (1 << EV_GO)) { if (soundOn && musicM5) jingle(SONG_GO); else beep(1760, 300); sendEvent("go", 0); }
@@ -898,11 +924,16 @@ static void handleEvents() {
     saveStars();
   }
   if (ev & (1 << EV_LAP)) { beep(1568, 150); sendEvent("lap", game.lap()); saveLapRecord(); }
+  if (ev & (1u << EV_HEAT)) {
+    beep(game.duelHeat(game.duelHeatsDone() - 1).you >= game.duelHeat(game.duelHeatsDone() - 1).him ? 1760 : 440, 250);
+    sendDuel();
+  }
   if (ev & (1 << EV_FINISH)) {
     if (soundOn && musicM5) jingle(game.newHigh() || game.topRank() >= 0 ? SONG_RECORD : SONG_FINISH);
     else beep(2637, 400);
     sendEvent("finish", game.score());
-    if (game.rivals()) sendResult();
+    if (game.duel()) sendDuel();
+    else if (game.rivals()) sendResult();
     careerFinish();
     saveLapRecord();
     if (game.takeGhostSaved()) saveGhost();

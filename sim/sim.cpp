@@ -278,7 +278,8 @@ int main(int argc, char** argv) {
   {
     struct Amb { const char* id; int tod, weather; };
     static const Amb AMB[] = {{"sol", 1, 0}, {"sol", 2, 0}, {"sol", 3, 0}, {"sol", 0, 1}, {"sol", 0, 2},
-                              {"orla", 3, 1}, {"neon", 0, 1}, {"kiri", 3, 1}, {"kiri", 1, 2}, {"zigue", 2, 1}};
+                              {"orla", 3, 1}, {"neon", 0, 1}, {"kiri", 3, 1}, {"kiri", 1, 2}, {"zigue", 2, 1},
+                              {"zigue", 0, 3}, {"kiri", 3, 3}};
     double ambBase = 0;
     for (const Amb& a : AMB) {
       int k = 0;
@@ -293,7 +294,7 @@ int main(int argc, char** argv) {
       DrawCost cost;
       int laps0 = 0;
       bool shot = false;
-      while (game.state() != ST_FINISH && ts < 75) {
+      while (game.state() != ST_FINISH && ts < (a.weather == 3 ? 100 : 75)) {
         Input in = game.demoInput();
         game.update(dt, in);
         ts += dt;
@@ -376,9 +377,81 @@ int main(int argc, char** argv) {
       for (int i = 0; i < 60; i++) { game.update(dt, in); mx = std::max(mx, game.testCar().slip); }
       return mx;
     };
-    float dry = slide(0), wet = slide(1);
-    printf("rain: max slip in the same turn dry %.1f deg, wet %.1f deg\n", dry * 57.3f, wet * 57.3f);
+    float dry = slide(0), wet = slide(1), snow = slide(3);
+    printf("rain: max slip in the same turn dry %.1f deg, wet %.1f deg, snow %.1f deg\n", dry * 57.3f, wet * 57.3f, snow * 57.3f);
     if (!(wet > dry * 1.1f)) { printf("FAIL: rain does not make the car slide more\n"); fails++; }
+    if (!(snow > wet)) { printf("FAIL: snow does not slide more than rain\n"); fails++; }
+
+    // M6 / F7: Zigue-Zague has a dirt stretch; on it the same turn slides more
+    int zig = 0;
+    while (zig < NUM_TRACKS && strcmp(TRACKS[zig].id, "zigue") != 0) zig++;
+    toRace(zig, 0, 0);
+    int nd = 0, firstDirt = -1, firstAsph = -1;
+    for (int i = 0; i < game.track.n; i++) {
+      if (game.track.surf[i]) { nd++; if (firstDirt < 0) firstDirt = i; }
+      else if (firstAsph < 0 && i > 3) firstAsph = i;
+    }
+    auto slideAt = [&](int j) {
+      toRace(zig, 0, 0);
+      Car& c = game.testCar();
+      V2 d = game.track.c[(j + 1) % game.track.n] - game.track.c[j];
+      c.pos = game.track.c[j];
+      c.heading = atan2f(d.y, d.x);
+      c.vel = V2(cosf(c.heading), sinf(c.heading)) * 160.0f;
+      c.yawRate = 0;
+      c.seg = j;
+      float mx = 0;
+      Input in;
+      in.steer = 1;
+      in.throttle = 0.6f;
+      for (int i = 0; i < 60; i++) { game.update(dt, in); mx = std::max(mx, game.testCar().slip); }
+      return mx;
+    };
+    float sA = firstAsph >= 0 ? slideAt(firstAsph) : 0, sD = firstDirt >= 0 ? slideAt(firstDirt + 2) : 0;
+    if (firstDirt >= 0) {  // a picture of the dirt stretch with the dust
+      toRace(zig, 2, 0);
+      Car& c = game.testCar();
+      int j = firstDirt + 6;
+      V2 d = game.track.c[(j + 1) % game.track.n] - game.track.c[j];
+      c.pos = game.track.c[j]; c.heading = atan2f(d.y, d.x); c.vel = V2(cosf(c.heading), sinf(c.heading)) * 150.0f; c.seg = j;
+      Input in; in.steer = 0.7f; in.throttle = 1; in.handbrake = true;
+      for (int i = 0; i < 40; i++) { game.update(dt, in); in.handbrake = i < 10; }
+      dump(out, "10_dirt_zigue", net);
+    }
+    printf("dirt: %d of %d points on Zigue-Zague, max slip asphalt %.1f deg, dirt %.1f deg\n", nd, game.track.n,
+           sA * 57.3f, sD * 57.3f);
+    if (nd < game.track.n / 8) { printf("FAIL: Zigue-Zague has no dirt stretch\n"); fails++; }
+    if (!(sD > sA * 1.05f)) { printf("FAIL: dirt does not slide more than asphalt\n"); fails++; }
+
+    // M6 / F3-F4: a clutch kick (lift and stab the throttle) throws the tail out
+    // and is counted as a special initiation; a plain turn is not
+    auto kick = [&](bool doKick) {
+      toRace(0, 0, 0);
+      Car& c = game.testCar();
+      int j = 5;
+      V2 d = game.track.c[j + 1] - game.track.c[j];
+      c.pos = game.track.c[j];
+      c.heading = atan2f(d.y, d.x);
+      c.vel = V2(cosf(c.heading), sinf(c.heading)) * 150.0f;
+      c.yawRate = 0;
+      c.seg = j;
+      int inits0 = game.initsCount();
+      float mx = 0;
+      for (int i = 0; i < 60; i++) {
+        Input in;
+        in.steer = 0.5f;
+        float t = i * dt;
+        in.throttle = doKick ? ((t < 0.08f || (t > 0.16f && t < 0.24f) || t > 0.32f) ? 1.0f : 0.0f) : 1.0f;
+        game.update(dt, in);
+        mx = std::max(mx, game.testCar().slip);
+      }
+      return std::make_pair(mx, game.initsCount() - inits0);
+    };
+    auto plain = kick(false), kk = kick(true);
+    printf("clutch kick: max slip plain %.1f deg (inits %d), kicked %.1f deg (inits %d)\n", plain.first * 57.3f,
+           plain.second, kk.first * 57.3f, kk.second);
+    if (!(kk.first > plain.first * 1.2f)) { printf("FAIL: the clutch kick does not throw the tail out\n"); fails++; }
+    if (kk.second < 1 || plain.second != 0) { printf("FAIL: the clutch kick is not counted as an initiation\n"); fails++; }
     game.setAmbient(0, 0);
     game.toTitle();
     game.setTrack(0);
@@ -535,7 +608,7 @@ int main(int argc, char** argv) {
     }
 
     int trem = -1;
-    for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race) trem = m;  // drift with 5 rivals
+    for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race && !MODES[m].duel) trem = m;  // drift with 5 rivals
     if (trem < 0) { printf("FAIL: no drift mode\n"); fails++; }
     game.setRivals(1, 5, 5);
     const char* MAPS[] = {"sol", "orla", "kiri"};
@@ -717,7 +790,7 @@ int main(int argc, char** argv) {
     // ---- Drift with rivals: they score like the player, the most points wins
     {
       int dm = -1;
-      for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race) dm = m;
+      for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race && !MODES[m].duel) dm = m;
       int dMaps[16], nd = 0, wins = 0, losses = 0, zero = 0, races = 0;
       for (int t = 0; t < NUM_TRACKS; t++) if (modeHasTrack(dm, t)) dMaps[nd++] = t;
       double lv[3] = {}; int lvn[3] = {};
@@ -787,6 +860,70 @@ int main(int argc, char** argv) {
     game.toTitle();
   }
 
+  // ---- 8c. duels (MECANICAS 6.2, Mp3b): tandem on the Orla and touge down
+  // the Monte Kiri against rivals of three skills; two heats each, the roles
+  // swap, a tie gives "MAIS UMA!"
+  {
+    printf("\nduels:\n");
+    int wins[2] = {0, 0}, runs[2] = {0, 0}, bad = 0;
+    for (int kind = DUEL_TANDEM; kind <= DUEL_TOUGE; kind++)
+      for (int lv = 0; lv < 3; lv++) {
+        static const float SK[3] = {0.75f, 0.92f, 1.08f}, PC[3] = {0.74f, 0.86f, 0.97f};
+        Game::Lineup L;
+        L.n = 1;
+        L.model[0] = (uint8_t)career::findModel("lince");
+        car3d::paintOf(CAR_MODELS[L.model[0]], L.paint[0]);
+        L.pace[0] = PC[lv]; L.mistake[0] = 0.2f - lv * 0.07f; L.aggr[0] = 0.6f; L.skill[0] = SK[lv]; L.thr[0] = 0.86f + lv * 0.04f;
+        game.toTitle();
+        int dmode = 0;
+        for (int m = 0; m < NUM_MODES; m++) if (MODES[m].duel == kind) dmode = m;
+        game.setMode(dmode);
+        game.setTrack(career::findTrack(kind == DUEL_TANDEM ? "orla" : "kiri"));
+        game.setCar(L.model[0]);  // the same car on both sides
+        game.setLineup(L);
+        game.start();
+        float ts = 0, proxMax = 0;
+        int heatEv = 0;
+        while (game.state() != ST_FINISH && ts < 900) {
+          game.update(dt, game.demoInput());
+          ts += dt;
+          if (game.takeEvents() & (1u << EV_HEAT)) heatEv++;
+          proxMax = std::max(proxMax, game.duelProx());
+          if (heatEv == 1 && !getenv("DKNOSHOT") && game.state() == ST_COUNTDOWN && lv == 1) {
+            char nm[40];
+            snprintf(nm, sizeof nm, "16_%s_bateria", kind == DUEL_TANDEM ? "tandem" : "touge");
+            dump(out, nm, net);
+            heatEv++;
+          }
+        }
+        float you, him;
+        game.duelTotals(you, him);
+        printf("  %-6s rival skill %.2f: %s in %.0fs, heats %d%s, total %.1f x %.1f", kind == DUEL_TANDEM ? "tandem" : "touge",
+               SK[lv], game.duelWinner() == 1 ? "YOU WIN " : "HE WINS ", ts, game.duelHeatsDone(), game.duelOneMore() ? " (MAIS UMA)" : "",
+               you, him);
+        for (int h = 0; h < game.duelHeatsDone(); h++) {
+          const DuelHeat& H = game.duelHeat(h);
+          if (kind == DUEL_TANDEM) printf(" | %s %.0f-%.0f L%d A%d E%d P%d", H.youLead ? "lead" : "chase", H.you, H.him, H.line, H.ang, H.style, H.prox);
+          else printf(" | %s %+.1fs%s", H.youLead ? "lead" : "chase", H.you, H.pass ? " pass" : "");
+          if (kind == DUEL_TANDEM && (H.you < 0 || H.you > 100 || H.him < 0 || H.him > 100)) bad++;
+        }
+        printf("\n");
+        if (kind == DUEL_TANDEM) printf("         best proximity %.2f\n", proxMax);
+        if (game.state() != ST_FINISH || game.duelHeatsDone() < 2 || !game.duelWinner()) bad++;
+        runs[kind - 1]++;
+        wins[kind - 1] += game.duelWinner() == 1;
+      }
+    printf("  you won %d/%d tandems and %d/%d touges\n", wins[0], runs[0], wins[1], runs[1]);
+    if (bad) { printf("FAIL: duels (%d problems)\n", bad); fails++; }
+    if (wins[0] == 0 || wins[0] == runs[0] || wins[1] == 0 || wins[1] == runs[1]) { printf("FAIL: a duel kind is always won or always lost\n"); fails++; }
+    game.setDuel(DUEL_OFF);
+    game.clearLineup();
+    game.setCar(0);
+    game.toTitle();
+    game.setMode(0);
+    game.setTrack(0);
+  }
+
   // ---- 9. career (CARREIRA.md C1..C5): a new career with the Pardal R, the
   // Liga Novato, the battle against Duda, his Lince S, parts and the save
   {
@@ -812,18 +949,23 @@ int main(int argc, char** argv) {
       simT += ts / 60.0;
       return game.state() == ST_FINISH;
     };
-    // the league until Duda accepts (events in turn, repeating if needed)
-    for (int k = 0; k < 16 && !career::canChallenge(cs, 0); k++) {
-      int ev = k % RIVALS[0].nEvents;
-      if (!career::eventAllows(ev, cs, cs.car)) continue;
-      career::setupEvent(game, cs, ev, cs.car);
-      if (!play()) { printf("FAIL: career event %d not finished\n", ev); fails++; break; }
-      career::Outcome o = career::finishEvent(game, cs, ev);
-      printf("  %-24s place %d points %6u stars %d won %d -> +%u REP +%u cr (REP %u, %u cr)\n", CAREER_EVENTS[ev].name, o.place,
-             o.points, o.stars, o.won, o.rep, o.credits, cs.rep, cs.credits);
-      // spend: the cheapest part that fits
-      for (int p = 0; p < 6; p++) if (career::buyPart(cs, cs.car, p) == 0) printf("  bought %s %d -> ID %d\n", PART_NAMES[p], cs.parts[cs.car][p], career::carIndex(cs, cs.car));
-    }
+    // the league until Duda accepts (events in turn, repeating if needed);
+    // a lost battle costs REP, so it is back to the league before a new try
+    int evNo = 0;
+    auto league = [&](int rv) {
+      for (int k = 0; k < 16 && !career::canChallenge(cs, rv); k++) {
+        int ev = evNo++ % RIVALS[rv].nEvents;
+        if (!career::eventAllows(ev, cs, cs.car)) continue;
+        career::setupEvent(game, cs, ev, cs.car);
+        if (!play()) { printf("FAIL: career event %d not finished\n", ev); fails++; break; }
+        career::Outcome o = career::finishEvent(game, cs, ev);
+        printf("  %-24s place %d points %6u stars %d won %d -> +%u REP +%u cr (REP %u, %u cr)\n", CAREER_EVENTS[ev].name, o.place,
+               o.points, o.stars, o.won, o.rep, o.credits, cs.rep, cs.credits);
+        // spend: the cheapest part that fits
+        for (int p = 0; p < 6; p++) if (career::buyPart(cs, cs.car, p) == 0) printf("  bought %s %d -> ID %d\n", PART_NAMES[p], cs.parts[cs.car][p], career::carIndex(cs, cs.car));
+      }
+    };
+    league(0);
     if (!career::canChallenge(cs, 0)) { printf("FAIL: Duda never accepts (REP %u, wins %d)\n", cs.rep, career::leagueWins(cs, 0)); fails++; }
     // the battle (retry until won, at most 6 times)
     career::Battle bt;
@@ -840,7 +982,8 @@ int main(int argc, char** argv) {
         printf("  battle try %d round %d (%s): you %u him %u -> %s\n", tries, bt.round, RIVALS[0].round[bt.round - 1].fmt == CF_RACE ? "corrida" : "drift",
                bt.youVal[bt.round - 1], bt.himVal[bt.round - 1], bt.res[bt.round - 1] ? "voce" : "Duda");
       }
-      if (fails) break;
+      if (fails || bt.won) break;
+      league(0);
     }
     printf("  Duda beaten %d after %d tries, %.0f minutes of racing; garage has the Lince S %d\n", bt.won, tries, simT, career::owns(cs, lince));
     if (!bt.won || !career::owns(cs, lince) || career::current(cs) != 1) { printf("FAIL: Duda not beaten / car not won\n"); fails++; }

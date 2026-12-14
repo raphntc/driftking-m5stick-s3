@@ -293,7 +293,7 @@ const TrackDef TRACKS[] = {
    NEON_ZONES, N(NEON_ZONES), NEON_CLIPS, N(NEON_CLIPS), "horizonteroxo", {7000, 14000, 22000}},
   {"zigue", "Zigue-Zague", ZIGUE_CTRL, N(ZIGUE_CTRL), 30, 4, 50, 0, &THEMES[4], ZIGUE_PROPS, N(ZIGUE_PROPS),
    ZIGUE_ZONES, N(ZIGUE_ZONES), ZIGUE_CLIPS, N(ZIGUE_CLIPS), "valetaturbo", {5000, 10000, 15000},
-   ZIGUE_H, ZIGUE_W, nullptr, 0, false},
+   ZIGUE_H, ZIGUE_W, nullptr, 0, false, 40, 62},
   {"kiri", "Monte Kiri", KIRI_CTRL, N(KIRI_CTRL), 28, 5, 48, 0, &THEMES[5], KIRI_PROPS, N(KIRI_PROPS),
    KIRI_ZONES, N(KIRI_ZONES), nullptr, 0, "descidadekiri", {4500, 9000, 14000},
    KIRI_H, KIRI_W, KIRI_HAIR, N(KIRI_HAIR), true},
@@ -313,6 +313,9 @@ const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 const ModeDef MODES[] = {
   {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri"},
   {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri"},
+  // duels (Parte 11): one rival, two heats with the roles swapped
+  {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri", 1},
+  {"touge", "Touge", 1, true, RANK_SCORE, false, false, 1, false, "kiri zigue", 2},
 };
 const int NUM_MODES = sizeof(MODES) / sizeof(MODES[0]);
 
