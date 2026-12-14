@@ -236,6 +236,25 @@ entregue em 2 metades (a e b) se ficar comprida.
 - **Pronto quando:** a folha do showroom está aprovada por você, e 6 carros na pista
   mantêm ≥ 25 fps.
 - **Depende de:** 3 e 4.
+- **Feito:** um **gerador** único (`carmesh.cpp`) monta todos os carros a partir
+  da ficha: carroceria por seções, faróis fixos, **escamoteáveis** (sobem à
+  tarde, à noite e na neblina), redondos duplos ou em barra; lanternas em faixa,
+  redondas, em barras verticais ou inteiriças; aerofólio GT ou em arco;
+  alargadores, splitter, saias, difusor, linha de 4 portas, aros de 5 raios,
+  malha ou disco, e cambagem dianteira. **12 carros** (o Protótipo e os 11 do
+  CARROS.md), cada um com pintura assinatura em 6 padrões (faixa, bicolor,
+  capô e teto, racing, frente, porta) e `CarSpec` (potência, velocidade,
+  aderência, esterço, drift e massa) com **classe D→S**, aplicado nas duas
+  físicas. **Níveis de detalhe** (≤ 420, ~150 e ~55 triângulos) num cache com
+  vértices em ponto fixo (RAM: 58%). Modo **Trem de Drift** com 5 bots guiados
+  pelo piloto automático e **colisão** carro‑carro (dois círculos por carro,
+  impulso pela massa, giro por batida fora do centro). **Animações**: rodas
+  girando (as de trás patinam no drift e travam no freio de mão), mergulho na
+  freada, luz de freio, sombra projetada pelo sol (longa à tarde). Tela
+  **GARAGEM** no celular com atributos em barras, cores e padrão (`pt`, salvo no
+  M5Stick). No simulador, a classe S chega a 207 km/h contra 138 do Pardal R, e
+  6 carros na tela custam até 1,6× o Pôr do Sol vazio. Falta você aprovar a
+  folha do showroom e medir o FPS no aparelho.
 
 ---
 
@@ -347,7 +366,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 5 · Menus e oldschool (falta testar no celular real)
 - [x] Parte 6 · Primeiros mapas (falta medir o FPS no aparelho)
 - [x] Parte 7 · Montanhas e noite (falta medir o FPS no aparelho)
-- [ ] Parte 8 · Garagem de carros
+- [x] Parte 8 · Garagem de carros (falta aprovar o showroom e medir o FPS no aparelho)
 - [ ] Parte 9 · Adversários
 - [ ] Parte 10 · Carreira v1
 - [ ] Parte 11 · Duelos

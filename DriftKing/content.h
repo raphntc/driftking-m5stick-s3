@@ -94,6 +94,7 @@ struct ModeDef {
   ModeRank rank;                // what the record is
   bool ghost;                   // races against the ghost of the best run (M7)
   bool stars;                   // gives stars by the track's soloStars
+  uint8_t bots;                 // other cars on the track (1.2), driven by the autopilot
 };
 
 extern const Theme THEMES[];

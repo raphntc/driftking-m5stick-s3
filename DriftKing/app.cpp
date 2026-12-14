@@ -305,6 +305,13 @@ static void parseBinary(const uint8_t* p, size_t n) {
 static void sendConfig();
 static void sendTop();
 static void sendCatalog();
+// the paint chosen in the garage for the current car (if any)
+static void loadPaint() {
+  if (prefs.getUChar("ptc", 255) != game.carIndex() || prefs.getBytesLength("pt") != sizeof(CarPaint)) return;
+  CarPaint p;
+  prefs.getBytes("pt", &p, sizeof(CarPaint));
+  if (p.pattern < PT_COUNT) game.setPaint(p);
+}
 
 static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
   switch (type) {
@@ -347,11 +354,36 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
           if (game.state() == ST_FINISH) game.toTitle();
           if (game.topChanged) saveTop();
           bool ok = game.setTrack(t) && game.setMode(m) && game.setCar(c);
-          if (ok) { prefs.putUChar("trk", t); prefs.putUChar("mod", m); prefs.putUChar("car", c); }
+          if (ok) {
+            if (prefs.getUChar("car", 0) != c) prefs.putUChar("ptc", 255);  // other car: its own paint
+            else loadPaint();
+            prefs.putUChar("trk", t); prefs.putUChar("mod", m); prefs.putUChar("car", c);
+          }
           loadRecords();
           sendCatalog();
           sendTop();
         }
+      }
+      else if (strncmp(buf, "pt,", 3) == 0) {  // pt,<carro>,<rrggbb carroceria>,<rrggbb vinil>,<padrao> (garagem)
+        unsigned b = 0, v = 0;
+        int pat = 0, car = -1;
+        if (sscanf(buf, "pt,%d,%6x,%6x,%d", &car, &b, &v, &pat) == 4 && car == game.carIndex() && pat >= 0 && pat < PT_COUNT) {
+          CarPaint p;
+          p.body[0] = b >> 16; p.body[1] = b >> 8; p.body[2] = b;
+          p.vinyl[0] = v >> 16; p.vinyl[1] = v >> 8; p.vinyl[2] = v;
+          const CarModel& m = CAR_MODELS[game.carIndex()];
+          for (int i = 0; i < 3; i++) p.rim[i] = m.rimCol[i];
+          p.pattern = (uint8_t)pat;
+          game.setPaint(p);
+          prefs.putBytes("pt", &p, sizeof(CarPaint));
+          prefs.putUChar("ptc", game.carIndex());
+          sendCatalog();
+        }
+      }
+      else if (strcmp(buf, "ptr") == 0) {  // volta a pintura original do carro
+        game.setCar(game.carIndex());
+        prefs.putUChar("ptc", 255);
+        sendCatalog();
       }
       else if (strncmp(buf, "scan,", 5) == 0) {  // filtro de linhas no M5Stick
         game.scanlineFx = buf[5] == '1';
@@ -444,7 +476,7 @@ static void sendTop() {
 
 // catalogo para os menus do celular: mapas, modos, carros e a escolha atual
 static void sendCatalog() {
-  static char buf[1280];
+  static char buf[2400];
   int n = snprintf(buf, sizeof(buf), "{\"t\":\"l\",\"tr\":[");
   for (int i = 0; i < NUM_TRACKS && n < 900; i++)
     n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",\"%s\",\"%s\",%d]", i ? "," : "", TRACKS[i].id,
@@ -453,9 +485,21 @@ static void sendCatalog() {
   for (int i = 0; i < NUM_MODES && n < 950; i++)
     n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d]", i ? "," : "", MODES[i].id, MODES[i].name, MODES[i].laps);
   n += snprintf(buf + n, sizeof(buf) - n, "],\"car\":[");
-  for (int i = 0; i < NUM_CAR_MODELS && n < 990; i++)
-    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\"]", i ? "," : "", CAR_MODELS[i].id, CAR_MODELS[i].name);
-  n += snprintf(buf + n, sizeof(buf) - n, "],\"sel\":[%d,%d,%d]}", game.trackIndex(), game.modeIndex(), game.carIndex());
+  // cars: id, name, class, signature paint (body, vinyl, pattern), and the
+  // spec x10 (power, top speed, grip, steering, drift, mass) for the garage
+  for (int i = 0; i < NUM_CAR_MODELS && n < 2000; i++) {
+    const CarModel& m = CAR_MODELS[i];
+    const CarSpec& sp = m.spec;
+    n += snprintf(buf + n, sizeof(buf) - n,
+                  "%s[\"%s\",\"%s\",\"%s\",\"%02x%02x%02x\",\"%02x%02x%02x\",%d,[%d,%d,%d,%d,%d,%d]]", i ? "," : "",
+                  m.id, m.name, CLASS_NAMES[sp.cls], m.body[0], m.body[1], m.body[2], m.vinyl[0], m.vinyl[1], m.vinyl[2],
+                  m.pattern, (int)(sp.power * 10 + .5f), (int)(sp.vmax * 10 + .5f), (int)(sp.grip * 10 + .5f),
+                  (int)(sp.steer * 10 + .5f), (int)(sp.drift * 10 + .5f), (int)(sp.mass * 10 + .5f));
+  }
+  const CarPaint& pt = game.carPaint();
+  n += snprintf(buf + n, sizeof(buf) - n, "],\"sel\":[%d,%d,%d],\"pt\":[\"%02x%02x%02x\",\"%02x%02x%02x\",%d]}",
+                game.trackIndex(), game.modeIndex(), game.carIndex(), pt.body[0], pt.body[1], pt.body[2], pt.vinyl[0],
+                pt.vinyl[1], pt.vinyl[2], pt.pattern);
   ws.broadcastTXT(buf, n);
 }
 
@@ -617,6 +661,7 @@ static void bootSequence() {
   game.setTrack(prefs.getUChar("trk", 0));
   game.setMode(prefs.getUChar("mod", 0));
   game.setCar(prefs.getUChar("car", 0));
+  loadPaint();
   game.setAmbient(prefs.getUChar("hr", 0), prefs.getUChar("wx", 0));
   game.setCamera(prefs.getUChar("cam", 0));
   game.scanlineFx = prefs.getBool("scan", false);

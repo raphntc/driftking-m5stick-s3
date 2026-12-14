@@ -193,6 +193,7 @@ int Track::nearest(const V2& p, int hint, float& latOut, float& tOut, int window
 // ============================================================ game
 void Game::begin(uint32_t highScore) {
   hiScore = highScore;
+  car3d::paintOf(CAR_MODELS[carIdx], paint);
   setMode(0);
   setTrack(0);
   st = ST_TITLE;
@@ -274,6 +275,9 @@ void Game::buildAmbient() {
 bool Game::setCar(int idx) {
   if (idx < 0 || idx >= NUM_CAR_MODELS) return false;
   carIdx = idx;
+  car3d::paintOf(CAR_MODELS[idx], paint);  // the signature paint; the phone may change it
+  paintSet = false;
+  car.model = (uint8_t)idx;
   return true;
 }
 
@@ -293,6 +297,9 @@ void Game::resetCar() {
   car.vel = V2(0, 0);
   car.seg = i;
   car.color = COL_CAR;
+  car.model = (uint8_t)carIdx;
+  nbots = 0;
+  hits = 0;
   skidCount = skidHead = 0;
   for (int k = 0; k < MAX_SMOKE; k++) smoke[k].life = 0;
   for (int k = 0; k < MAX_SPARK; k++) sparks[k].life = 0;
@@ -301,6 +308,7 @@ void Game::resetCar() {
 void Game::start() {
   if (topPending >= 0) enterInitials("DK ");
   resetCar();
+  spawnBots(modeDef->bots);
   cam = car.pos;
   camYaw = car.heading;
   camSway = 0;
@@ -411,8 +419,9 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
 
 void Game::physicsModel(Car& c, const Input& in, float dt, bool player) {
   if (physModel == 1) { physics2(c, in, dt, player); return; }
-  const float MAXV = 215.0f;   // px/s  (~200 km/h)
-  const float ACC = 210.0f;
+  const CarSpec& S = CAR_MODELS[c.model].spec;
+  const float MAXV = 215.0f * S.vmax;   // px/s  (~200 km/h)
+  const float ACC = 210.0f * S.power;
   const float BRK = 420.0f;
   const float REV_MAX = 60.0f;
 
@@ -426,7 +435,7 @@ void Game::physicsModel(Car& c, const Input& in, float dt, bool player) {
   float fwd0 = c.vel.x * ch + c.vel.y * sh;
   float sp = fabsf(fwd0);
   float auth = clampf(sp / 50.0f, 0, 1) * (1.0f - 0.30f * clampf((sp - 120.0f) / 100.0f, 0, 1));
-  float yaw = in.steer * 3.0f * auth * (fwd0 >= 0 ? 1.0f : -1.0f);
+  float yaw = in.steer * 3.0f * S.steer * auth * (fwd0 >= 0 ? 1.0f : -1.0f);
   if (c.drifting) yaw *= 1.2f;
   c.heading = wrapAngle(c.heading + yaw * dt);
   c.steerVis += (in.steer - c.steerVis) * clampf(12 * dt, 0, 1);
@@ -460,9 +469,9 @@ void Game::physicsModel(Car& c, const Input& in, float dt, bool player) {
   else if (c.drifting) {
     // acelerador analogico: mais pe = menos aderencia traseira = mais angulo
     float t = clampf((in.throttle - 0.15f) / 0.5f, 0, 1);
-    grip = 3.0f - 1.4f * t + (fabsf(in.steer) < 0.1f ? 0.8f : 0);
+    grip = (3.0f - 1.4f * t * S.drift + (fabsf(in.steer) < 0.1f ? 0.8f : 0)) * S.grip;
   }
-  else grip = 9.0f;
+  else grip = 9.0f * S.grip;
   if (slipNow > 1.2f) grip = fmaxf(grip, 5.0f);  // spinning: tyres scrub hard
   if (c.onGrass) grip *= 0.7f;
   grip *= gripMul;  // wet road
@@ -520,12 +529,13 @@ void Game::wallsAndFx(Car& c, const Input& in, float dt, bool player) {
     c.speed = lenv(c.vel);
   }
 
-  // ---- fx
-  addSkid(c);
+  // ---- fx (bots leave no skid marks: the pool and the drawing are the player's)
+  if (&c == &car) addSkid(c);
   // tyre smoke on asphalt, dust on grass (G4)
   bool dust = c.onGrass && c.speed > 40;
+  const float fxRate = &c == &car ? 1.0f : 0.35f;  // bots: lighter fx (the smoke pool is shared)
   if (((c.drifting || (in.handbrake && c.speed > 40)) && !c.onGrass) || dust) {
-    smokeAcc += dt * (dust ? 8.0f + c.speed * 0.06f : 12.0f + c.speed * 0.12f);
+    smokeAcc += fxRate * dt * (dust ? 8.0f + c.speed * 0.06f : 12.0f + c.speed * 0.12f);
     while (smokeAcc > 1) {
       smokeAcc -= 1;
       V2 rr = c.pos - Fw * 6.0f + Rt * ((frand() - 0.5f) * 8.0f);
@@ -534,7 +544,7 @@ void Game::wallsAndFx(Car& c, const Input& in, float dt, bool player) {
   }
   // rain: a mist of spray behind the rear wheels
   if (weatherSel == 1 && !c.onGrass && c.speed > 50) {
-    sprayAcc += dt * c.speed * 0.03f;
+    sprayAcc += fxRate * dt * c.speed * 0.03f;
     while (sprayAcc > 1) {
       sprayAcc -= 1;
       V2 rr = c.pos - Fw * 7.0f + Rt * ((frand() - 0.5f) * 9.0f);
@@ -569,7 +579,8 @@ inline float rearCurve(float slip) {
 
 void Game::physics2(Car& c, const Input& in, float dt, bool player) {
   const Phys2Params& P = phys2;
-  const float MAXV = P.maxv, ACC = P.acc, BRK = 420.0f, REV_MAX = 60.0f;
+  const CarSpec& S = CAR_MODELS[c.model].spec;  // K5: each car drives differently
+  const float MAXV = P.maxv * S.vmax, ACC = P.acc * S.power, BRK = 420.0f, REV_MAX = 60.0f;
 
   float tt;
   if (!noWalls) {
@@ -590,14 +601,14 @@ void Game::physics2(Car& c, const Input& in, float dt, bool player) {
   float auth = clampf(sp / 50.0f, 0, 1) * (1.0f - 0.30f * clampf((sp - 120.0f) / 100.0f, 0, 1));
   float steer = in.steer;
   if (c.drifting && ast > 0 && fwd > 0) steer = clampf(steer + ast * beta * 1.6f, -1, 1);  // auto counter-steer
-  float want = steer * P.yawMax * auth * (fwd >= 0 ? 1.0f : -1.0f);
+  float want = steer * P.yawMax * S.steer * auth * (fwd >= 0 ? 1.0f : -1.0f);
   if (c.drifting) want *= 1.2f;
   float yawAcc = (want - c.yawRate) * P.frontResp * (c.onGrass ? 0.6f : 1.0f);
   // a sliding rear rotates the car further (over-steer), more with power
   float slipAbs = fabsf(beta);
   if (fwd > 20 && slipAbs > 0.05f) {
     float power = P.overBase + in.throttle;
-    yawAcc += -beta * P.over * power * clampf(sp / 120.0f, 0, 1);
+    yawAcc += -beta * P.over * S.drift * power * clampf(sp / 120.0f, 0, 1);
   }
   // stability assist: no more than ~55 degrees
   if (ast >= 1.0f && slipAbs > 0.95f) yawAcc += -beta * 18.0f;
@@ -635,8 +646,8 @@ void Game::physics2(Car& c, const Input& in, float dt, bool player) {
 
   // ---- rear lateral grip from the tyre curve
   float slipNow = atan2f(fabsf(lat), fmaxf(fabsf(fwd), 1.0f));
-  float grip = P.grip * rearCurve(slipNow);
-  if (c.drifting || slipNow > P.peak) grip *= 1.0f - P.spin * in.throttle;  // wheelspin
+  float grip = P.grip * S.grip * rearCurve(slipNow);
+  if (c.drifting || slipNow > P.peak) grip *= 1.0f - fminf(P.spin * S.drift, 0.95f) * in.throttle;  // wheelspin
   float light = clampf(-c.ax / BRK, 0, 1);                                    // lift / brake
   grip *= 1.0f - P.wt * light;
   if (in.handbrake && fabsf(fwd) > 25) grip = fminf(grip, P.hbGrip);
@@ -663,6 +674,105 @@ void Game::physics2(Car& c, const Input& in, float dt, bool player) {
 
   c.pos += c.vel * dt;
   wallsAndFx(c, in, dt, player);
+}
+
+// ------------------------------------------------------------ other cars (1.2)
+// The mode's bots start ahead of the player, each one a different model in
+// its signature paint, and are driven by the autopilot.
+void Game::spawnBots(int n) {
+  nbots = 0;
+  hits = 0;
+  if (n > MAX_BOTS) n = MAX_BOTS;
+  int m = carIdx;
+  for (int k = 0; k < n; k++) {
+    do { m = m % (NUM_CAR_MODELS - 1) + 1; } while (m == carIdx);  // models 1..N-1, not the player's
+    Car& b = bots[nbots];
+    b = Car();
+    int i = (2 + 4 * (k + 1)) % track.n;
+    float side = (k & 1) ? -1.0f : 1.0f;
+    b.pos = track.c[i] + track.nrm[i] * (side * track.halfWAt(i) * 0.35f);
+    V2 d = track.c[(i + 1) % track.n] - track.c[i];
+    b.heading = atan2f(d.y, d.x);
+    b.seg = i;
+    b.model = (uint8_t)m;
+    car3d::paintOf(CAR_MODELS[m], botPaint[nbots]);
+    nbots++;
+  }
+}
+
+// Car-to-car contact: each car is two circles (nose and tail). Overlaps are
+// pushed apart by mass, and the closing speed is bounced back (light
+// restitution) with a spin from off-centre hits.
+void Game::collideCars() {
+  const float R = 3.8f, OFF = 4.4f;
+  const int nc = nbots + 1;
+  for (int a = 0; a < nc; a++)
+    for (int b = a + 1; b < nc; b++) {
+      Car& A = a == 0 ? car : bots[a - 1];
+      Car& B = bots[b - 1];
+      V2 dAB = B.pos - A.pos;
+      if (len2(dAB) > 30.0f * 30.0f) continue;
+      V2 fa(cosf(A.heading), sinf(A.heading)), fb(cosf(B.heading), sinf(B.heading));
+      // deepest pair of circles
+      float best = 0;
+      V2 nrm, pa, pb;
+      for (int i = -1; i <= 1; i += 2)
+        for (int j = -1; j <= 1; j += 2) {
+          V2 ca = A.pos + fa * (OFF * i), cb = B.pos + fb * (OFF * j);
+          V2 d = cb - ca;
+          float l = lenv(d);
+          float pen = 2 * R - l;
+          if (pen > best && l > 1e-3f) { best = pen; nrm = d * (1.0f / l); pa = ca; pb = cb; }
+        }
+      if (best <= 0) continue;
+      float ma = CAR_MODELS[A.model].spec.mass, mb = CAR_MODELS[B.model].spec.mass;
+      float ia = 1.0f / ma, ib = 1.0f / mb, sum = ia + ib;
+      A.pos -= nrm * (best * ia / sum);
+      B.pos += nrm * (best * ib / sum);
+      float vn = dot(B.vel - A.vel, nrm);
+      if (vn >= 0) continue;  // already separating
+      float j = -(1.0f + 0.3f) * vn / sum;
+      A.vel -= nrm * (j * ia);
+      B.vel += nrm * (j * ib);
+      // spin from the lever arm (cross product of the arm and the impulse)
+      V2 ra = pa - A.pos, rb = pb - B.pos;
+      A.yawRate -= (ra.x * nrm.y - ra.y * nrm.x) * j * ia * 0.012f;
+      B.yawRate += (rb.x * nrm.y - rb.y * nrm.x) * j * ib * 0.012f;
+      A.speed = lenv(A.vel);
+      B.speed = lenv(B.vel);
+      if (vn < -12) hits++;  // a real contact, not cars resting against each other
+      if (a == 0 && st == ST_RACE) {
+        V2 mid = (pa + pb) * 0.5f;
+        if (-vn > 25) spawnSparks(mid, A.vel, -vn > 60 ? 6 : 2);
+        if (-vn > 60 && crashCooldown <= 0) {  // a real hit ends the chain, a touch does not
+          crashCooldown = 0.6f;
+          emit(EV_CRASH);
+          if (pendingScore > 0) {
+            resetChain();
+            emit(EV_WIPE);
+            banner("BATIDA!", COL_RED, 1.2f);
+          }
+        }
+      }
+    }
+}
+
+// G5: wheels turn with the speed (the rear ones faster when sliding on
+// power), the body dives under braking and squats on throttle.
+void Game::animate(Car& c, const Input& in, float dt) {
+  const CarModel& m = CAR_MODELS[c.model];
+  float ch = cosf(c.heading), sh = sinf(c.heading);
+  float fwd = c.vel.x * ch + c.vel.y * sh;
+  const float SCALE = 3.85f;  // mesh -> world (game3d CAR_SCALE)
+  c.spinF = wrapAngle(c.spinF + fwd / (m.wheelR * SCALE) * dt);
+  float rear = fwd;
+  if ((c.drifting || c.rearSlip > 0.2f) && in.throttle > 0.3f) rear = fmaxf(fwd, 0) + 90.0f * in.throttle;  // wheelspin
+  if (in.handbrake) rear = 0;  // locked
+  c.spinR = wrapAngle(c.spinR + rear / (m.wheelR * SCALE) * dt);
+  c.braking = in.brake > 0.05f || in.handbrake;
+  float acc = in.throttle * 0.6f - in.brake * 1.0f;
+  float want = clampf(-acc * 0.035f, -0.03f, 0.045f) * clampf(c.speed / 60.0f, 0, 1);
+  c.pitch += (want - c.pitch) * clampf(6 * dt, 0, 1);
 }
 
 void Game::addSkid(Car& c) {
@@ -1039,6 +1149,19 @@ void Game::update(float dt, const Input& inRaw) {
 
   int prevSeg = car.seg;
   physics(car, in, dt, player);
+  animate(car, in, dt);
+  for (int k = 0; k < nbots; k++) {
+    Input bi;
+    if (st == ST_RACE || st == ST_FINISH) {
+      autopilot(bots[k], bi);
+      bi.throttle *= 0.9f;  // a calm pace: the player can catch the train
+    } else {
+      bi.brake = 1;
+    }
+    physics(bots[k], bi, dt, false);
+    animate(bots[k], bi, dt);
+  }
+  if (nbots) collideCars();
   if (gutterCool > 0) gutterCool -= dt;
   if (car.inGutter && player && st == ST_RACE && gutterCool <= 0 && car.speed > 30) {
     emit(EV_GUTTER);  // the phone buzzes with the gutter
@@ -1193,6 +1316,11 @@ void Game::drawMinimap(Canvas& g, int x, int y, int w, int h) {
                 (clipDone >> k) & 1 ? COL_GREEN : COL_ORANGE);
   if (ghostOn)
     g.fillRect((int)(ox + (ghostPose.x - track.minX) * s) - 1, (int)(oy + (ghostPose.z - track.minY) * s) - 1, 2, 2, COL_CYAN);
+  for (int k = 0; k < nbots; k++) {  // other cars: dots in their body colour
+    const uint8_t* bc = botPaint[k].body;
+    g.fillRect((int)(ox + (bots[k].pos.x - track.minX) * s) - 1, (int)(oy + (bots[k].pos.y - track.minY) * s) - 1, 2, 2,
+               RGB(bc[0], bc[1], bc[2]));
+  }
   g.fillCircle((int)(ox + (car.pos.x - track.minX) * s), (int)(oy + (car.pos.y - track.minY) * s), 2, COL_CAR);
 }
 

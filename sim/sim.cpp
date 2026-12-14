@@ -1,7 +1,7 @@
 #include <cstring>
 // Host simulator: runs the game core headless, checks the track and the
 // physics, and dumps frames (PPM + text calls JSON) for sim/render.py.
-//   g++ -O2 -std=c++17 -DDK_HOST_SIM -I DriftKing sim/sim.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp -o sim/dksim
+//   ./sim/run.sh builds it (see there for the file list)
 #include "game.h"
 #include <cstdio>
 #include <cmath>
@@ -457,6 +457,126 @@ int main(int argc, char** argv) {
     }
     game.toTitle();
     game.setMode(0);
+  }
+
+  // ---- 8. garage (K5): every car drives differently; Trem de Drift (1.2):
+  // 5 bots on the track, car-to-car contacts, drawing cost with 6 cars
+  {
+    printf("\ncars:\n");
+    float vD = 0, vS = 0;
+    int nD = 0, nS = 0;
+    for (int m = 0; m < NUM_CAR_MODELS; m++) {
+      game.toTitle();
+      game.setTrack(0);
+      game.setMode(0);
+      game.setCar(m);
+      // straight line in empty space: 2 s and 10 s of throttle
+      game.noWalls = true;
+      Car& tc = game.testCar();
+      tc = Car();
+      tc.model = (uint8_t)m;
+      Input full;
+      full.throttle = 1;
+      float v2 = 0;
+      for (int i = 0; i < 120 * 10; i++) {
+        game.testStep(full, dt);
+        if (i == 239) v2 = tc.speed;
+      }
+      float v10 = tc.speed;
+      game.noWalls = false;
+      // a race with the autopilot
+      game.toTitle();
+      game.start();
+      float ts = 0;
+      int cr = 0;
+      while (game.state() != ST_FINISH && ts < 400) {
+        game.update(dt, game.demoInput());
+        ts += dt;
+        if (game.takeEvents() & (1 << EV_CRASH)) cr++;
+      }
+      const CarSpec& sp = CAR_MODELS[m].spec;
+      printf("  %-13s %s  %3.0f km/h after 2 s, top %3.0f km/h | race %.1fs score %6u crashes %d\n", CAR_MODELS[m].name,
+             CLASS_NAMES[sp.cls], v2 * 0.94f, v10 * 0.94f, ts, game.score(), cr);
+      if (game.state() != ST_FINISH) { printf("FAIL: %s does not finish the race\n", CAR_MODELS[m].id); fails++; }
+      if (sp.cls == CLS_D) { vD += v10; nD++; }
+      if (sp.cls == CLS_S) { vS += v10; nS++; }
+    }
+    if (nD && nS && vS / nS < vD / nD * 1.2f) { printf("FAIL: class S is not faster than class D\n"); fails++; }
+    game.setCar(0);
+
+    // collision: two cars nose to nose, closing at 120 px/s
+    game.toTitle();
+    game.setTrack(0);
+    game.testSpawnBots(1);
+    {
+      Car& a = game.testCar();
+      Car& b = game.testBot(0);
+      a.pos = V2(500, 500); a.heading = 0; a.vel = V2(60, 0); a.yawRate = 0;
+      b.pos = V2(512, 501); b.heading = 3.14159f; b.vel = V2(-60, 0); b.yawRate = 0;
+      int h0 = game.carHits();
+      game.testCollide();
+      float gap = std::sqrt((b.pos.x - a.pos.x) * (b.pos.x - a.pos.x) + (b.pos.y - a.pos.y) * (b.pos.y - a.pos.y));
+      printf("collision: gap %.1f px, speeds after %.0f / %.0f px/s, spin %.2f / %.2f, hits %d\n", gap, a.vel.x, b.vel.x,
+             a.yawRate, b.yawRate, game.carHits() - h0);
+      if (game.carHits() - h0 != 1 || a.vel.x > 0 || b.vel.x < 0 || gap < 12.5f) { printf("FAIL: car-to-car collision\n"); fails++; }
+    }
+
+    int trem = -1;
+    for (int m = 0; m < NUM_MODES; m++) if (MODES[m].bots >= 5) trem = m;
+    if (trem < 0) { printf("FAIL: no mode with 5 bots\n"); fails++; }
+    const char* MAPS[] = {"sol", "orla", "kiri"};
+    for (const char* id : MAPS) {
+      if (trem < 0) break;
+      int k = 0;
+      while (k < NUM_TRACKS && strcmp(TRACKS[k].id, id) != 0) k++;
+      game.toTitle();
+      game.setTrack(k);
+      game.setMode(trem);
+      game.start();
+      float ts = 0, travel[5] = {};
+      int lastSeg[5];
+      for (int b = 0; b < game.botCount(); b++) lastSeg[b] = game.bot(b).seg;
+      DrawCost cost;
+      bool shot = false, bad = false;
+      int near = 0;
+      while (game.state() != ST_FINISH && ts < 400) {
+        game.update(dt, game.demoInput());
+        ts += dt;
+        game.takeEvents();
+        const Track& tk = game.track;
+        int inView = 0;
+        for (int b = 0; b < game.botCount(); b++) {
+          const Car& bc = game.bot(b);
+          if (!(bc.pos.x == bc.pos.x) || !(bc.speed < 1000)) bad = true;
+          int d = (bc.seg - lastSeg[b] + tk.n) % tk.n;
+          if (d < tk.n / 4) travel[b] += d;
+          lastSeg[b] = bc.seg;
+          float dx = bc.pos.x - game.testCar().pos.x, dz = bc.pos.y - game.testCar().pos.y;
+          if (dx * dx + dz * dz < 160 * 160) inView++;
+        }
+        if (game.state() == ST_RACE && ((int)(ts * 120) % 24) == 0 && inView >= 2) { cost.sample(net); near++; }
+        if (!shot && game.state() == ST_RACE && game.raceMs() > 4000) {
+          char nm[48];
+          snprintf(nm, sizeof nm, "11_trem_%s", id);
+          dump(out, nm, net);
+          shot = true;
+        }
+      }
+      float minLaps = 1e9f;
+      for (int b = 0; b < game.botCount(); b++) minLaps = std::min(minLaps, travel[b] / game.track.n);
+      printf("trem %-5s: %d bots, race %.1fs score %u, slowest bot %.1f laps, contacts %d, draw x%.2f of Por do Sol (%d frames with 3+ cars)\n",
+             id, game.botCount(), ts, game.score(), minLaps, game.carHits(), cost.ratio(), near);
+      if (game.botCount() != 5) { printf("FAIL: trem without 5 bots\n"); fails++; }
+      if (bad) { printf("FAIL: a bot went NaN\n"); fails++; }
+      if (game.state() != ST_FINISH) { printf("FAIL: trem race on %s not finished\n", id); fails++; }
+      if (minLaps < 1.5f) { printf("FAIL: a bot got stuck on %s\n", id); fails++; }
+      // 6 cars in view on a busy map: up to 1.75x of the empty Por do Sol
+      // (the maps alone must stay under 1.6x, section 6)
+      if (cost.ratio() > 1.75) { printf("FAIL: 6 cars too heavy to draw on %s\n", id); fails++; }
+    }
+    game.toTitle();
+    game.setMode(0);
+    game.setTrack(0);
   }
 
   printf(fails ? "\n%d FAILURES\n" : "\nALL OK\n", fails);

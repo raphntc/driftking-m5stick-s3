@@ -77,6 +77,18 @@
   para trás**.
 - 🎯 **Linha de drift**: **zonas de drift** com 3 estrelas (portais na pista e
   no minimapa) e **pontos de clipping** (cones) que valem +0,5 no multiplicador.
+- 🚗 **Garagem com 12 carros** originais, inspirados nos clássicos do drift
+  (hatch dos anos 80, cupês dos anos 90, sedã de luxo, GT quadradão, rotativo,
+  muscle car e esportivo moderno largo), cada um com **classe D a S** e um
+  jeito de dirigir: potência, velocidade, aderência, esterço e facilidade de
+  drift. Todos saem do mesmo gerador low‑poly, com alargadores, faróis
+  **escamoteáveis** que levantam à noite, faróis redondos, aerofólio GT ou em
+  arco, kit aerodinâmico e cambagem. No celular, a tela **GARAGEM** mostra os
+  atributos e troca a pintura (carroceria, vinil e 6 padrões).
+- 🚦 **Trem de Drift**: 5 carros rivais na pista com você, guiados pelo piloto
+  automático, com **colisão** entre os carros (batida forte quebra o combo).
+  Rodas giram (as de trás patinam no drift), a carroceria mergulha na freada,
+  acende a **luz de freio** e a sombra se alonga com o sol da tarde.
 - 👻 **Drift Solo com fantasma**: o melhor percurso do mapa corre junto com você
   (salvo no M5Stick) e cada mapa tem um desafio de 3 estrelas.
 - 🔳 **QR codes na tela** para entrar no Wi‑Fi e abrir o controle sem digitar nada.
@@ -95,6 +107,7 @@
   <img src="docs/mapas.png" alt="Os 4 mapas: Por do Sol, Orla, Porto e Grade Neon" width="720">
   <img src="docs/tracados.png" alt="Traçado dos 4 mapas" width="900">
   <img src="docs/montanhas.png" alt="Zigue-Zague, Monte Kiri e Garagem Espiral; noite, chuva, neblina e as câmeras de cima e de para-choque" width="900">
+  <img src="docs/garagem.png" alt="Os 12 carros da garagem com classe e pintura, e o Trem de Drift com 6 carros na pista" width="900">
 </p>
 
 <p align="center">
@@ -160,7 +173,7 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 | **CÂM** (canto do volante) | troca a câmera: atrás, para‑choque, de cima |
 | **◀◀ TRÁS** (canto do volante) | olha para trás enquanto você segura |
 | TOQUE / INCLINAR | troca para direção por inclinação (giroscópio), quando o navegador permite |
-| MENU | início: jogar rápido, modos (modo → mapa → carro, com **hora** e **clima**), recordes (TOP 10) e ajustes. Abre sozinho na tela inicial; depois de um recorde, pede as **3 iniciais** |
+| MENU | início: jogar rápido, modos (modo → mapa → carro, com **hora** e **clima**), **garagem** (carro, atributos e pintura), recordes (TOP 10) e ajustes. Abre sozinho na tela inicial; depois de um recorde, pede as **3 iniciais** |
 | ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; **ajudas** (Iniciante, Normal, Pro), **física** (2.0 ou clássica) e **câmera**, salvas no M5Stick; fundo animado, filtro CRT, fonte pixel, volume da música, música e filtro de linhas no M5Stick; diagnóstico (ping, pacotes, sensores) |
 | ⛶ | tela cheia |
 | logo DRIFT KING | abre o painel de desempenho do M5Stick (FPS e tempo de cada etapa) |
@@ -206,6 +219,9 @@ controle. Os ajustes ficam salvos no celular. O controle envia os comandos
   fica verde até a próxima volta.
 - **Drift Solo** (2 voltas): o fantasma azul é o seu melhor percurso no mapa.
   No fim, 0 a 3 estrelas pelos pontos; as estrelas aparecem na lista de mapas.
+- **Trem de Drift** (3 voltas): 5 rivais largam na sua frente, cada um com
+  um carro e a sua pintura (pontinhos coloridos no minimapa). Encostar não
+  tira pontos; bater forte quebra o combo.
 - **Valeta** (Monte Kiri): a canaleta de concreto no lado de dentro das curvas.
   Com as rodas nela o carro "trilha" a curva e passa mais rápido, mas a valeta
   é técnica, não estilo: não sobe o multiplicador. O celular trepida.
@@ -247,8 +263,12 @@ controle. Os ajustes ficam salvos no celular. O controle envia os comandos
   olhando à frente. O chão (grama listrada, zebras, asfalto, faixa, marcas de
   pneu) é desenhado primeiro. Depois vêm muros, postes e o carro, ordenados pela
   distância (algoritmo do pintor). Polígonos que cruzam a câmera são recortados,
-  e a neblina esconde o horizonte. O carro é uma malha low‑poly de ~350
-  triângulos com sombreamento facetado e luzes relativas à câmera.
+  e a neblina esconde o horizonte. Os carros saem de um gerador
+  (`carmesh.cpp`) que monta a carroceria por seções e as peças a partir da
+  ficha de cada carro, em 3 níveis de detalhe (até 420, ~150 e ~55
+  triângulos), guardados num cache. Rodas, faróis escamoteáveis e a
+  carroceria (rolagem e mergulho) são animados no desenho, com sombreamento
+  facetado e luzes relativas à câmera.
 - **Pista**: 20 a 30 pontos de controle por mapa, suavizados por Catmull‑Rom e
   reamostrados a cada 12 px (até 500 pontos, cerca de 1,2 a 1,6 km na escala
   do carro).
@@ -262,9 +282,10 @@ DriftKing/
   game.h / game.cpp    jogo: pista, física, pontuação, IA de demonstração, HUD
   game3d.cpp           desenho 3D da corrida (câmera, céu, pista, cenário)
   scenery.h / .cpp     objetos de cenário (sprites escalados e caixas 3D)
-  render3d.h / .cpp    renderizador 3D: câmera, polígonos (direto no buffer), neblina, carro
+  render3d.h / .cpp    renderizador 3D: câmera, polígonos (direto no buffer), neblina
+  carmesh.cpp          gerador das malhas dos carros, níveis de detalhe, cache e desenho
   content.h / .cpp     mapas, temas visuais e modos de jogo como dados
-  cars.h / .cpp        fichas dos carros (seções da carroceria, rodas, luzes, aerofólio)
+  cars.h / .cpp        fichas dos 12 carros (seções, peças, pintura, CarSpec e classe)
   chip.h / .cpp        tocador chiptune de 2 vozes e as músicas do M5Stick
   loading.h / .cpp     tela de carregamento 3D
   gfx.h                camada gráfica (M5GFX no aparelho, mock no PC)
@@ -297,6 +318,12 @@ ao soltar tudo, curva suave sem derrapar, ajuda de iniciante e a fórmula de
 pontos. Em cada mapa, o bot corre a prova inteira e o teste confere zonas,
 clipping e o custo de desenho (no máximo 1,6× o do Pôr do Sol); no Drift Solo,
 confere as estrelas e se o fantasma gravado corre junto na segunda corrida.
+Na garagem, cada carro corre uma prova (a classe S tem de ser mais rápida que a
+D), a colisão entre dois carros é conferida, e o Trem de Drift roda em 3 mapas
+com 5 bots (nenhum pode travar; 6 carros na tela custam no máximo 1,75× o Pôr
+do Sol vazio). O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
+lado, em 3/4 com faróis abertos, de trás freando, de cima e nos 3 níveis de
+detalhe.
 
 
 ### Adicionar um mapa, modo ou carro
@@ -314,9 +341,10 @@ Tudo é dado, não código:
 - **Modo:** uma entrada em `MODES` (voltas, se o drift pontua, se o recorde é de
   pontos ou de tempo).
 - **Carro:** uma ficha em `DriftKing/cars.cpp` (seções da carroceria, eixos,
-  faróis, lanternas, aerofólio e pintura). Rode `./sim/run.sh` e veja o
-  resultado em `sim/out_cars/showroom.png`; o teste reprova carros com mais de
-  420 triângulos.
+  estilo de faróis, lanternas, aerofólio e aro, kit, alargadores, cambagem,
+  pintura e `CarSpec` com a classe). Rode `./sim/run.sh` e veja o resultado
+  em `sim/out_cars/showroom.png`; o teste reprova carros com mais de 420
+  triângulos (160 e 60 nos níveis 1 e 2) ou que não caibam no cache.
 
 Os recordes ficam salvos por mapa e por modo.
 

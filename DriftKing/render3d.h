@@ -73,25 +73,39 @@ void line3D(Canvas& gfx, const Cam3D& cam, Vec3 a, Vec3 b, uint16_t col);
 struct CarPose {
   float x = 0, z = 0;     // ground position (2D world x, y)
   float heading = 0;      // 2D heading
-  float roll = 0;         // body lean (radians)
+  float roll = 0;         // body lean (radians, the wheels stay on the road)
+  float pitch = 0;        // body dive (+ = nose down, braking) / squat
   float steer = 0;        // front wheel angle (radians, + = right)
   float scale = 1;        // mesh units -> world units (mesh is ~4.2 long)
   float lift = 0;         // extra height (suspension bob)
+  float spinF = 0, spinR = 0;  // wheel rotation (radians)
+  float lights = 0;       // pop-up headlights: 0 closed .. 1 open
+  bool brake = false;     // brake lights on
 };
-
 struct CarPaint {
   uint8_t body[3] = {255, 104, 10};   // street orange
   uint8_t vinyl[3] = {10, 210, 255};  // neon cyan
+  uint8_t rim[3] = {205, 210, 222};
+  uint8_t pattern = 0;                // PaintPattern (cars.h)
 };
-
 namespace car3d {
+// level of detail by distance (CARROS.md, K4)
+int lodFor(float depth);
+// true if a mesh ever overflowed its cache slot (test)
+bool meshOverflow();
+// the "current" model (loading screen, showroom): build selects it
 void build();                         // default car (CAR_MODELS[0])
-void build(const CarModel& model);    // rebuilds the mesh if the model changed
-int triangles();                      // size of the current mesh
-int vertices();
-// Draws the car (painter's algorithm, flat shading with camera-relative
-// lights). reflection = mirrored under the ground plane, darkened.
+void build(const CarModel& model);
+int triangles(int lod = 0);           // size of the current model's mesh
+int vertices(int lod = 0);
+// Draws the current model (LOD 0). reflection = mirrored under the ground
+// plane, darkened.
 void draw(Canvas& g, const Cam3D& cam, const CarPose& pose, const CarPaint& paint, bool reflection, const Fog& fog);
+// Draws any model at a level of detail (meshes are cached).
+void drawModel(Canvas& g, const Cam3D& cam, const CarModel& model, int lod, const CarPose& pose,
+               const CarPaint& paint, bool reflection, const Fog& fog);
+// the signature paint of a model
+void paintOf(const CarModel& model, CarPaint& out);
 // Projects a point given in car mesh coordinates (x fwd, y up, z right).
 bool projectLocal(const Cam3D& cam, const CarPose& pose, float mx, float my, float mz, float& sx, float& sy, float& depth);
 }  // namespace car3d

@@ -87,6 +87,10 @@ struct Car {
   bool inGutter = false; // inside wheels in the touge gutter (Mp3b)
   float rearSlip = 0;    // rear axle slip angle (rad, abs)
   uint16_t color;
+  uint8_t model = 0;     // index into CAR_MODELS (its CarSpec drives the physics)
+  bool braking = false;  // brake lights
+  float spinF = 0, spinR = 0;  // wheel rotation (drawing)
+  float pitch = 0;       // body dive / squat (drawing)
   // previous rear-wheel positions for skid marks
   V2 lastRL, lastRR;
   bool skidActive = false;
@@ -262,6 +266,14 @@ class Game {
   // stars of the last Drift Solo run (0..3) or -1 when the mode has none
   int runStars() const { return soloStars; }
   bool carOnGrass() const { return car.onGrass; }
+  // other cars on the track (1.2): the mode's bots, driven by the autopilot
+  static const int MAX_BOTS = 5;
+  int botCount() const { return nbots; }
+  const Car& bot(int i) const { return bots[i]; }
+  int carHits() const { return hits; }       // car-to-car contacts since the start
+  // paint of the player car (signature paint of the model by default)
+  void setPaint(const CarPaint& p) { paint = p; paintSet = true; }
+  const CarPaint& carPaint() const { return paint; }
 
   Track track;
 
@@ -269,9 +281,19 @@ class Game {
   bool noWalls = false;
   Car& testCar() { return car; }
   void testStep(const Input& in, float dt) { physics(car, in, dt, false); }
+  Car& testBot(int i) { return bots[i]; }
+  void testCollide() { collideCars(); }
+  void testSpawnBots(int n) { spawnBots(n); }
 
  private:
   void resetCar();
+  void spawnBots(int n);
+  void collideCars();
+  void animate(Car& c, const Input& in, float dt);
+  Car bots[MAX_BOTS];
+  CarPaint botPaint[MAX_BOTS];
+  int nbots = 0, hits = 0;
+  bool paintSet = false;
   void physics(Car& c, const Input& in, float dt, bool player);
   void physicsModel(Car& c, const Input& in, float dt, bool player);
   bool offRoad(const Car& c) const;

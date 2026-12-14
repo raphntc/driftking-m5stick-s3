@@ -216,6 +216,28 @@ chega com ela, e o jogador pode trocar pelo celular.
 | K5 | `CarSpec` por carro (potência, peso, aderência, esterço) e o ID de classe | cada carro dirige diferente no simulador |
 | K6 | Animações: faróis escamoteáveis levantando, roda dianteira com cambagem, suspensão (rolagem e mergulho na freada) | — |
 
+### Situação (Parte 8)
+
+K1 a K6 estão feitos. O que ficou diferente do plano:
+
+- O **ducktail** é dado de seção (a última seção com o teto levantado na
+  borda), sem tipo próprio; o Lince S usa.
+- **LOD**: nível 0 só para o carro do jogador (e o showroom), níveis 1 e 2 para
+  os outros carros (a partir de 90 unidades). O cache guarda 2 malhas de nível
+  0, 5 de nível 1 e 5 de nível 2, com vértices em ponto fixo (cerca de 38 KB).
+- **Racing stripes**: uma faixa estreita sobre o teto e o capô, gerada só nos
+  carros que saem de fábrica com elas (Bisão GT); nos outros, o padrão pinta a
+  faixa de cima inteira.
+- **Pinturas assinatura** e classes: Protótipo DK (C, laranja e ciano), Pardal R
+  (D, branco com a metade de baixo preta), Lince S (D, vermelho com faixa
+  branca), Kitsune G (D, grafite com capô e teto amarelos), Daimyo X (C, preto
+  com faixa dourada), Lince SX (C, verde‑água e branco), Toro E3 (B, branco com
+  bloco azul na porta), Kumo R (B, azul com faixa branca), Raijin 7 (A, amarelo
+  com a frente preta), Orca 4 (A, branco com faixa vermelha), Bisão GT (S,
+  vermelho com racing stripes brancas) e Fera V8 (S, roxo com faixa dourada).
+- `CarSpec`: potência, velocidade máxima, aderência, esterço, drift (sobre‑esterço
+  e patinada) e massa (para as batidas), todos relativos ao Protótipo (1,0).
+
 K1 a K3 podem ser feitos antes da IA: o jogador já pode escolher o carro no
 Drift Solo.
 

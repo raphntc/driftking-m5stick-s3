@@ -21,8 +21,12 @@ CATALOG = {"t": "l", "tr": [["sol", "Por do Sol", "Entardecer", "horizonteroxo",
                             ["zigue", "Zigue-Zague", "Tarde na serra", "valetaturbo", 0],
                             ["kiri", "Monte Kiri", "Noite no Monte Kiri", "descidadekiri", 0],
                             ["garagem", "Garagem Espiral", "Garagem a noite", "neonnachuva", 0]],
-           "md": [["da", "Drift Attack", 3], ["solo", "Drift Solo", 2]],
-           "car": [["proto", "Prototipo DK"]], "sel": [1, 0, 0]}
+           "md": [["da", "Drift Attack", 3], ["solo", "Drift Solo", 2], ["trem", "Trem de Drift", 3]],
+           "car": [["proto", "Prototipo DK", "C", "ff680a", "0ad2ff", 0, [10, 10, 10, 10, 10, 10]],
+                   ["pardal", "Pardal R", "D", "ece4e4", "1a1a20", 1, [8, 9, 11, 11, 10, 9]],
+                   ["lince", "Lince S", "D", "d61c28", "f5f5f5", 0, [9, 9, 10, 10, 11, 10]],
+                   ["fera", "Fera V8", "S", "5c1c96", "ebb928", 0, [15, 12, 12, 10, 11, 13]]],
+           "sel": [1, 0, 0], "pt": ["ff680a", "0ad2ff", 0]}
 TOP = {"t": "t", "tr": "Por do Sol", "md": "Drift Attack", "e": [["RAF", 9000], ["ACE", 7500], ["K1D", 6000]]}
 
 
@@ -93,6 +97,22 @@ async def handler(ws):
                 if m == 'top':
                     await ws.send(json.dumps(TOP))
                 if m == 'cat':
+                    await ws.send(json.dumps(CATALOG))
+                if m.startswith('sel,'):
+                    a = [int(x) for x in m.split(',')[1:4]]
+                    if a[2] != CATALOG["sel"][2]:
+                        c = CATALOG["car"][a[2]]
+                        CATALOG["pt"] = [c[3], c[4], c[5]]
+                    CATALOG["sel"] = a
+                    await ws.send(json.dumps(CATALOG))
+                if m.startswith('pt,'):
+                    a = m.split(',')
+                    if int(a[1]) == CATALOG["sel"][2]:
+                        CATALOG["pt"] = [a[2], a[3], int(a[4])]
+                    await ws.send(json.dumps(CATALOG))
+                if m == 'ptr':
+                    c = CATALOG["car"][CATALOG["sel"][2]]
+                    CATALOG["pt"] = [c[3], c[4], c[5]]
                     await ws.send(json.dumps(CATALOG))
                 if m.startswith('assist,'):
                     await ws.send(json.dumps({"t": "c", "as": int(m[7:]), "ph": 1, "pm": 1.0}))

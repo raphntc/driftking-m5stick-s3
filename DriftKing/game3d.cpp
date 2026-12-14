@@ -45,7 +45,7 @@ uint8_t VIS[Track::MAXP];
 struct Seg { float z; int16_t i; };
 Seg segs[Track::MAXP];
 
-enum ItemKind : uint8_t { IT_WALL_L, IT_WALL_R, IT_LAMP_L, IT_LAMP_R, IT_CAR, IT_PROP, IT_CLIP, IT_GATE, IT_GHOST };
+enum ItemKind : uint8_t { IT_WALL_L, IT_WALL_R, IT_LAMP_L, IT_LAMP_R, IT_CAR, IT_PROP, IT_CLIP, IT_GATE, IT_GHOST, IT_BOT };
 struct Item { float z; int16_t idx; uint8_t kind; };
 const int MAX_ITEMS = Track::MAXP * 2 + 96;
 const int MAX_PROP_ITEMS = 56;  // MAPAS.md: up to ~40-50 visible objects
@@ -276,6 +276,55 @@ void Game::drawSky(Canvas& g, const Cam3D& c, int horizon) {
 }
 
 // ------------------------------------------------------------ world
+// pose of a car for drawing (G5/K6): lean out of the slide, dive under
+// braking, wheels turning and steering, brake and pop-up lights
+static CarPose poseOf(const Car& k, float lights) {
+  CarPose p;
+  p.x = k.pos.x;
+  p.z = k.pos.y;
+  p.heading = k.heading;
+  float lat = -k.vel.x * sinf(k.heading) + k.vel.y * cosf(k.heading);
+  p.roll = clampf(-lat * 0.0011f, -0.09f, 0.09f);
+  p.pitch = k.pitch;
+  p.steer = k.steerVis * 0.45f;
+  p.scale = CAR_SCALE;
+  p.spinF = k.spinF;
+  p.spinR = k.spinR;
+  p.brake = k.braking;
+  p.lights = lights;
+  return p;
+}
+
+// shadow of a car: the convex hull of its footprint and the footprint moved
+// away from the sun
+static void shadowOf(Canvas& g, const Cam3D& c, const Car& k, V2 off, float y) {
+  const CarModel& m = CAR_MODELS[k.model];
+  float ch = cosf(k.heading), sh = sinf(k.heading);
+  float hl = (m.sec[0].x - m.sec[m.nsec - 1].x) * 0.5f * CAR_SCALE * 0.95f;
+  float hw = (m.wheelZ + m.wheelHW) * CAR_SCALE;
+  V2 Fw(ch * hl, sh * hl), Rt(-sh * hw, ch * hw);
+  V2 p[8] = {k.pos + Fw - Rt, k.pos + Fw + Rt, k.pos - Fw + Rt, k.pos - Fw - Rt};
+  for (int i = 0; i < 4; i++) p[4 + i] = p[i] + off;
+  int np = (off.x * off.x + off.y * off.y) > 0.01f ? 8 : 4;
+  // gift wrapping (at most 8 points)
+  int hull[8], nh = 0, start = 0;
+  for (int i = 1; i < np; i++)
+    if (p[i].x < p[start].x || (p[i].x == p[start].x && p[i].y < p[start].y)) start = i;
+  int cur = start;
+  do {
+    hull[nh++] = cur;
+    int nx = (cur + 1) % np;
+    for (int i = 0; i < np; i++) {
+      float cr = (p[nx].x - p[cur].x) * (p[i].y - p[cur].y) - (p[nx].y - p[cur].y) * (p[i].x - p[cur].x);
+      if (cr < 0) nx = i;
+    }
+    cur = nx;
+  } while (cur != start && nh < 8);
+  Vec3 q[8];
+  for (int i = 0; i < nh; i++) q[i] = c.toCam(Vec3{p[hull[i]].x, y, p[hull[i]].y});
+  fillPoly3D(g, c, q, nh, RGB(28, 30, 34));
+}
+
 void Game::drawWorld3D(Canvas& g) {
   const Theme& th = live;
   static const float FAR_K[3] = {0.62f, 0.8f, 1.0f};
@@ -421,14 +470,21 @@ void Game::drawWorld3D(Canvas& g) {
     }
   }
 
-  // ---- car shadow
+  // ---- car shadows (G5): cast away from the sun, long at dusk, short at
+  // noon, just a dark patch under the car at night
   {
-    float ch = cosf(car.heading), sh = sinf(car.heading);
-    float hl = 8.2f, hw = 4.0f;
-    V2 Fw(ch * hl, sh * hl), Rt(-sh * hw, ch * hw);
-    V2 pts[4] = {car.pos + Fw - Rt, car.pos + Fw + Rt, car.pos - Fw + Rt, car.pos - Fw - Rt};
-    for (int k = 0; k < 4; k++) q[k] = c.toCam(Vec3{pts[k].x, 0.02f, pts[k].y});
-    fillPoly3D(g, c, q, 4, RGB(28, 30, 34));
+    float sl = th.light == 0 ? 2.5f : (th.light == 1 ? 7.0f : 0.0f);
+    V2 off(-cosf(th.sunAngle) * sl, -sinf(th.sunAngle) * sl);
+    for (int b = -1; b < nbots; b++) {
+      const Car& k = b < 0 ? car : bots[b];
+      float y = 0.02f;
+      if (b >= 0) {
+        V2 d = k.pos - car.pos;
+        if (d.x * d.x + d.y * d.y > 150.0f * 150.0f) continue;
+        y = groundAt(k.pos, k.seg) - hRef + 0.02f;
+      }
+      shadowOf(g, c, k, off, y);
+    }
   }
 
   // ---- G6 night: light pools under the lamps and the headlight beams,
@@ -521,18 +577,14 @@ void Game::drawWorld3D(Canvas& g) {
   }
   Vec3 carC = c.toCam(Vec3{car.pos.x, 0, car.pos.y});
   items[ni++] = {carC.z, 0, IT_CAR};
+  for (int k = 0; k < nbots; k++) {
+    Vec3 bc = c.toCam(Vec3{bots[k].pos.x, groundAt(bots[k].pos, bots[k].seg) - hRef, bots[k].pos.y});
+    if (bc.z > 3 && bc.z < VFAR && fabsf(bc.x) < bc.z * tanHalf + 12) items[ni++] = {bc.z, (int16_t)k, IT_BOT};
+  }
   sortFarToNear(items, ni);
 
-  CarPose pose;
-  pose.x = car.pos.x;
-  pose.z = car.pos.y;
-  pose.heading = car.heading;
-  {
-    float lat = -car.vel.x * sinf(car.heading) + car.vel.y * cosf(car.heading);
-    pose.roll = clampf(-lat * 0.0011f, -0.09f, 0.09f);  // lean out of the slide
-  }
-  pose.steer = car.steerVis * 0.45f;
-  pose.scale = CAR_SCALE;
+  const float lightsOn = th.light >= 1 || weatherSel == 2 ? 1.0f : 0.0f;  // pop-ups up at dusk, night, fog
+  CarPose pose = poseOf(car, lightsOn);
   pose.lift = 0.12f * sinf(time * 31.0f) * clampf(car.speed / 200.0f, 0, 1);
 
   for (int k = 0; k < ni; k++) {
@@ -626,6 +678,21 @@ void Game::drawWorld3D(Canvas& g) {
         }
         break;
       }
+      case IT_BOT: {
+        const Car& b = bots[i];
+        Cam3D bc = camAt(groundAt(b.pos, b.seg) - hRef);
+        CarPose bp = poseOf(b, lightsOn);
+        int lod = car3d::lodFor(it.z);
+        if (lod < 1) lod = 1;  // bots: detailed meshes are kept for the player (RAM)
+        car3d::drawModel(g, bc, CAR_MODELS[b.model], lod, bp, botPaint[i], false, FOG);
+        if ((night || rain) && it.z < 140) {
+          float sx, sy, dz;
+          for (int sd = -1; sd <= 1; sd += 2)
+            if (car3d::projectLocal(bc, bp, -2.15f, 0.62f, sd * 0.62f, sx, sy, dz) && dz > 2)
+              fillCircleAdd(g, (int)sx, (int)sy, (int)(60 / dz) + 1, b.braking ? RGB(140, 10, 6) : RGB(70, 6, 3));
+        }
+        break;
+      }
       case IT_CAR: {
         if (bumper) break;  // the camera is on the car
         car3d::build(CAR_MODELS[carIdx]);
@@ -636,7 +703,7 @@ void Game::drawWorld3D(Canvas& g) {
           float sx, sy, dz;
           for (int sd = -1; sd <= 1; sd += 2) {
             if (car3d::projectLocal(c, pose, -2.15f, 0.62f, sd * 0.62f, sx, sy, dz) && dz > 2)
-              fillCircleAdd(g, (int)sx, (int)sy, (int)(60 / dz) + 1, RGB(90, 8, 4));
+              fillCircleAdd(g, (int)sx, (int)sy, (int)(60 / dz) + 1, car.braking ? RGB(150, 12, 6) : RGB(90, 8, 4));
             if (car3d::projectLocal(c, pose, 2.2f, 0.55f, sd * 0.6f, sx, sy, dz) && dz > 2)
               fillCircleAdd(g, (int)sx, (int)sy, (int)(50 / dz) + 1, RGB(60, 56, 30));
           }

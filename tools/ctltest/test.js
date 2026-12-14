@@ -119,7 +119,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.screenshot({ path: out + '/ctl_menu.png' });
   await p.locator('#s_home button[data-go=modes]').click();
   await p.waitForTimeout(200);
-  check(await p.locator('#l_md button').count() === 2, 'lista de modos vinda do M5Stick');
+  check(await p.locator('#l_md button').count() === 3, 'lista de modos vinda do M5Stick (com o Trem de Drift)');
   await p.locator('#l_md button').nth(1).click();
   await p.locator('#l_tr button').nth(1).click();
   await p.waitForTimeout(150);
@@ -129,6 +129,35 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.waitForTimeout(400);
   check(log().includes('sel,1,1,0') && /sel,1,1,0\nstart/.test(log().replace(/\nI [^\n]*/g, '')), 'CORRER envia a escolha e o start');
   check(!(await p.locator('#menu').isVisible()), 'menu fecha ao correr');
+
+  // garagem: escolher carro, cor e padrao (Parte 8)
+  await p.locator('#menub').click();
+  await p.locator('#s_home button[data-go=gar]').click();
+  await p.waitForTimeout(300);
+  check(await p.locator('#s_gar').isVisible(), 'GARAGEM abre');
+  check(await p.locator('#l_gar button').count() === 4, 'garagem lista os carros do catalogo');
+  check((await p.locator('#l_gar').innerText()).includes('S'), 'classe do carro na lista');
+  await p.locator('#l_gar button').nth(3).click();
+  await p.waitForTimeout(100);
+  check((await p.locator('#gokd').innerText()).includes('Fera V8'), 'carro escolhido na garagem');
+  check(await p.locator('#gstat i').count() === 5, 'atributos do carro em barras');
+  await p.locator('#g_body button').nth(2).click();
+  await p.locator('#g_pat button[data-v="3"]').click();
+  await p.screenshot({ path: out + '/ctl_garage.png' });
+  await p.locator('#gok').click();
+  await p.waitForTimeout(400);
+  check(/sel,1,\d,3/.test(log()) && log().includes('pt,3,ffd600,ebb928,3'), 'garagem envia o carro e a pintura (' + log().split('\n').filter(l => l.startsWith('pt')).join('|') + ')');
+  await p.locator('#mback').click();
+  await p.waitForTimeout(100);
+  await p.locator('#s_home button[data-go=gar]').click();
+  await p.waitForTimeout(300);
+  check(await p.locator('#g_body button.act').evaluate(b => b.style.background).then(c => c.includes('255, 214, 0')), 'garagem lembra a pintura do M5Stick');
+  await p.locator('#gorig').click();
+  await p.locator('#gok').click();
+  await p.waitForTimeout(300);
+  check(log().trim().split('\n').filter(l => !l.startsWith('I ')).slice(-1)[0] === 'ptr', 'PINTURA ORIGINAL volta a cor de fabrica');
+  await p.locator('#mback').click();
+  await p.locator('#mback').click();
 
   // recordes
   await p.locator('#menub').click();

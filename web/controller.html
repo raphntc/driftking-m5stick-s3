@@ -112,6 +112,20 @@ canvas.px{image-rendering:pixelated;display:block}
 #rot{display:none;position:fixed;inset:0;background:#0b0d16;z-index:10;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:18px;text-align:center;padding:24px}
 #rot .ph{width:60px;height:100px;border:4px solid #fff;border-radius:12px;animation:r 1.6s infinite ease-in-out}
 @keyframes r{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+/* garagem (Parte 8) */
+#s_gar.show{grid-template-columns:1fr 1fr}
+#l_gar{grid-column:1/-1;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+#l_gar .mb{font-size:14px;padding:8px 6px}
+.cls{display:inline-block;min-width:18px;border-radius:5px;padding:0 4px;margin-right:4px;font-size:12px;color:#023;background:#8a90a8}
+.cls.D{background:#8a90a8}.cls.C{background:#5be08a}.cls.B{background:#0df}.cls.A{background:#ff9a40}.cls.S{background:#ffd600}
+.chip{display:inline-block;width:22px;height:10px;border-radius:3px;vertical-align:middle;margin-left:4px}
+.gpan{grid-column:1/-1;display:grid;grid-template-columns:240px 1fr;gap:10px;align-items:center}
+#gprev{background:#141828;border-radius:10px;width:240px;height:84px}
+#gstat{display:grid;grid-template-columns:76px 1fr;gap:3px 8px;font-size:12px;color:#c8cde0;align-items:center}
+#gstat i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#0df,#ffd600)}
+.sw{display:flex;flex-wrap:wrap;gap:5px}.sw button{width:30px;height:24px;border-radius:7px;border:2px solid #2d3557}
+.sw button.act{border-color:#fff;box-shadow:0 0 8px #fff8}
+#s_gar .amb{grid-template-columns:90px 1fr}
 </style>
 </head>
 <body>
@@ -159,7 +173,7 @@ canvas.px{image-rendering:pixelated;display:block}
     <button class="mb big go" data-go="quick">JOGAR R&Aacute;PIDO<small id="quickd">-</small></button>
     <button class="mb" data-go="modes">MODOS<small>modo, mapa e carro</small></button>
     <button class="mb dis" data-go="soon">CARREIRA<small>em breve</small></button>
-    <button class="mb dis" data-go="soon">GARAGEM<small>em breve</small></button>
+    <button class="mb" data-go="gar">GARAGEM<small>carros e pintura</small></button>
     <button class="mb" data-go="recs">RECORDES<small>TOP 10</small></button>
     <button class="mb" data-go="cfg">AJUSTES<small>controle, visual, som</small></button>
     <button class="mb" data-go="drive">DIRIGIR<small>voltar ao volante</small></button>
@@ -170,6 +184,11 @@ canvas.px{image-rendering:pixelated;display:block}
     <div class="amb"><span>HORA</span><div class="seg" id="g_hr"><button data-v="0">Do mapa</button><button data-v="1">Dia</button><button data-v="2">Tarde</button><button data-v="3">Noite</button></div>
     <span>CLIMA</span><div class="seg" id="g_wx"><button data-v="0">Seco</button><button data-v="1">Chuva</button><button data-v="2">Neblina</button></div></div>
     <button class="mb big go" id="race">CORRER!<small id="raced"></small></button></div>
+  <div class="scr" id="s_gar"><h3>GARAGEM</h3><div class="list" id="l_gar"></div>
+    <div class="gpan"><canvas id="gprev" width="240" height="84"></canvas><div id="gstat"></div></div>
+    <div class="amb"><span>CARROCERIA</span><div class="sw" id="g_body"></div><span>VINIL</span><div class="sw" id="g_vin"></div>
+    <span>PADR&Atilde;O</span><div class="seg" id="g_pat"><button data-v="0">Faixa</button><button data-v="1">Bicolor</button><button data-v="2">Cap&ocirc;/teto</button><button data-v="3">Racing</button><button data-v="4">Frente</button><button data-v="5">Porta</button></div></div>
+    <button class="mb" id="gorig">PINTURA ORIGINAL<small>a cor de f&aacute;brica</small></button><button class="mb go" id="gok">USAR ESTE CARRO<small id="gokd">-</small></button></div>
   <div class="scr" id="s_recs"><h3 id="recst">TOP 10</h3><div id="rect"></div></div>
   <div class="scr" id="s_ini"><h3>TOP 10! VOC&Ecirc; FICOU EM #<span id="inipos">1</span> &middot; SUAS INICIAIS</h3>
     <div id="inis"></div><button class="mb big go" id="iniok">GRAVAR</button></div>
@@ -584,7 +603,7 @@ const menu=(()=>{
     $('msub').textContent={home:'',modes:'1/3',maps:'2/3',cars:'3/3',recs:'',ini:''}[id]||'';};
   function open(id){if(!$('menu').classList.contains('show'))stack=[];
     if(stack[stack.length-1]!==id)stack.push(id);$('menu').classList.add('show');document.body.classList.add('mopen');show(id);
-    if(id==='recs')send('top');if(id==='modes'||id==='home')send('cat');}
+    if(id==='recs')send('top');if(id==='modes'||id==='home')send('cat');if(id==='gar')garage.open();}
   function back(){stack.pop();if(!stack.length){close();return;}show(stack[stack.length-1]);blip(440);}
   function close(){$('menu').classList.remove('show');document.body.classList.remove('mopen');stack=[];}
   function initials(pos){$('inipos').textContent=pos;open('ini');renderIni();}
@@ -598,7 +617,7 @@ function renderLists(){
   const md=$('l_md'),tr=$('l_tr'),car=$('l_car');md.innerHTML=tr.innerHTML=car.innerHTML='';
   CAT.md.forEach((m,i)=>item(md,i,m[1],m[2]+' voltas',i===SEL[1],i=>{SEL[1]=i;renderLists();menu.open('maps');}));
   CAT.tr.forEach((t,i)=>item(tr,i,t[1],t[2]+(t[4]!==undefined&&CAT.md[SEL[1]]&&CAT.md[SEL[1]][0]==='solo'?' · '+starsH(t[4]):''),i===SEL[0],i=>{SEL[0]=i;renderLists();menu.open('cars');}));
-  CAT.car.forEach((c,i)=>item(car,i,c[1],c[0],i===SEL[2],i=>{SEL[2]=i;renderLists();}));
+  CAT.car.forEach((c,i)=>item(car,i,carTitle(c),carSub(c),i===SEL[2],i=>{SEL[2]=i;renderLists();}));
   const nm=(a,i,k)=>a[i]?a[i][k]:'-';
   $('raced').textContent=nm(CAT.md,SEL[1],1)+' · '+nm(CAT.tr,SEL[0],1)+' · '+nm(CAT.car,SEL[2],1);
   $('quickd').textContent=nm(CAT.md,CAT.sel[1],1)+' · '+nm(CAT.tr,CAT.sel[0],1)+' · '+nm(CAT.car,CAT.sel[2],1);
@@ -606,7 +625,46 @@ function renderLists(){
 const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 const starsH=n=>'<b style="color:#ffd600">'+'★'.repeat(n)+'</b><span style="opacity:.45">'+'☆'.repeat(3-n)+'</span>';
 function trackMusic(){const t=CAT.tr[CAT.sel[0]];return t&&t[3]?t[3]:'';}
-function catalog(m){CAT=m;SEL=m.sel.slice();renderLists();}
+function catalog(m){CAT=m;SEL=m.sel.slice();renderLists();if($('s_gar').classList.contains('show'))garage.render();}
+// ---------------- garagem: carros (classe, atributos) e pintura
+const carTitle=c=>(c[2]?'<span class="cls '+c[2]+'">'+c[2]+'</span>':'')+c[1];
+const carSub=c=>c[3]?'pintura <span class="chip" style="background:#'+c[3]+'"></span><span class="chip" style="background:#'+c[4]+'"></span>':c[0];
+const garage=(()=>{
+  const COLS=['ff680a','d61c28','ffd600','1ec850','00968c','1e4096','0ad2ff','5c1c96','ff4fa8','ececec','8a8f9a','1c1c22'];
+  const STATS=[['Potência',0],['Velocidade',1],['Aderência',2],['Esterço',3],['Drift',4]];
+  let gi=0,paint=null;
+  const sig=c=>[c[3]||'ff680a',c[4]||'0ad2ff',c[5]||0];
+  function pick(i){gi=i;const c=CAT.car[i]||[];paint=(i===CAT.sel[2]&&CAT.pt)?CAT.pt.slice():sig(c);render();}
+  function swatches(el,k){el.innerHTML='';COLS.forEach(h=>{const b=document.createElement('button');b.style.background='#'+h;
+    b.className=paint[k]===h?'act':'';b.onclick=()=>{blip(990);paint[k]=h;render();};el.appendChild(b);});}
+  function draw(){const g=$('gprev').getContext('2d'),W=240,H=84;g.clearRect(0,0,W,H);
+    const P=[[14,56],[20,44],[70,38],[100,22],[160,20],[196,36],[226,40],[228,58]];  // perfil generico (frente a esquerda)
+    const poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fill();};
+    poly(P,'#'+paint[0]);
+    const v='#'+paint[1],pt=+paint[2];
+    if(pt===0)poly([[40,47],[200,45],[200,51],[40,53]],v);
+    else if(pt===1)poly([[14,49],[228,49],[228,58],[14,56]],v);
+    else if(pt===2)poly([[20,44],[70,38],[100,22],[160,20],[196,36],[192,39],[158,24],[102,26],[72,41],[22,47]],v);
+    else if(pt===3)poly([[20,42],[70,36],[100,20],[160,18],[196,34],[196,36],[160,21],[100,23],[70,39],[20,45]],v);
+    else if(pt===4)poly([[14,56],[20,44],[70,38],[64,58]],v);
+    else poly([[96,42],[150,41],[150,56],[96,57]],v);
+    poly([[100,24],[158,22],[184,36],[90,38]],'#1a2140');  // vidros
+    g.fillStyle='#16161a';[[54,58],[186,58]].forEach(w=>{g.beginPath();g.arc(w[0],w[1],12,0,7);g.fill();});
+    g.fillStyle='#c8ccd6';[[54,58],[186,58]].forEach(w=>{g.beginPath();g.arc(w[0],w[1],6,0,7);g.fill();});}
+  function render(){const c=CAT.car[gi];if(!c||!paint)return;
+    const l=$('l_gar');l.innerHTML='';CAT.car.forEach((k,i)=>item(l,i,carTitle(k),carSub(k),i===gi,pick));
+    const st=c[6]||[10,10,10,10,10,10];
+    $('gstat').innerHTML=STATS.map(s=>'<span>'+s[0]+'</span><i style="width:'+Math.round(Math.max(.1,Math.min(1,(st[s[1]]-6)/9))*100)+'%"></i>').join('');
+    swatches($('g_body'),0);swatches($('g_vin'),1);
+    $('g_pat').querySelectorAll('button').forEach(b=>b.classList.toggle('act',+b.dataset.v===+paint[2]));
+    $('gokd').textContent=c[1]+(c[2]?' · classe '+c[2]:'');draw();}
+  $('g_pat').onclick=e=>{const b=e.target.closest('button');if(!b)return;blip(990);paint[2]=+b.dataset.v;render();};
+  $('gorig').onclick=()=>{blip(660);paint=sig(CAT.car[gi]||[]);render();};
+  $('gok').onclick=()=>{blip(1320);const c=CAT.car[gi]||[];SEL[2]=gi;send('sel,'+CAT.sel[0]+','+CAT.sel[1]+','+gi);
+    const s=sig(c);setTimeout(()=>send(paint.join(',')===s.join(',')?'ptr':'pt,'+gi+','+paint[0]+','+paint[1]+','+paint[2]),80);
+    toast(c[1]+' NA GARAGEM!','#ffd600');};
+  return {open:()=>pick(CAT.sel[2]||0),render};
+})();
 function topTable(m){
   $('recst').textContent='TOP 10 · '+m.tr+' · '+m.md;
   let h='';for(let i=0;i<10;i++){const e=m.e[i];const c=i===0?'g':i===1?'s':i===2?'b':'';

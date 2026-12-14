@@ -22,7 +22,8 @@ tmp = tempfile.mkdtemp()
 exe = os.path.join(tmp, "banner")
 subprocess.check_call(["g++", "-O2", "-std=c++17", "-DDK_HOST_SIM", "-I", os.path.join(ROOT, "DriftKing"),
                        os.path.join(ROOT, "tools/banner/banner.cpp"), os.path.join(ROOT, "DriftKing/loading.cpp"),
-                       os.path.join(ROOT, "DriftKing/render3d.cpp"), "-o", exe])
+                       os.path.join(ROOT, "DriftKing/render3d.cpp"), os.path.join(ROOT, "DriftKing/carmesh.cpp"),
+                       os.path.join(ROOT, "DriftKing/cars.cpp"), "-o", exe])
 ppm = os.path.join(tmp, "scene.ppm")
 subprocess.check_call([exe, ppm, str(W), str(H), "1.8"])
 img = Image.open(ppm).convert("RGB").resize((W * SCALE, H * SCALE), Image.NEAREST)

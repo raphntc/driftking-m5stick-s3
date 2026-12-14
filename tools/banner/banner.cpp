@@ -1,7 +1,7 @@
 // Renders the 3D scene of the loading screen (no UI) at a banner size, for
 // tools/banner/make_banner.py. Pixels only: the logo is added in Python.
 //   g++ -O2 -std=c++17 -DDK_HOST_SIM -I DriftKing tools/banner/banner.cpp
-//       (continua) DriftKing/loading.cpp DriftKing/render3d.cpp -o tools/banner/banner
+//       (continua) DriftKing/loading.cpp DriftKing/render3d.cpp DriftKing/carmesh.cpp DriftKing/cars.cpp -o tools/banner/banner
 #include "loading.h"
 #include <cstdio>
 #include <cstdlib>
