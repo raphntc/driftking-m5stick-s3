@@ -21,6 +21,13 @@ static inline float frand() {  // 0..1
   rngState = rngState * 1664525u + 1013904223u;
   return (rngState >> 8) * (1.0f / 16777216.0f);
 }
+// the AI's mistakes draw from their own generator, reset at the start, so the
+// effects (smoke, sparks) and the frames drawn never change how a race goes
+static uint32_t aiRngState = 0x2468ace;
+static inline float aiRand() {  // 0..1
+  aiRngState = aiRngState * 1664525u + 1013904223u;
+  return (aiRngState >> 8) * (1.0f / 16777216.0f);
+}
 
 #include "palette.h"
 
@@ -414,6 +421,10 @@ void Game::start() {
   runSt = RunStats();
   lapGrass = false;
   trafficStart();
+  aiRngState = 0x2468aceu ^ (uint32_t)(trackIdx * 7919 + modeIdx * 104729);
+  rngState = 0x1234567u;  // the effects too: the same run draws the same smoke
+  crashCooldown = gutterCool = 0;
+  smokeAcc = sprayAcc = 0;
   lightClock = 0;
   brWas = false;
   lastLive = 0;
@@ -1118,8 +1129,8 @@ void Game::aiDrive(int k, Input& out, float dt) {
     int d = A.brakeSeg < 0 ? n : (c.seg - A.brakeSeg + n) % n;
     if (d > 25) {
       A.brakeSeg = (int16_t)c.seg;
-      if (frand() < A.mistakeNow) {
-        A.errKind = frand() < 0.5f ? 1 : 2;
+      if (aiRand() < A.mistakeNow) {
+        A.errKind = aiRand() < 0.5f ? 1 : 2;
         A.errT = 0.8f;
       }
     }
