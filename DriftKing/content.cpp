@@ -321,11 +321,14 @@ static const ClipDef FEST_CLIPS[] = {{185}, {315}, {360}, {415}, {575}, {650}, {
 #define N(a) (uint8_t)(sizeof(a) / sizeof(a[0]))
 const TrackDef TRACKS[] = {
   {"sol", "Por do Sol", SUNSET_CTRL, N(SUNSET_CTRL), 30, 5, 58, 8, &THEMES[0], nullptr, 0,
-   SUNSET_ZONES, N(SUNSET_ZONES), SUNSET_CLIPS, N(SUNSET_CLIPS), "horizonteroxo", {6000, 12000, 18000}},
+   SUNSET_ZONES, N(SUNSET_ZONES), SUNSET_CLIPS, N(SUNSET_CLIPS), "horizonteroxo", {6000, 12000, 18000},
+   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2},
   {"orla", "Orla", ORLA_CTRL, N(ORLA_CTRL), 32, 5, 62, 0, &THEMES[1], ORLA_PROPS, N(ORLA_PROPS),
-   ORLA_ZONES, N(ORLA_ZONES), ORLA_CLIPS, N(ORLA_CLIPS), "orlaproibida", {12000, 25000, 38000}},
+   ORLA_ZONES, N(ORLA_ZONES), ORLA_CLIPS, N(ORLA_CLIPS), "orlaproibida", {12000, 25000, 38000},
+   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2},
   {"porto", "Porto", PORTO_CTRL, N(PORTO_CTRL), 34, 5, 66, 10, &THEMES[2], PORTO_PROPS, N(PORTO_PROPS),
-   PORTO_ZONES, N(PORTO_ZONES), PORTO_CLIPS, N(PORTO_CLIPS), "conteiner808", {6000, 12000, 19000}},
+   PORTO_ZONES, N(PORTO_ZONES), PORTO_CLIPS, N(PORTO_CLIPS), "conteiner808", {6000, 12000, 19000},
+   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2},
   {"neon", "Grade Neon", NEON_CTRL, N(NEON_CTRL), 28, 4, 56, 0, &THEMES[3], NEON_PROPS, N(NEON_PROPS),
    NEON_ZONES, N(NEON_ZONES), NEON_CLIPS, N(NEON_CLIPS), "horizonteroxo", {7000, 14000, 22000}},
   {"zigue", "Zigue-Zague", ZIGUE_CTRL, N(ZIGUE_CTRL), 30, 4, 50, 0, &THEMES[4], ZIGUE_PROPS, N(ZIGUE_PROPS),
@@ -356,6 +359,8 @@ const ModeDef MODES[] = {
   // duels (Parte 11): one rival, two heats with the roles swapped
   {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri festival", 1},
   {"touge", "Touge", 1, true, RANK_SCORE, false, false, 1, false, "kiri zigue", 2},
+  // Mp4: the city with its traffic, alone: grazes score, touches cost
+  {"rush", "Hora do Rush", 2, true, RANK_SCORE, false, false, 0, false, "orla porto sol", 0, 2},
 };
 const int NUM_MODES = sizeof(MODES) / sizeof(MODES[0]);
 

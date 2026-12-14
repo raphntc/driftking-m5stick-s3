@@ -45,7 +45,7 @@ uint8_t VIS[Track::MAXP];
 struct Seg { float z; int16_t i; };
 Seg segs[Track::MAXP];
 
-enum ItemKind : uint8_t { IT_WALL_L, IT_WALL_R, IT_LAMP_L, IT_LAMP_R, IT_CAR, IT_PROP, IT_CLIP, IT_GATE, IT_GHOST, IT_BOT };
+enum ItemKind : uint8_t { IT_WALL_L, IT_WALL_R, IT_LAMP_L, IT_LAMP_R, IT_CAR, IT_PROP, IT_CLIP, IT_GATE, IT_GHOST, IT_BOT, IT_TRAFFIC };
 struct Item { float z; int16_t idx; uint8_t kind; };
 const int MAX_ITEMS = Track::MAXP * 2 + 96;
 const int MAX_PROP_ITEMS = 56;  // MAPAS.md: up to ~40-50 visible objects
@@ -586,6 +586,11 @@ void Game::drawWorld3D(Canvas& g) {
     Vec3 bc = c.toCam(Vec3{bots[k].pos.x, groundAt(bots[k].pos, bots[k].seg) - hRef, bots[k].pos.y});
     if (bc.z > 3 && bc.z < VFAR && fabsf(bc.x) < bc.z * tanHalf + 12) items[ni++] = {bc.z, (int16_t)k, IT_BOT};
   }
+  for (int k = 0; k < (hideTraffic ? 0 : ntraf); k++) {  // Mp4: civil cars
+    const TrafficCar& t = traf[k];
+    Vec3 tc = c.toCam(Vec3{t.pos.x, groundAt(t.pos, t.seg) - hRef, t.pos.y});
+    if (tc.z > 3 && tc.z < VFAR && fabsf(tc.x) < tc.z * tanHalf + 22 && ni < MAX_ITEMS) items[ni++] = {tc.z, (int16_t)k, IT_TRAFFIC};
+  }
   sortFarToNear(items, ni);
 
   const float lightsOn = th.light >= 1 || weatherSel == 2 ? 1.0f : 0.0f;  // pop-ups up at dusk, night, fog
@@ -681,6 +686,11 @@ void Game::drawWorld3D(Canvas& g) {
           if (night) fillCircleAdd(g, (int)sx, (int)sy, r * 2 + 1, RGB(56, 44, 8));  // glow
           g.fillCircle((int)sx, (int)sy, r, fogCol(th.lamp, it.z));
         }
+        break;
+      }
+      case IT_TRAFFIC: {
+        const TrafficCar& t = traf[i];
+        drawTraffic(g, camAt(groundAt(t.pos, t.seg) - hRef), FOG, i, it.z, night);
         break;
       }
       case IT_BOT: {

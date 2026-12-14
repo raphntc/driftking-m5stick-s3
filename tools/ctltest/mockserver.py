@@ -22,7 +22,7 @@ CATALOG = {"t": "l", "tr": [["sol", "Por do Sol", "Entardecer", "horizonteroxo",
                             ["kiri", "Monte Kiri", "Noite no Monte Kiri", "descidadekiri", 3],
                             ["garagem", "Garagem Espiral", "Garagem a noite", "neonnachuva", 0]],
            "md": [["da", "Drift", 3, 0, [1, 3, 5, 6]], ["corrida", "Corrida", 3, 1, [0, 2, 4, 5]],
-                  ["tandem", "Tandem", 1, 0, [1, 3, 6], 1]],
+                  ["tandem", "Tandem", 1, 0, [1, 3, 6], 1], ["rush", "Hora do Rush", 2, 0, [0, 1, 2], 0, 2]],
            "car": [["proto", "Prototipo DK", "C", "ff680a", "0ad2ff", 0, [10, 10, 10, 10, 10, 10]],
                    ["pardal", "Pardal R", "D", "ece4e4", "1a1a20", 1, [8, 9, 11, 11, 10, 9]],
                    ["lince", "Lince S", "D", "d61c28", "f5f5f5", 0, [9, 9, 10, 10, 11, 10]],
@@ -102,8 +102,9 @@ async def handler(ws):
                 await ws.send(json.dumps({"t": "e", "e": "zone", "v": 3}))
                 await ws.send(json.dumps({"t": "e", "e": "gutter", "v": 0}))
                 await ws.send(json.dumps({"t": "e", "e": "medal", "v": 2 * 4 + 3}))
+                await ws.send(json.dumps({"t": "e", "e": "graze", "v": 0}))
                 await ws.send(json.dumps({"t": "b", "base": 2340, "len": 420, "lm": 52, "ang": 180, "ad": 52,
-                                          "spd": 150, "sk": 138, "tr": 300, "tn": 3, "w": 1, "sv": 0,
+                                          "spd": 150, "sk": 138, "tr": 300, "tn": 3, "w": 1, "sv": 0, "gz": 2,
                                           "m": 3.5, "as": 0.8, "tot": 9492}))
             if i % 5 == 0:
                 s = [1.1, 5.8, 7.2, 0.9, 1.0, 2.1, 0.6, random.uniform(0, 4), 0.1]

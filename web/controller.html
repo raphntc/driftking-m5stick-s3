@@ -397,6 +397,7 @@ function breakdown(m){
   $('bkd').innerHTML=r('DRIFT',m.base)+r('Comprimento ('+m.lm+' m)','+'+m.len)+r('Ângulo máx. ('+m.ad+'°)','+'+m.ang)
     +r('Velocidade ('+m.sk+' km/h)','+'+m.spd)+r('Transições ('+m.tn+'×)','+'+m.tr)
     +(m.w||m.sv?r('Muro '+m.w+'× · Salvou '+m.sv+'×',''):'')
+    +(m.gz?r('Raspões no trânsito '+m.gz+'×',''):'')
     +(m.as<1?r('Ajudas','×'+f(m.as)):'')
     +'<div class="r t"><span>×'+f(m.m)+'</span><b>'+m.tot+'</b></div>';
   const b=$('bkd');b.style.opacity=1;clearTimeout(breakdown.h);breakdown.h=setTimeout(()=>b.style.opacity=0,3200);
@@ -450,6 +451,9 @@ function ev(m){
     case 'count':vib(40);break;
     case 'go':vib(200);toast('VAI!','#3e5');break;
     case 'clip':vib(35);toast('CLIP!','#3e5');break;
+    case 'graze':vib(15);toast('RASPÃO! +0,5x','#0df');break;
+    case 'weave':vib([20,30,20,30,40]);toast('COSTURA! 3 RASPÕES','#f4c');music.cheer();break;
+    case 'touch':vib(90);toast('ENCOSTOU NO TRÂNSITO: -50%','#f80');break;
     case 'crowd':vib([20,20,20,20,20]);toast('A TORCIDA FOI À LOUCURA!','#f4c');music.cheer();break;
     case 'zone':if(m.v===0){vib(200);toast('ZONA FALHOU','#f55');}else{vib([30,30,30]);toast('ZONA '+stars(m.v-1),'#ffd600');}break;
     case 'star':toast('DESAFIO '+stars(m.v),'#ffd600');break;

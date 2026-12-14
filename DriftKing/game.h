@@ -69,6 +69,7 @@ struct Track {
   // height under a point of segment i at fraction t
   float heightAt(int i, float t) const { return h[i] + (h[(i + 1) % n] - h[i]) * t; }
   float len = 0;              // total length (px)
+  float sd[MAXP];             // distance along the lap at each point (px)
   float halfW = 30;           // half asphalt width
   float curbW = 5;            // curb width
   float wallOff = 58;         // barrier distance from center
@@ -114,6 +115,24 @@ struct Car {
 // ---------------------------------------------------------------- fx
 struct Skid { int16_t x1, y1, x2, y2; int16_t h; uint8_t grass; };
 struct Smoke { float x, y, vx, vy, life, r, g; uint8_t dirt; };
+
+// Mp4: a civil car of the traffic. It rides a lane (distance along the lap +
+// lateral offset), lives only near the player and comes back ahead of him.
+enum TrafficKind : uint8_t { TK_HATCH = 0, TK_SEDAN, TK_VAN, TK_BUS, TK_TRUCK, TK_COUNT };
+struct TrafficCar {
+  bool on = false;
+  uint8_t kind = 0, col = 0;
+  float s = 0;            // distance along the lap (px, unwrapped: can pass len)
+  float off = 0, offT = 0;  // lateral offset now / wanted (lane)
+  float v = 0, vWant = 0; // speed (px/s)
+  float blinkT = 0;       // blinker on before a lane change
+  int seg = 0;
+  V2 pos;
+  float heading = 0;
+  float prevAlong = 0;    // player's position along it, last frame (grazes)
+  bool grazed = false, touched = false;
+  bool braking = false;
+};
 struct Spark { float x, y, h, vx, vy, vh, life, g; };
 
 enum GameState : uint8_t { ST_TITLE = 0, ST_COUNTDOWN, ST_RACE, ST_PAUSED, ST_FINISH };
@@ -123,6 +142,7 @@ enum GameEvent : uint8_t {
   EV_NONE = 0, EV_BANK, EV_WIPE, EV_CRASH, EV_LAP, EV_FINISH, EV_COUNT, EV_GO, EV_MULT, EV_BEST, EV_TOP, EV_ZONE, EV_CLIP, EV_STAR, EV_GUTTER, EV_MEDAL,
   EV_HEAT,  // duel: a heat is over (the next one starts by itself)
   EV_CROWD,  // Mp8: the crowd cheers a big combo (x4 and up)
+  EV_GRAZE, EV_WEAVE, EV_TOUCH,  // Mp4: a close pass of a traffic car, 3 in a combo, a touch (-50%)
 };
 
 struct NetStatus {            // filled by the main sketch, shown on screen
@@ -165,6 +185,7 @@ struct TopTable {
 
 // breakdown of a banked drift chain (MECANICAS.md P2)
 struct DriftBreak {
+  int grazes = 0;          // Mp4: close passes of traffic in this combo
   float base = 0;          // distance x angle x speed points
   float sidePx = 0;        // distance travelled sideways (px)
   float maxDeg = 0, maxKmh = 0;
@@ -339,6 +360,12 @@ class Game {
   const Car& bot(int i) const { return bots[i]; }
   int carHits() const { return hits; }  // car-to-car contacts since the start
   float crowd() const { return crowdHype; }
+  // Mp4: traffic
+  static const int MAX_TRAFFIC = 8;
+  int trafficCount() const { return ntraf; }
+  const TrafficCar& traffic(int i) const { return traf[i]; }
+  bool trafficOn() const { return ntraf > 0; }
+  static void trafficSize(int kind, float& halfLen, float& halfWid, float& height);
   int initsCount() const { return initsSeen; }  // special drift starts this run (M6)
   // what this run did, for the career's feats (C6)
   struct RunStats {
@@ -347,6 +374,8 @@ class Game {
     uint8_t maxTrans = 0;   // most transitions in one combo
     uint8_t cleanLaps = 0;  // laps without touching the grass
     float proxS = 0;        // tandem: seconds glued to the leader (proximity > 50%)
+    uint16_t grazes = 0;    // Mp4: close passes of traffic
+    uint8_t weaves = 0, touches = 0, trafficHits = 0;
   };
   const RunStats& runStats() const { return runSt; }
   // opponents' level (0 easy, 1 normal, 2 hard) and number: 3..5 in the
@@ -424,7 +453,8 @@ class Game {
   Car& testBot(int i) { return bots[i]; }
   void testCollide() { collideCars(); }
   void testSpawnBots(int n) { spawnBots(n); }
-  bool hideBots = false;  // test: draw the frame without the bots (cost of the cars)
+  bool hideBots = false;
+  bool hideTraffic = false;  // test: the same without the civil cars  // test: draw the frame without the bots (cost of the cars)
 
  private:
   void resetCar();
@@ -520,6 +550,18 @@ class Game {
   float multiplier = 1;     // 1..5 in 0.5 steps (P3)
   float crowdHype = 0;      // Mp8: seconds of cheering left (Festival)
   RunStats runSt;
+  TrafficCar traf[MAX_TRAFFIC];
+  int ntraf = 0;           // traffic cars on this run (0 = none)
+  uint32_t trafSeed = 1;
+  float trafRnd();
+  float progressS(const Car& c) const;
+  void trafficStart();
+  void trafficPlace(TrafficCar& t, float s, int lane);
+  void trafficStep(float dt);
+  void trafficCollide(Car& c, bool player);
+  float trafficAvoid(const Car& c, float lookPx, float* dist = nullptr) const;
+  float lightStopDist(float s) const;  // Mp6: distance to a red light's stop line ahead (-1 none)  // lateral shift to get past the traffic ahead
+  void drawTraffic(Canvas& g, const Cam3D& cam, const Fog& fog, int i, float depth, bool night);
   bool soloRaceOn = false;
   bool lapGrass = false;
   float chainTime = 0;      // time spent drifting in current chain

@@ -82,6 +82,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
 
   const card = await p.locator('#bkd').innerText();
   check(card.includes('9492') && card.includes('Transições'), 'conta do drift aparece no celular');
+  check(card.includes('Raspões no trânsito 2'), 'raspões do trânsito na conta do drift (Mp4)');
   await p.screenshot({ path: out + '/ctl_brk.png' });
 
   // ajustes: zona morta alta + nao volta
@@ -119,7 +120,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.screenshot({ path: out + '/ctl_menu.png' });
   await p.locator('#s_home button[data-go=modes]').click();
   await p.waitForTimeout(200);
-  check(await p.locator('#l_md button').count() === 3, 'tres modos vindos do M5Stick (Drift, Corrida e Tandem)');
+  check(await p.locator('#l_md button').count() === 4, 'quatro modos vindos do M5Stick (Drift, Corrida, Tandem e Hora do Rush)');
   await p.locator('#l_md button').nth(0).click();
   await p.waitForTimeout(150);
   const dmaps = await p.locator('#l_tr button').count();

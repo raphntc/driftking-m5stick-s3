@@ -586,13 +586,13 @@ static void sendCatalog() {
   for (int i = 0; i < NUM_MODES && n < 950; i++)
   {
     // modes: id, name, laps, race (1) or drift (0), the maps of the mode and
-    // the duel kind (0 none, 1 tandem, 2 touge)
+    // the duel kind (0 none, 1 tandem, 2 touge) and the traffic (Mp4)
     n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d,%d,[", i ? "," : "", MODES[i].id, MODES[i].name,
                   MODES[i].laps, MODES[i].race ? 1 : 0);
     int k = 0;
     for (int t = 0; t < NUM_TRACKS; t++)
       if (modeHasTrack(i, t)) n += snprintf(buf + n, sizeof(buf) - n, "%s%d", k++ ? "," : "", t);
-    n += snprintf(buf + n, sizeof(buf) - n, "],%d]", MODES[i].duel);
+    n += snprintf(buf + n, sizeof(buf) - n, "],%d,%d]", MODES[i].duel, MODES[i].traffic);
   }
   n += snprintf(buf + n, sizeof(buf) - n, "],\"car\":[");
   // cars: id, name, class, signature paint (body, vinyl, pattern), and the
@@ -616,12 +616,12 @@ static void sendCatalog() {
 // conta completa do drift somado (MECANICAS.md P2)
 static void sendBreakdown() {
   const DriftBreak& d = game.lastBreak();
-  char buf[200];
+  char buf[240];
   int n = snprintf(buf, sizeof(buf),
                    "{\"t\":\"b\",\"base\":%lu,\"len\":%lu,\"lm\":%d,\"ang\":%lu,\"ad\":%d,\"spd\":%lu,\"sk\":%d,"
-                   "\"tr\":%lu,\"tn\":%d,\"w\":%d,\"sv\":%d,\"m\":%.1f,\"as\":%.1f,\"tot\":%lu}",
+                   "\"tr\":%lu,\"tn\":%d,\"w\":%d,\"sv\":%d,\"gz\":%d,\"m\":%.1f,\"as\":%.1f,\"tot\":%lu}",
                    (unsigned long)d.base, (unsigned long)d.lenPts, (int)(d.sidePx / 8), (unsigned long)d.angPts, (int)d.maxDeg,
-                   (unsigned long)d.spdPts, (int)d.maxKmh, (unsigned long)d.transPts, d.trans, d.walls, d.saves, d.mult, d.assist,
+                   (unsigned long)d.spdPts, (int)d.maxKmh, (unsigned long)d.transPts, d.trans, d.walls, d.saves, d.grazes, d.mult, d.assist,
                    (unsigned long)d.total);
   ws.broadcastTXT(buf, n);
 }
@@ -936,6 +936,10 @@ static void handleEvents() {
   }
   if (ev & (1 << EV_LAP)) { beep(1568, 150); sendEvent("lap", game.lap()); saveLapRecord(); }
   if (ev & (1u << EV_CROWD)) { beep(1319, 60); sendEvent("crowd", 0); }  // a torcida do Festival (Mp8)
+  // Mp4: o transito
+  if (ev & (1u << EV_GRAZE)) { beep(1760, 25); sendEvent("graze", 0); }
+  if (ev & (1u << EV_WEAVE)) { beep(2093, 50); sendEvent("weave", 0); }
+  if (ev & (1u << EV_TOUCH)) { beep(220, 70); sendEvent("touch", 0); }
   if (ev & (1u << EV_HEAT)) {
     beep(game.duelHeat(game.duelHeatsDone() - 1).you >= game.duelHeat(game.duelHeatsDone() - 1).him ? 1760 : 440, 250);
     sendDuel();

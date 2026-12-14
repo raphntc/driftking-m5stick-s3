@@ -85,6 +85,7 @@ struct TrackDef {
   bool gutter;                  // concrete gutter on the inside of the curves
   uint8_t dirtFrom = 0, dirtTo = 0;  // F7: a dirt stretch, in % of the lap (none when equal)
   bool crowd = false;           // Mp8: a crowd that cheers a x5 combo
+  uint8_t lanes = 0;            // Mp4: traffic lanes (0 = no traffic on this map)
 };
 
 // How a race is played and won.
@@ -101,6 +102,7 @@ struct ModeDef {
   bool race;                    // race against AI opponents: positions, nitro (M8)
   const char* maps;             // ids of the maps of this mode, space separated (nullptr = all)
   uint8_t duel = 0;             // DuelKind: 1 tandem, 2 touge (one rival, two heats)
+  uint8_t traffic = 0;          // Mp4: civil traffic on maps with lanes (0 none, 1 light, 2 rush hour)
 };
 // is the map in the mode's list?
 bool modeHasTrack(int mode, int track);

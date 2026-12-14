@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 rm -rf sim/out && mkdir -p sim/out
-g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/sim.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp DriftKing/carmesh.cpp DriftKing/cars.cpp DriftKing/content.cpp DriftKing/scenery.cpp DriftKing/career.cpp DriftKing/duel.cpp -o sim/dksim
+g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/sim.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp DriftKing/carmesh.cpp DriftKing/cars.cpp DriftKing/content.cpp DriftKing/scenery.cpp DriftKing/career.cpp DriftKing/duel.cpp DriftKing/traffic.cpp -o sim/dksim
 ./sim/dksim sim/out
 python3 sim/render.py sim/out
 
@@ -20,5 +20,5 @@ g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/showroom.cpp DriftKing/r
 python3 sim/showroom.py sim/out_cars
 
 # fisica 2.0 (MECANICAS.md F1)
-g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/phys_test.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp DriftKing/carmesh.cpp DriftKing/cars.cpp DriftKing/content.cpp DriftKing/scenery.cpp DriftKing/duel.cpp -o sim/dkphys
+g++ -O2 -std=c++17 -Wall -DDK_HOST_SIM -I DriftKing sim/phys_test.cpp DriftKing/game.cpp DriftKing/game3d.cpp DriftKing/render3d.cpp DriftKing/carmesh.cpp DriftKing/cars.cpp DriftKing/content.cpp DriftKing/scenery.cpp DriftKing/duel.cpp DriftKing/traffic.cpp -o sim/dkphys
 ./sim/dkphys

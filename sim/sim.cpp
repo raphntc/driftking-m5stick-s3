@@ -617,7 +617,7 @@ int main(int argc, char** argv) {
     }
 
     int trem = -1;
-    for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race && !MODES[m].duel) trem = m;  // drift with 5 rivals
+    for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race && !MODES[m].duel && !MODES[m].traffic) trem = m;  // drift with 5 rivals
     if (trem < 0) { printf("FAIL: no drift mode\n"); fails++; }
     game.setRivals(1, 5, 5);
     const char* MAPS[] = {"sol", "orla", "kiri"};
@@ -684,6 +684,76 @@ int main(int argc, char** argv) {
       if (carsAdd > 0.40) { printf("FAIL: 6 cars too heavy to draw on %s\n", id); fails++; }
       if (cost.ratio() > 2.0) { printf("FAIL: %s with 6 cars over 2x of Por do Sol\n", id); fails++; }
     }
+
+    // ---- Mp4: Hora do Rush. The autopilot rides the city with the traffic:
+    // grazes happen, the traffic is the same run after run (one seed), and the
+    // Orla with 8 civil cars stays cheap to draw (>= 25 fps, PLANO Parte 12)
+    int rush = -1, grazesAll = 0;
+    for (int m = 0; m < NUM_MODES; m++) if (MODES[m].traffic >= 2) rush = m;
+    if (rush < 0) { printf("FAIL: no rush hour mode\n"); fails++; }
+    game.setRivals(1, 5, 0);
+    const char* RMAPS[] = {"orla", "porto", "sol"};
+    for (const char* id : RMAPS) {
+      if (rush < 0) break;
+      int k = 0;
+      while (k < NUM_TRACKS && strcmp(TRACKS[k].id, id) != 0) k++;
+      uint32_t sc[2] = {};
+      int grazes = 0, weaves = 0, touches = 0, hits = 0, maxView = 0;
+      float ts = 0;
+      DrawCost cost, bare;
+      for (int rep = 0; rep < 2; rep++) {
+        game.toTitle();
+        game.setMode(rush);
+        game.setTrack(k);
+        game.start();
+        ts = 0;
+        bool shot = false, bad = false;
+        int evG = 0;
+        while (game.state() != ST_FINISH && ts < 300) {
+          game.update(dt, game.demoInput());
+          ts += dt;
+          uint32_t ev = game.takeEvents();
+          if (ev & (1u << EV_GRAZE)) evG++;
+          int inView = 0;
+          for (int q = 0; q < game.trafficCount(); q++) {
+            const TrafficCar& tc = game.traffic(q);
+            if (!(tc.pos.x == tc.pos.x)) bad = true;
+            float dx = tc.pos.x - game.testCar().pos.x, dz = tc.pos.y - game.testCar().pos.y;
+            if (dx * dx + dz * dz < 200 * 200) inView++;
+          }
+          maxView = std::max(maxView, inView);
+          if (rep == 0 && !strcmp(id, "orla") && game.state() == ST_RACE && ((int)(ts * 120) % 24) == 0 && inView >= 2) {
+            cost.sample(net);
+            game.hideTraffic = true;
+            bare.sample(net);
+            game.hideTraffic = false;
+          }
+          if (rep == 0 && !shot && game.state() == ST_RACE && inView >= 3 && game.raceMs() > 6000) {
+            char nm[48];
+            snprintf(nm, sizeof nm, "17_rush_%s", id);
+            dump(out, nm, net);
+            shot = true;
+          }
+        }
+        if (bad) { printf("FAIL: a traffic car went NaN on %s\n", id); fails++; }
+        if (game.state() != ST_FINISH) { printf("FAIL: rush hour on %s not finished\n", id); fails++; }
+        sc[rep] = game.score();
+        const Game::RunStats& rs = game.runStats();
+        if (rep == 0) { grazes = rs.grazes; weaves = rs.weaves; touches = rs.touches; hits = rs.trafficHits; }
+        if (rep == 0 && evG != rs.grazes) { printf("FAIL: graze events %d for %d grazes\n", evG, rs.grazes); fails++; }
+      }
+      printf("rush  %-5s: %d civil cars (up to %d near), %.1fs score %u, grazes %d weaves %d touches %d hits %d",
+             id, game.trafficCount(), maxView, ts, sc[0], grazes, weaves, touches, hits);
+      if (cost.n) printf(", draw x%.2f of Por do Sol (traffic x%.2f, %d frames)", cost.medRatio(), cost.medRatio() - bare.medRatio(), cost.n);
+      printf("\n");
+      if (game.trafficCount() != 8) { printf("FAIL: rush hour without 8 civil cars on %s\n", id); fails++; }
+      if (sc[0] != sc[1]) { printf("FAIL: rush hour on %s not repeatable (%u vs %u)\n", id, sc[0], sc[1]); fails++; }
+      if (maxView < 3) { printf("FAIL: no traffic around the player on %s\n", id); fails++; }
+      if (hits > 3) { printf("FAIL: the autopilot crashes into the traffic on %s (%d)\n", id, hits); fails++; }
+      if (cost.n && cost.medRatio() > 1.6) { printf("FAIL: the Orla with traffic over 1.6x of Por do Sol (25 fps)\n"); fails++; }
+      grazesAll += grazes;
+    }
+    if (rush >= 0 && grazesAll < 3) { printf("FAIL: rush hour without grazes (%d)\n", grazesAll); fails++; }
 
     // ---- Parte 9: race against the AI (MECANICAS 6.4)
     int corrida = -1;
@@ -799,7 +869,7 @@ int main(int argc, char** argv) {
     // ---- Drift with rivals: they score like the player, the most points wins
     {
       int dm = -1;
-      for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race && !MODES[m].duel) dm = m;
+      for (int m = 0; m < NUM_MODES; m++) if (!MODES[m].race && !MODES[m].duel && !MODES[m].traffic) dm = m;
       int dMaps[16], nd = 0, wins = 0, losses = 0, zero = 0, races = 0;
       for (int t = 0; t < NUM_TRACKS; t++) if (modeHasTrack(dm, t)) dMaps[nd++] = t;
       double lv[3] = {}; int lvn[3] = {};

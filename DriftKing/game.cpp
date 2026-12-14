@@ -128,6 +128,7 @@ void Track::build(const TrackDef& def) {
     if (l < 1e-3f) l = 1;
     t = t * (1.0f / l);
     nrm[i] = V2(t.y, -t.x);  // left-hand normal (y down)
+    sd[i] = len;
     len += lenv(c[(i + 1) % n] - c[i]);
     if (c[i].x < minX) minX = c[i].x;
     if (c[i].y < minY) minY = c[i].y;
@@ -405,6 +406,7 @@ void Game::start() {
   zonesHit = clipsHit = zoneLastStars = initsSeen = 0;
   runSt = RunStats();
   lapGrass = false;
+  trafficStart();
   recN = 0;
   recT = 0;
   soloStars = -1;
@@ -1061,6 +1063,10 @@ void Game::aiDrive(int k, Input& out, float dt) {
     }
     if (fabsf(along) < 16 && fabsf(dl) < 13) A.laneWant += (dl > 0 ? -1.0f : 1.0f) * 30.0f * dt;  // alongside: keep off
   }
+  if (ntraf) {  // Mp4: the civil cars are slow, go around them
+    float sh = trafficAvoid(c, 30 + c.speed * 0.45f);
+    if (sh != 0) A.laneWant = c.lat + sh - track.lineOff[c.seg];
+  }
   A.lane += (A.laneWant - A.lane) * clampf(2.2f * dt, 0, 1);
 
   // layer 5: errors at braking points
@@ -1250,6 +1256,17 @@ void Game::autopilot(const Car& c, Input& out) {
     int ti = (c.seg + look) % n;
     if (track.bend[ti]) target = target + track.nrm[ti] * (track.bend[ti] * track.halfWAt(ti) * AP_GUT);
   }
+  bool trafBrake = false;
+  if (ntraf) {  // Mp4: steer past the traffic (close: grazes score)
+    float tdist;
+    float sh = trafficAvoid(c, 40 + c.speed * 0.7f, &tdist);
+    if (sh != 0) {
+      int ti = (c.seg + (int)clampf(tdist / 12.0f + 2, 2, (float)look)) % n;
+      target = track.c[ti] + track.nrm[ti] * clampf(c.lat + sh, -track.halfWAt(ti) + 4, track.halfWAt(ti) - 4);
+      // too close to get around: brake behind it
+      trafBrake = fabsf(sh) > 5 && tdist < 10 + c.speed * 0.3f;
+    }
+  }
   V2 d = target - c.pos;
   float want = atan2f(d.y, d.x);
   float diff = wrapAngle(want - c.heading);
@@ -1274,6 +1291,7 @@ void Game::autopilot(const Car& c, Input& out) {
     out.handbrake = false;
     if (bend > AP_BEND && c.speed > AP_SPD) { out.throttle = 0; out.brake = 0.5f; }
     if (bend > 0.6f && c.speed > 110 && !c.drifting && fabsf(dv) > 0.15f) out.handbrake = true;
+    if (trafBrake) { out.throttle = 0; out.brake = 0.7f; out.handbrake = false; }
     return;
   }
   out.brake = 0;
@@ -1281,6 +1299,7 @@ void Game::autopilot(const Car& c, Input& out) {
   if (bend > 0.9f && c.speed > 150) { out.throttle = 0; out.brake = 0.6f; }
   if (bend > 0.6f && c.speed > 110 && !c.drifting) out.handbrake = true;
   if (c.slip > 0.75f) out.throttle = 0.3f;  // don't spin
+  if (trafBrake) { out.throttle = 0; out.brake = 0.7f; out.handbrake = false; }
 }
 
 // ------------------------------------------------------------ scoring
@@ -1662,6 +1681,11 @@ void Game::update(float dt, const Input& inRaw) {
     }
   }
   if (nbots) collideCars();
+  if (ntraf && (st == ST_RACE || st == ST_FINISH)) {
+    trafficStep(dt);
+    trafficCollide(car, true);
+    for (int k = 0; k < nbots; k++) trafficCollide(bots[k], false);
+  }
   if (gutterCool > 0) gutterCool -= dt;
   if (car.inGutter && player && st == ST_RACE && gutterCool <= 0 && car.speed > 30) {
     emit(EV_GUTTER);  // the phone buzzes with the gutter
