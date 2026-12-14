@@ -218,7 +218,7 @@ chega com ela, e o jogador pode trocar pelo celular.
 
 ### Situação (Parte 8)
 
-K1 a K6 estão feitos. O que ficou diferente do plano:
+K1 a K6 estão feitos (o K6, listado também na Parte 14 do plano, ficou pronto aqui). O que ficou diferente do plano:
 
 - O **ducktail** é dado de seção (a última seção com o teto levantado na
   borda), sem tipo próprio; o Lince S usa.

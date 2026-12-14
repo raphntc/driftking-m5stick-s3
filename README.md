@@ -98,7 +98,16 @@
   asfalto, postes fazem poças de luz e as lâmpadas brilham.
 - 🎥 **Câmeras**: atrás (o campo de visão abre com a velocidade e a câmera
   balança para fora no drift), para‑choque e de cima, e um botão para **olhar
-  para trás**.
+  para trás**. No fim da corrida, o **REPLAY** passa o seu melhor drift com
+  câmeras de TV (beira da pista com zoom, helicóptero, câmera baixa) e o
+  **modo foto** congela a cena para girar a câmera em volta do carro e salvar
+  um PNG no celular.
+- 🔊 **Som do motor**: sintetizado no alto‑falante do M5Stick e/ou no celular,
+  com a nota pelo giro, troca de marcha, pneu cantando no drift e estouros do
+  escapamento ao tirar o pé. O botão 📻 troca de **rádio** (Touge FM, Phonk
+  808, Neon Wave, Fita K7, Rádio Garagem) com chiado entre as estações.
+- ✨ **HUD animado**: cortina nas trocas de cena, contagem com "soco", combo
+  que sobe do carro e multiplicador que pisca ao subir.
 - 🎯 **Linha de drift**: **zonas de drift** com 3 estrelas (portais na pista e
   no minimapa) e **pontos de clipping** (cones) que valem +0,5 no multiplicador.
 - 🚗 **Garagem com 12 carros** originais, inspirados nos clássicos do drift
@@ -365,6 +374,8 @@ DriftKing/
   cars.h / .cpp        fichas dos 12 carros (seções, peças, pintura, CarSpec e classe)
   career.h / .cpp      carreira: rivais, eventos, batalha, peças, índice e o save
   chip.h / .cpp        tocador chiptune de 2 vozes e as músicas do M5Stick
+  engine.h / .cpp      som do motor: nota pelo giro, marchas, pneu e escapamento
+  replay.cpp           replay do melhor drift com câmeras de TV e o modo foto
   loading.h / .cpp     tela de carregamento 3D
   gfx.h                camada gráfica (M5GFX no aparelho, mock no PC)
   controller_html.h    página do controle e músicas embutidas com gzip (gerado)
@@ -411,7 +422,10 @@ vivos ninguém fica dentro de uma via fechada (o trem do Pátio também). Na
 carreira, o bot parte do Pardal R e joga **a carreira inteira**: as dez ligas,
 os feitos e as dez batalhas, até vencer O Rei, sempre com o melhor carro da
 garagem que o evento permite e sem nenhum rival passando de 45 minutos de
-corrida. O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
+corrida. No som e no acabamento, a nota do motor segue o giro (com trocas de
+marcha, estouros e o pneu cantando só de lado), o HUD anima a cortina, a
+contagem, o combo e o multiplicador, e o replay segue o carro pelas quatro
+câmeras de TV em 100% dos quadros. O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
 lado, em 3/4 com faróis abertos, de trás freando, de cima e nos 3 níveis de
 detalhe.
 
@@ -458,7 +472,7 @@ de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)
 | 🕹️ Controle e visual | acelerador analógico, layouts, vibração, mini‑mapa, **papel de parede animado oldschool** (CRT, VHS, synthwave) ([CONTROLE.md](docs/CONTROLE.md)) |
 | 🎨 Gráficos | buffer duplo com DMA, céu sem faixas (pontilhado), noite com faróis e reflexos, fumaça transparente, sprites de fliperama, câmeras ([GRAFICOS.md](docs/GRAFICOS.md)) |
 | 🎵 Trilha sonora | músicas originais de eurobeat, phonk brasileiro e synthwave que **reagem ao combo**, tema por rival, rádios oldschool e sua própria música ([TRILHA.md](docs/TRILHA.md)) |
-| 🔊 Sensação | som de motor contínuo, replay, faíscas, câmera shake |
+| 🔊 Sensação | câmera tremendo nas batidas e vibração pelo ângulo do drift (o motor, o replay e as faíscas já estão no jogo) |
 
 ## Solução de problemas
 

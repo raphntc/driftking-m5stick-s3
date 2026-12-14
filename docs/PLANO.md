@@ -441,6 +441,35 @@ entregue em 2 metades (a e b) se ficar comprida.
   - faróis escamoteáveis e suspensão animados (K6);
   - replay com câmeras de TV + modo foto (G11);
   - **rádios oldschool** com chiado entre estações (S7).
+- **Pronto quando:** no simulador, a nota do motor sobe com o giro, as marchas
+  trocam, o escapamento estoura e o pneu só canta de lado; a cortina, a
+  contagem, o combo e o multiplicador aparecem animados; o replay segue o
+  carro pelas câmeras de TV e o modo foto gira em volta da cena parada. No
+  Playwright, o rádio troca de estação, o motor do celular segue o giro e a
+  foto do M5Stick vira um PNG.
+- **Feito:** **Motor (Fase 7):** `engine.cpp` sintetiza o motor no
+  alto‑falante do M5Stick em três canais (motor, pneu e escapamento): a nota
+  vai de 110 Hz em marcha lenta a 620 Hz no corte, cai um instante na troca de
+  marcha, o pneu canta só derrapando no asfalto e o escapamento estoura 2 a 4
+  vezes ao tirar o pé em giro alto. O som do motor sai no M5Stick, no celular,
+  nos dois ou em nenhum (Ajustes). **Ct8:** no celular, o motor é feito no Web
+  Audio (dente de serra e quadrada num filtro, ruído para o pneu, assobio do
+  turbo e estouros), seguindo o giro da telemetria. **S7:** o botão 📻 troca
+  de rádio (Touge FM, Phonk 808, Neon Wave, Fita K7 e Rádio Garagem) com
+  chiado entre as estações e o nome da faixa num letreiro; a estação troca de
+  faixa a cada duas voltas da música. **G9:** uma cortina diagonal cobre as
+  trocas de cena (largada, fim e volta ao título), a contagem cai com um
+  "soco" em vermelho, amarelo e verde, o combo guardado sobe do carro e
+  apaga, o multiplicador pisca quando sobe e as faixas de aviso entram e saem
+  deslizando. **K6** já estava feito desde a Parte 8. **G11:** o jogo guarda
+  os últimos 10 s de todos os carros (25 vezes por segundo) e separa a janela
+  do melhor drift da corrida; no fim, **REPLAY** no celular mostra esse drift
+  com cortes a cada 3 s entre duas câmeras na beira da pista (com zoom),
+  helicóptero e uma câmera baixa no lado do carro, em formato de TV. O **modo
+  foto** congela a cena: o volante gira a câmera em volta do carro, os pedais
+  aproximam e afastam, e **SALVAR** manda o quadro (RGB565, em faixas de 20
+  linhas) para o celular, que baixa um PNG 4× maior. Sem PSRAM, o replay só
+  reserva os 60 KB se sobrar memória.
 
 ### Parte 15 · Extras (escolher à vontade)
 - Layouts do controle (Ct5) e temas VHS, Fliperama, Painel anos 90 e LCD (Ct7).
@@ -520,7 +549,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 11 · Duelos (falta jogar no aparelho)
 - [x] Parte 12 · Cidade viva (falta medir o FPS no aparelho)
 - [x] Parte 13 · A Coroa (v1.0)
-- [ ] Parte 14 · Som e acabamento
+- [x] Parte 14 · Som e acabamento (v1.1)
 - [ ] Parte 15 · Extras
 - [ ] Parte 16 · Vitrine do projeto (README completo, banners e trailer)
 

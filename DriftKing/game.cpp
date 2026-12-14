@@ -1,5 +1,6 @@
 // DriftKing - 2D top-down drift game core.
 #include "game.h"
+#include "engine.h"
 #include "render3d.h"
 #include <math.h>
 #include <string.h>
@@ -434,6 +435,10 @@ void Game::start() {
   soloStars = -1;
   ghostOn = false;
   ghostSeg = 2;
+  rpReset();
+  wipeT = 0.45f;
+  popT = multPunch = 0;
+  multSeen = multiplier;
   st = ST_COUNTDOWN;
 }
 
@@ -457,10 +462,25 @@ void Game::toTitle() {
   resetCar();
   pendingScore = 0;
   bannerT = 0;
+  if (rpOn) replayStop();
+  wipeT = 0.45f;
+  popT = 0;
   st = ST_TITLE;
 }
 
 int Game::speedKmh() const { return (int)(car.speed * 0.94f + 0.5f); }
+
+void Game::engineInput(EngineIn& e) const {
+  int ang;
+  hudGauges(e.gear, e.rpm, ang);
+  e.throttle = thrNow;
+  e.slipDeg = car.slip * 57.3f;
+  e.speed = car.speed;
+  e.drifting = car.drifting;
+  e.onRoad = !car.onGrass && !car.onDirt;
+  e.boost = car.boost;
+  e.running = st != ST_TITLE;
+}
 
 void Game::hudGauges(int& gear, int& rpm, int& angDeg) const {
   static const float TOP[5] = {0.24f, 0.42f, 0.60f, 0.80f, 1.0f};
@@ -493,6 +513,7 @@ void Game::banner(const char* txt, uint16_t col, float t) {
   bannerTxt[sizeof(bannerTxt) - 1] = 0;
   bannerCol = col;
   bannerT = t;
+  bannerDur = t > 0.05f ? t : 0.05f;
 }
 
 // ------------------------------------------------------------ physics
@@ -1515,6 +1536,8 @@ void Game::scoring(float dt) {
       if (d.dist * 0.261f > runSt.bestDriftM) runSt.bestDriftM = d.dist * 0.261f;  // 1 px = 0.94 km/h per px/s = 0.261 m
       brk = d;
       breakShow = 1.6f;
+      popT = 1.0f; popVal = d.total; popMult = d.mult * d.assist;
+      rpKeep(d.total);  // G11: the best drift of the run is the replay
       emit(EV_BANK);
       if (lastBanked > 6000) banner("INSANO!", COL_ORANGE, 1.2f);
       else if (lastBanked > 2500) banner("DRIFT MONSTRO!", COL_YELLOW, 1.1f);
@@ -1638,6 +1661,7 @@ void Game::finishRace() {
     playerPlace = duelWin == 1 ? 1 : 2;
     st = ST_FINISH;
     finishTimer = 0;
+    wipeT = 0.45f;
     emit(EV_FINISH);
     return;
   }
@@ -1681,6 +1705,7 @@ void Game::finishRace() {
   }
   st = ST_FINISH;
   finishTimer = 0;
+  wipeT = 0.45f;
   emit(EV_FINISH);
 }
 
@@ -1688,9 +1713,18 @@ void Game::finishRace() {
 void Game::update(float dt, const Input& inRaw) {
   time += dt;
   if (bannerT > 0) bannerT -= dt;
+  if (wipeT > 0) wipeT -= dt;
+  if (popT > 0) popT -= dt;
+  if (multPunch > 0) multPunch -= dt;
+  if (multiplier > multSeen + 0.01f && st == ST_RACE) multPunch = 0.3f;
+  multSeen = multiplier;
   if (crowdHype > 0) crowdHype -= dt;
   if (crashCooldown > 0) crashCooldown -= dt;
 
+  if (rpOn) {  // G11: the replay drives the cars, nothing else moves
+    if (st != ST_FINISH) replayStop();
+    else { rpStep(dt, inRaw); return; }
+  }
   Input in = inRaw;
   bool player = true;
   switch (st) {
@@ -1729,6 +1763,7 @@ void Game::update(float dt, const Input& inRaw) {
   }
 
   int prevSeg = car.seg;
+  thrNow = in.throttle;
   if (!player) autoNitro(in);
   burnNitro(0, car, in, dt);
   physics(car, in, dt, player);
@@ -1859,6 +1894,8 @@ void Game::update(float dt, const Input& inRaw) {
     if (k.h < 0) { k.h = 0; k.vh = -k.vh * 0.4f; }
   }
 
+  if (st == ST_RACE) rpRecord(dt);  // G11: the last 10 s of every car
+
   // camera with look-ahead
   V2 target = car.pos + car.vel * 0.40f;
   float k = clampf(5.0f * dt, 0, 1);
@@ -1985,7 +2022,13 @@ void Game::drawHud(Canvas& g) {
     shadowText(g, buf, scrW / 2, 4, car.drifting ? COL_YELLOW : COL_WHITE);
     dkFont(g, DK_FONT_SMALL);
     snprintf(buf, sizeof(buf), "DRIFT x%.1f", multiplier);
-    shadowText(g, buf, scrW / 2, 21, mc);
+    if (multPunch > 0) {  // G9: the multiplier just went up: a punch of colour around it
+      int e = 2 + (int)(multPunch * 12);
+      g.drawRect(scrW / 2 - 30 - e, 20 - e / 2, 60 + 2 * e, 10 + e, mc);
+      shadowText(g, buf, scrW / 2, 21, COL_WHITE);
+    } else {
+      shadowText(g, buf, scrW / 2, 21, mc);
+    }
     // bar towards the next +0.5 (2 s of drift)
     if (multiplier < 5) {
       float f = stepTime / 2.0f;
@@ -2327,16 +2370,39 @@ void Game::render(Canvas& g, const NetStatus& net) {
   scrH = g.height();
   if (st == ST_TITLE && chOn) {
     drawChallenge(g);
+    drawWipe(g);
     if (scanlineFx) scanlines(g);
     return;
   }
   drawWorld3D(g);
   renderOverlay(g, net);
+  drawWipe(g);
   if (scanlineFx) scanlines(g);
   dkProf.mark(PF_HUD);
 }
 
 void Game::renderOverlay(Canvas& g, const NetStatus& net) {
+  if (phOn) return;  // G11: the photo is the scene alone
+  if (rpOn) {  // G11: a TV replay: letterbox, the red dot, the camera
+    g.fillRect(0, 0, scrW, 11, COL_BLACK);
+    g.fillRect(0, scrH - 11, scrW, 11, COL_BLACK);
+    dkFont(g, DK_FONT_SMALL);
+    g.setTextDatum(textdatum_t::middle_left);
+    if (((int)(time * 2)) & 1) g.fillCircle(7, 5, 3, COL_RED);
+    g.setTextColor(COL_WHITE);
+    g.drawString("REPLAY", 14, 5);
+    static const char* CAMS[4] = {"TV 1", "TV 2", "HELI", "CAM 4"};
+    g.setTextDatum(textdatum_t::middle_right);
+    g.setTextColor(COL_GREY);
+    g.drawString(CAMS[rpCamType & 3], scrW - 4, 5);
+    g.setTextDatum(textdatum_t::middle_center);
+    g.setTextColor(COL_YELLOW);
+    char buf[32];
+    if (rpBestScore) snprintf(buf, sizeof(buf), "MELHOR DRIFT  %lu", (unsigned long)rpBestScore);
+    else snprintf(buf, sizeof(buf), "OS ULTIMOS SEGUNDOS");
+    g.drawString(buf, scrW / 2, scrH - 5);
+    return;
+  }
   switch (st) {
     case ST_TITLE:
       if (chOn) { drawChallenge(g); return; }
@@ -2354,11 +2420,17 @@ void Game::renderOverlay(Canvas& g, const NetStatus& net) {
     drawDuelPanel(g, false);
   } else if (st == ST_COUNTDOWN) {
     char buf[4];
-    snprintf(buf, sizeof(buf), "%d", (int)ceilf(cdTime));
-    centerPanel(g, scrW / 2, scrH / 2, 46, 40, COL_YELLOW);
+    int n = (int)ceilf(cdTime);
+    snprintf(buf, sizeof(buf), "%d", n);
+    // G9: each number lands with a punch (the panel shrinks into place), 3 red, 2 yellow, 1 green
+    float ph = cdTime - floorf(cdTime);
+    if (ph <= 0) ph = 1;
+    float k = ph > 0.75f ? 1 + 2.0f * (ph - 0.75f) : 1;
+    uint16_t cc = n >= 3 ? COL_RED : n == 2 ? COL_YELLOW : COL_GREEN;
+    centerPanel(g, scrW / 2, scrH / 2, (int)(46 * k), (int)(40 * k), cc);
     dkFont(g, DK_FONT_BIG);
     g.setTextDatum(textdatum_t::middle_center);
-    g.setTextColor(COL_YELLOW);
+    g.setTextColor(cc);
     g.drawString(buf, scrW / 2, scrH / 2 + 1);
   } else if (st == ST_PAUSED) {
     centerPanel(g, scrW / 2, scrH / 2, 180, 44, COL_RED);
@@ -2371,13 +2443,54 @@ void Game::renderOverlay(Canvas& g, const NetStatus& net) {
     g.drawString("reconecte o controle", scrW / 2, scrH / 2 + 10);
   }
 
+  // G9: the banked combo rises out of the car and fades
+  if (popT > 0 && st != ST_TITLE) {
+    char buf[24];
+    float u = 1 - popT;
+    int y = scrH / 2 - 4 - (int)(u * 30);
+    uint16_t pc = popT > 0.5f ? COL_YELLOW : popT > 0.25f ? COL_ORANGE : COL_GREY;
+    dkFont(g, DK_FONT_MED);
+    g.setTextDatum(textdatum_t::middle_center);
+    snprintf(buf, sizeof(buf), "+%lu", (unsigned long)popVal);
+    shadowText(g, buf, scrW / 2 + 40, y, pc);
+    dkFont(g, DK_FONT_SMALL);
+    snprintf(buf, sizeof(buf), "x%.1f", popMult);
+    shadowText(g, buf, scrW / 2 + 40, y + 12, pc);
+  }
+
   if (bannerT > 0 && bannerTxt[0]) {
     dkFont(g, DK_FONT_MED);
     g.setTextDatum(textdatum_t::middle_center);
     int w = (int)strlen(bannerTxt) * 9 + 14;
     int y = scrH / 2 + 26;
-    g.fillRect(scrW / 2 - w / 2, y - 10, w, 20, COL_PANEL);
+    // G9: slides in from the left, out to the right
+    float el = bannerDur - bannerT;
+    int dx = el < 0.12f ? -(int)((1 - el / 0.12f) * (scrW / 2 + w / 2))
+           : bannerT < 0.1f ? (int)((1 - bannerT / 0.1f) * (scrW / 2 + w / 2)) : 0;
+    int cx = scrW / 2 + dx;
+    g.fillRect(cx - w / 2, y - 10, w, 20, COL_PANEL);
+    g.fillRect(cx - w / 2, y - 10, 3, 20, bannerCol);
     g.setTextColor(bannerCol);
-    g.drawString(bannerTxt, scrW / 2, y);
+    g.drawString(bannerTxt, cx, y);
+  }
+}
+
+// G9: a diagonal curtain wipes off the screen on every scene change (start, title, finish)
+void Game::drawWipe(Canvas& g) {
+  if (wipeT <= 0) return;
+  float p = wipeT / 0.45f;  // 1 -> 0
+  const int BANDS = 9;
+  int bh = scrH / BANDS + 1;
+  for (int i = 0; i < BANDS; i++) {
+    float c = clampf(p * 1.6f - i * 0.07f, 0, 1);
+    if (c <= 0) continue;
+    int w = (int)(c * (scrW + 24));
+    int x = scrW - w;
+    int y = i * bh;
+    uint16_t col = (i & 1) ? COL_PANEL : 0x0000;
+    // skewed edge: a triangle sticking out of each band
+    g.fillRect(x, y, w, bh, col);
+    g.fillTriangle(x, y, x, y + bh, x - 12, y + bh, col);
+    g.drawLine(x, y, x - 12, y + bh - 1, COL_YELLOW);
   }
 }

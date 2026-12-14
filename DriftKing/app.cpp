@@ -20,6 +20,7 @@
 #include "loading.h"
 #include "controller_html.h"
 #include "chip.h"
+#include "engine.h"
 
 // ------------------------------------------------------------ config
 static const char* AP_PASS = "drift1234";   // senha do Wi-Fi (min. 8 caracteres)
@@ -52,6 +53,7 @@ static char ipStr[16] = "192.168.4.1";
 static Input input;
 static uint32_t lastInputMs = 0;
 static volatile bool startRequested = false;
+static int shotClient = -1;  // G11: o celular pediu a foto do proximo quadro
 static int controllers = 0;
 static bool soundOn = true;
 static bool showFps = false;  // segure o botao B para mostrar
@@ -262,6 +264,35 @@ static void chipTone(float freq, uint32_t ms, int ch) {
 static void jingle(int id) {
   if (soundOn && musicM5) chip.play(id, millis());
 }
+// som do motor (Parte 14): 0 desligado, 1 no M5Stick, 2 no celular, 3 nos dois
+static uint8_t engMode = 1;
+static EngineSound engine;
+static const uint8_t CH_ENG = 3, CH_TYRE = 4, CH_POP = 5;  // os canais 0..2 sao dos bipes e do chiptune
+static void engineUpdate(float dt) {
+  static bool on = false;
+  bool want = soundOn && (engMode & 1) && game.state() != ST_TITLE && !game.replaying();
+  if (!want) {
+    if (on) { M5.Speaker.stop(CH_ENG); M5.Speaker.stop(CH_TYRE); M5.Speaker.stop(CH_POP); on = false; engine.reset(); }
+    return;
+  }
+  on = true;
+  EngineIn ei;
+  game.engineInput(ei);
+  EngineOut eo = engine.step(ei, dt);
+  M5.Speaker.setChannelVolume(CH_ENG, eo.engVol / 2);  // o motor fica por baixo dos bipes
+  M5.Speaker.tone(eo.engHz, 200, CH_ENG, true, ENGINE_WAVE, sizeof ENGINE_WAVE);
+  if (eo.tyreVol) {
+    M5.Speaker.setChannelVolume(CH_TYRE, eo.tyreVol / 3);
+    M5.Speaker.tone(eo.tyreHz, 120, CH_TYRE, true);
+  } else {
+    M5.Speaker.stop(CH_TYRE);
+  }
+  if (eo.popHz > 0) {
+    M5.Speaker.setChannelVolume(CH_POP, 200);
+    M5.Speaker.tone(eo.popHz, eo.popMs, CH_POP, true, POP_WAVE, sizeof POP_WAVE);
+  }
+}
+
 // musica do modo atracao: toca na tela inicial e para ao sair dela
 static void musicUpdate() {
   uint32_t now = millis();
@@ -345,6 +376,12 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         ws.sendTXT(num, out, n2);
       }
       else if (strcmp(buf, "start") == 0) startRequested = true;
+      else if (strcmp(buf, "replay") == 0) {  // G11: replay do melhor drift (liga/desliga)
+        if (game.replaying()) game.replayStop();
+        else game.replayStart();
+      }
+      else if (strncmp(buf, "photo,", 6) == 0) game.photo(buf[6] == '1');  // G11: modo foto
+      else if (strcmp(buf, "shot") == 0) shotClient = num;  // G11: manda o quadro
       else if (buf[0] == 'k') careerCommand(buf);
       else if (strncmp(buf, "assist,", 7) == 0) {  // ajudas: 0 pro, 1 normal, 2 iniciante
         game.setAssist(atoi(buf + 7));
@@ -400,6 +437,11 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         sendConfig();
       }
       else if (strncmp(buf, "pm,", 3) == 0) phoneMusic = buf[3] == '1';  // celular tocando musica
+      else if (strncmp(buf, "eng,", 4) == 0) {  // som do motor: 0 nenhum, 1 M5Stick, 2 celular, 3 os dois
+        engMode = (uint8_t)(atoi(buf + 4) & 3);
+        prefs.putUChar("eng", engMode);
+        sendConfig();
+      }
       else if (strncmp(buf, "mus,", 4) == 0) {  // musica no M5Stick
         musicM5 = buf[4] == '1';
         prefs.putBool("mus", musicM5);
@@ -466,7 +508,7 @@ static void sendMap() {
   int step = t.n > 96 ? (t.n + 95) / 96 : 1;
   for (int i = 0, k = 0; i < t.n && n < (int)sizeof buf - 24; i += step, k++)
     n += snprintf(buf + n, sizeof buf - n, "%s%d,%d", k ? "," : "", mmx(t.c[i].x), mmy(t.c[i].y));
-  n += snprintf(buf + n, sizeof buf - n, "]}");
+  n += snprintf(buf + n, sizeof buf - n, "],\"ry\":%d}", game.photoMode() ? 2 : game.replaying() ? 1 : 0);
   ws.broadcastTXT(buf, n);
 }
 
@@ -557,9 +599,9 @@ static void sendConfig() {
   char buf[128];
   int n = snprintf(buf, sizeof(buf),
                    "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f,\"sl\":%d,\"mu\":%d,\"hr\":%d,\"wx\":%d,\"cm\":%d,"
-                   "\"ai\":[%d,%d,%d]}",
+                   "\"en\":%d,\"ai\":[%d,%d,%d]}",
                    game.assist(), game.physics(), game.assistPointMul(), game.scanlineFx ? 1 : 0, musicM5 ? 1 : 0,
-                   game.ambientTod(), game.ambientWeather(), game.camera(), game.rivalLevel(), game.rivalCount(), game.driftRivalCount());
+                   game.ambientTod(), game.ambientWeather(), game.camera(), engMode, game.rivalLevel(), game.rivalCount(), game.driftRivalCount());
   ws.broadcastTXT(buf, n);
 }
 
@@ -1038,6 +1080,7 @@ static void bootSequence() {
   game.setCamera(prefs.getUChar("cam", 0));
   game.scanlineFx = prefs.getBool("scan", false);
   musicM5 = prefs.getBool("mus", true);
+  engMode = prefs.getUChar("eng", 1) & 3;
   chip.begin(chipTone);
   loadRecords();
   loadCareer();
@@ -1140,6 +1183,7 @@ void loop() {
   handleEvents();
   if (game.topChanged) saveTop();
   musicUpdate();
+  engineUpdate(frame);
 
   // ---- telemetria para o celular
   static uint32_t lastTel = 0, lastPerf = 0;
@@ -1164,6 +1208,19 @@ void loop() {
   // ---- desenho
   beginDraw();
   game.render(canvas, net);
+  if (shotClient >= 0) {  // G11: a foto vai antes do FPS (RGB565, bytes na ordem da tela)
+    char hd[64];
+    int hn = snprintf(hd, sizeof hd, "{\"t\":\"shot\",\"w\":%d,\"h\":%d}", (int)canvas.width(), (int)canvas.height());
+    ws.sendTXT((uint8_t)shotClient, hd, hn);
+    // em faixas de 20 linhas: a biblioteca copia cada mensagem (64 KB de uma vez nao cabem)
+    const uint8_t* px = (const uint8_t*)canvas.getBuffer();
+    const size_t row = (size_t)canvas.width() * 2;
+    for (int y = 0; y < canvas.height(); y += 20) {
+      int rows = canvas.height() - y < 20 ? canvas.height() - y : 20;
+      ws.sendBIN((uint8_t)shotClient, px + y * row, rows * row);
+    }
+    shotClient = -1;
+  }
   if (showFps) {
     drawPerfOverlay();
     dkProf.mark(PF_HUD);

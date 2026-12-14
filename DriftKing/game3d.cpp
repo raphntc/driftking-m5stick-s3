@@ -356,8 +356,12 @@ void Game::drawWorld3D(Canvas& g) {
   // ---- camera rig behind the car
   Cam3D c;
   const float speedK = clampf(car.speed / 230.0f, 0, 1);
-  const bool bumper = camMode == CAM_BUMPER, top = camMode == CAM_TOP;
-  if (bumper) {  // G8: low on the front (or rear) bumper, along the car
+  const bool bumper = camMode == CAM_BUMPER && !camOv, top = camMode == CAM_TOP && !camOv;
+  if (camOv) {  // G11: the replay's TV cameras and the photo orbit
+    c.yaw = camOvYaw;
+    c.pos = {camOvX, camOvY - groundAt(car.pos, car.seg), camOvZ};
+    c.pitch = camOvPitch;
+  } else if (bumper) {  // G8: low on the front (or rear) bumper, along the car
     float yw = car.heading + (lookBack ? 3.14159f : 0);
     float hx = cosf(car.heading), hz = sinf(car.heading), d = lookBack ? -7.5f : 6.5f;
     c.yaw = yw;
@@ -380,13 +384,14 @@ void Game::drawWorld3D(Canvas& g) {
   // Mp3: heights are drawn relative to the road under the car, and the
   // camera tilts with the slope ahead
   const float hRef = groundAt(car.pos, car.seg);
-  if (track.hilly && !top) {
+  if (track.hilly && !top && !camOv) {
     int a = car.seg, b = (car.seg + 4) % track.n;
     V2 dv = track.c[b] - track.c[a];
     float run = sqrtf(dv.x * dv.x + dv.y * dv.y);
     if (run > 1) c.pitch -= atanf((track.h[b] - track.h[a]) / run) * (lookBack ? -0.6f : 0.6f);
   }
   c.focal = scrW * (bumper ? 0.5f : 0.58f) * (top ? 1.0f : 1.0f - 0.14f * speedK);  // G8: wider at speed
+  if (camOv) c.focal = scrW * 0.58f * camOvZoom;
   c.cx = scrW * 0.5f;
   c.cy = scrH * 0.50f;
   c.nearZ = 1.5f;

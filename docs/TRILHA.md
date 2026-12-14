@@ -173,7 +173,7 @@ atrapalha.
 | S4 | **Sua trilha** (arquivos do celular) com filtro reativo | — |
 | S5 | Faixas por região: phonk brasileiro (Porto Brasa) e eurobeat (touge) primeiro | cada região com 2 faixas — Parte 13: **Poeira Vermelha** (phonk brasileiro: Canavial e Deserto), **Trilho de Ferro** (phonk industrial: Pátio e Aeroporto), **Lago de Cristal** (synthwave gelada: Lago Congelado) e **Aurora na Turnpike** (eurobeat: Turnpike, Sete Curvas e Passo Velho; o Iroha Duplo usa a Descida de Kiri) |
 | S6 | Temas dos rivais, tema "Coroa", vinhetas de vitória/derrota, subir um tom na última volta, camada de tensão no tandem/touge | Parte 11: vinhetas de vitória e derrota e os temas de Duda, Mika, Barbosa e Iara no chiptune do M5; camada de tensão (zumbido e coração) no celular. Parte 13: os temas de Theo, Nina, Kenji, Orca e Rex, e o tema **"Coroa"** do Rei (fanfarra lenta em si bemol), que toca na tela de desafio do Rei e de novo quando você o vence. Falta subir um tom na última volta |
-| S7 | **Rádios oldschool** com chiado entre estações | — |
+| S7 | **Rádios oldschool** com chiado entre estações | Parte 14: botão 📻 e Ajustes → Rádio: Faixa do mapa, Touge FM (eurobeat), Phonk 808, Neon Wave (synthwave), Fita K7 (sua trilha) e Rádio Garagem; chiado de rádio entre as estações, letreiro com a faixa, e a estação troca de faixa a cada duas voltas |
 | S8 | Mini editor de faixas + créditos da comunidade | — |
 
 ---

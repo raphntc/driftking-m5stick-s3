@@ -87,7 +87,7 @@ async def handler(ws):
         i = 0
         while True:
             i += 1
-            await ws.send(json.dumps({"t": "s", "st": 2, "sc": 4321, "pd": 512, "m": 3, "sp": 137, "lap": 2,
+            await ws.send(json.dumps({"t": "s", "st": RACE.get("st", 2), "ry": RACE.get("ry", 0), "sc": 4321, "pd": 512, "m": 3, "sp": 137, "lap": 2,
                                       "laps": 3, "tm": 1000, "bl": 0, "hi": 9000, "dr": 1,
                                       "ps": 2 if RACE["on"] else 0, "pn": 6, "nt": 100,
                                       "g": 3, "rp": 6200, "an": -38,
@@ -164,6 +164,22 @@ async def handler(ws):
                     else:
                         cfg["cm"] = int(a[1])
                     await ws.send(json.dumps(cfg))
+                if m == 'fintest':  # teste: a corrida terminou (G11)
+                    RACE["st"] = 4
+                if m == 'replay':  # G11: liga / desliga o replay
+                    if RACE.get("ry", 0):
+                        RACE["ry"], RACE["st"] = 0, 2
+                    else:
+                        RACE["ry"] = 1
+                if m.startswith('photo,') and RACE.get("ry", 0):
+                    RACE["ry"] = 2 if m[6] == '1' else 1
+                if m == 'shot':  # um quadro 240x135: metade de cima vermelha, a de baixo azul (RGB565, byte alto primeiro)
+                    await ws.send(json.dumps({"t": "shot", "w": 240, "h": 135}))
+                    top = bytes([0xF8, 0x00]) * (240 * 67)
+                    bot = bytes([0x00, 0x1F]) * (240 * 68)
+                    img = top + bot
+                    for y in range(0, 135, 20):  # em faixas de 20 linhas, como o M5Stick
+                        await ws.send(img[y * 480:min(135, y + 20) * 480])
                 if m == 'kget':
                     await ws.send(json.dumps(CAREER))
                 if m == 'kendtest':  # teste: a carreira terminada (O Rei vencido)

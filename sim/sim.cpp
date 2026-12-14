@@ -5,6 +5,7 @@
 //   ./sim/run.sh builds it (see there for the file list)
 #include "game.h"
 #include "career.h"
+#include "engine.h"
 #include <cstdio>
 #include <cmath>
 #include <string>
@@ -1241,6 +1242,151 @@ int main(int argc, char** argv) {
     game.setTrack(0);
   }
 
+    // ---- Parte 14: the engine sound of the M5Stick speaker on a race: the
+    // note follows the rpm, the gears go up, the tyres squeal only sideways,
+    // the exhaust pops when the throttle is lifted at high rpm
+    {
+      int cm = 0;
+      for (int m = 0; m < NUM_MODES; m++) if (MODES[m].race && !MODES[m].sprint && !MODES[m].traffic && !MODES[m].duel) { cm = m; break; }
+      game.toTitle();
+      game.setMode(cm);
+      game.setTrack(0);
+      game.setCar(0);
+      game.setRivals(1, 3, 0);
+      game.start();
+      EngineSound es;
+      es.reset();
+      float ts = 0, minHz = 1e9f, maxHz = 0;
+      double hzLo = 0, hzHi = 0, sqDrift = 0, sqGrip = 0;
+      int nLo = 0, nHi = 0, nDrift = 0, nGrip = 0;
+      while (game.state() != ST_FINISH && ts < 300) {
+        game.update(dt, game.demoInput());
+        ts += dt;
+        game.takeEvents();
+        if (game.state() != ST_RACE) continue;
+        EngineIn ei;
+        game.engineInput(ei);
+        EngineOut eo = es.step(ei, dt);
+        minHz = std::min(minHz, eo.engHz);
+        maxHz = std::max(maxHz, eo.engHz);
+        if (es.rpmSmooth() < 3000) { hzLo += eo.engHz; nLo++; }
+        if (es.rpmSmooth() > 6000) { hzHi += eo.engHz; nHi++; }
+        if (ei.drifting && ei.slipDeg > 20 && ei.speed > 60 && ei.onRoad) { sqDrift += eo.tyreVol; nDrift++; }
+        if (!ei.drifting) { sqGrip += eo.tyreVol; nGrip++; }
+      }
+      hzLo /= std::max(1, nLo);
+      hzHi /= std::max(1, nHi);
+      sqDrift /= std::max(1, nDrift);
+      sqGrip /= std::max(1, nGrip);
+      printf("engine: note %.0f..%.0f Hz (%.0f under 3000 rpm, %.0f over 6000), %d gear changes, %d exhaust pops, "
+             "tyres %.0f in a drift / %.0f gripping\n", minHz, maxHz, hzLo, hzHi, es.shifts, es.pops, sqDrift, sqGrip);
+      if (!(hzHi > hzLo * 1.5) || minHz < 90 || maxHz > 700) { printf("FAIL: the engine note does not follow the rpm\n"); fails++; }
+      if (es.shifts < 3 || es.pops < 2) { printf("FAIL: no gear changes or exhaust pops\n"); fails++; }
+      if (sqDrift < 40 || sqGrip > 0) { printf("FAIL: the tyre squeal is not the drift's\n"); fails++; }
+    }
+
+    // ---- Parte 14 · G9: the animated HUD: a curtain wipes the scene changes,
+    // the countdown punches in, the banked combo rises and the multiplier
+    // punches when it goes up
+    {
+      game.toTitle();
+      game.setMode(0);
+      game.setTrack(0);
+      game.setCar(0);
+      game.setRivals(0, 3, 0);
+      game.start();
+      float w0 = game.wipe();
+      int wipeOff = -1, pops = 0, punches = 0, shot = 0;
+      bool popSeen = false, punchSeen = false;
+      for (int f = 0; f < 120 * 90 && game.state() != ST_FINISH; f++) {
+        game.update(dt, game.demoInput());
+        game.takeEvents();
+        if (wipeOff < 0 && game.wipe() <= 0) wipeOff = f;
+        if (f == 6) dump(out, "g9_wipe", net);
+        if (game.state() == ST_COUNTDOWN && f == 70 && !shot++) dump(out, "g9_countdown", net);
+        bool p = game.comboPop() > 0.6f, q = game.punch() > 0;
+        if (p && !popSeen) { pops++; if (pops == 2) dump(out, "g9_combo", net); }
+        if (q && !punchSeen) { punches++; if (punches == 3) dump(out, "g9_punch", net); }
+        popSeen = p;
+        punchSeen = q;
+      }
+      printf("g9: wipe %.2f s at the start, gone after %d frames; %d combo pop-ups, %d multiplier punches\n", w0, wipeOff, pops, punches);
+      if (w0 < 0.4f || wipeOff < 0 || wipeOff > 60) { printf("FAIL: no scene wipe\n"); fails++; }
+      if (pops < 2 || punches < 3) { printf("FAIL: the combo pop-ups / multiplier punches do not show\n"); fails++; }
+      game.toTitle();
+      if (game.wipe() < 0.4f) { printf("FAIL: no wipe back to the title\n"); fails++; }
+      game.setRivals(0, 3, 0);
+    }
+
+    // ---- Parte 14 · G11: the replay of the best drift from the TV cameras,
+    // and the photo mode orbiting the car
+    {
+      game.toTitle();
+      game.setMode(0);
+      game.setTrack(0);
+      game.setCar(0);
+      game.setRivals(1, 3, 3);
+      game.start();
+      float ts = 0;
+      while (game.state() != ST_FINISH && ts < 400) { game.update(dt, game.demoInput()); game.takeEvents(); ts += dt; }
+      for (int i = 0; i < 120; i++) game.update(dt, Input());
+      V2 before = game.player().pos;
+      bool ok = game.replayStart();
+      float secs = game.replaySeconds();
+      int seen = 0, frames = 0, camSeen = 0, shots = 0;
+      float moved = 0;
+      V2 last = game.player().pos;
+      for (int f = 0; f < 120 * 14; f++) {
+        game.update(dt, Input());
+        const Car& c = game.player();
+        moved += sqrtf((c.pos.x - last.x) * (c.pos.x - last.x) + (c.pos.y - last.y) * (c.pos.y - last.y));
+        last = c.pos;
+        camSeen |= 1 << game.replayCam();
+        // the car in the picture: in front of the camera, inside the frame
+        float dx = c.pos.x - game.camOvX, dz = c.pos.y - game.camOvZ;
+        float cy = cosf(game.camOvYaw), sy = sinf(game.camOvYaw);
+        float zc = dx * cy + dz * sy, xc = -dx * sy + dz * cy;
+        frames++;
+        if (zc > 2 && fabsf(xc / zc) * 0.58f * game.camOvZoom < 0.5f) seen++;
+        if (f % 120 == 60 && shots < 4 && (camSeen >> game.replayCam()) & 1) {
+          static int shotCam = 0;
+          if (!(shotCam & (1 << game.replayCam()))) {
+            shotCam |= 1 << game.replayCam();
+            char nm[24];
+            snprintf(nm, sizeof(nm), "g11_replay_cam%d", game.replayCam());
+            dump(out, nm, net);
+            shots++;
+          }
+        }
+      }
+      // photo: frozen, the wheel orbits and the pedals zoom
+      game.photo(true);
+      V2 frozen = game.player().pos;
+      float x0 = game.camOvX;
+      Input orbit;
+      orbit.steer = 1;
+      for (int i = 0; i < 60; i++) game.update(dt, orbit);
+      float x1 = game.camOvX;
+      dump(out, "g11_photo", net);
+      Input zoom;
+      zoom.throttle = 1;
+      for (int i = 0; i < 60; i++) game.update(dt, zoom);
+      dump(out, "g11_photo_zoom", net);
+      bool stay = game.player().pos.x == frozen.x && game.player().pos.y == frozen.y;
+      game.photo(false);
+      game.replayStop();
+      bool back = game.player().pos.x == before.x && game.player().pos.y == before.y && !game.camOv;
+      printf("g11: replay %s, %.1f s of the best drift, %d cuts (cameras %x), the car in the picture %d%% of %d frames, "
+             "moved %.0f px; photo frozen %d, orbit %.0f px, back to the finish %d\n", ok ? "on" : "OFF", secs, game.replayCuts(),
+             camSeen, frames ? seen * 100 / frames : 0, frames, moved, stay, fabsf(x1 - x0), back);
+      if (!ok || secs < 4 || secs > 10.01f) { printf("FAIL: no replay of the best drift\n"); fails++; }
+      if (game.replayCuts() < 4 || camSeen != 15) { printf("FAIL: the TV cameras do not cut\n"); fails++; }
+      if (seen < frames * 85 / 100 || moved < 500) { printf("FAIL: the replay does not follow the car\n"); fails++; }
+      if (!stay || fabsf(x1 - x0) < 5) { printf("FAIL: the photo mode does not orbit a frozen scene\n"); fails++; }
+      if (!back) { printf("FAIL: the replay does not give the finish back\n"); fails++; }
+      game.toTitle();
+      game.setRivals(0, 3, 0);
+    }
   }  // !DKCAREER
   // ---- 9. career (CARREIRA.md C1..C5): a new career with the Pardal R, the
   // Liga Novato, the battle against Duda, his Lince S, parts and the save

@@ -4,6 +4,7 @@
 #include "gfx.h"
 #include "render3d.h"
 #include "content.h"
+#include "engine.h"
 
 // ---------------------------------------------------------------- input
 struct Input {
@@ -348,6 +349,23 @@ class Game {
   // phone HUD (Ct3): a fake 5-speed box from the speed (gear 0 = reverse/stopped),
   // engine rpm and the signed drift angle (degrees, + = tail out to the right)
   void hudGauges(int& gear, int& rpm, int& angDeg) const;
+  // Parte 14: what the engine sound needs from the player car this frame
+  void engineInput(EngineIn& e) const;
+  float throttleNow() const { return thrNow; }
+  bool replaying() const { return rpOn; }
+  // G11: replay with TV cameras (the best drift of the run, or its last 10 s)
+  // and the photo mode (the camera orbits the car, the phone saves the frame)
+  bool replayStart();         // from the finish: false when there is nothing to show
+  void replayStop();
+  bool photoMode() const { return phOn; }
+  void photo(bool on);
+  int replayCam() const { return rpCamType; }
+  int replayCuts() const { return rpCuts; }
+  float replaySeconds() const { return rpBestN / (float)RP_HZ; }
+  static const int RP_HZ = 25, RP_N = 250;  // 10 s
+  float wipe() const { return wipeT; }      // G9 test hooks
+  float comboPop() const { return popT; }
+  float punch() const { return multPunch; }  // G11: the replay is on screen
   const Car& player() const { return car; }
   int lap() const { return lapNo; }
   uint32_t raceMs() const { return (uint32_t)(raceTime * 1000); }
@@ -587,6 +605,30 @@ class Game {
   void drawDuelPanel(Canvas& g, bool final);
 
   GameState st = ST_TITLE;
+  float thrNow = 0;  // the player's throttle this frame (engine sound)
+  bool rpOn = false, phOn = false;
+  struct RpSnap { float x, y; int16_t hd, seg; int8_t steer, pitch; uint8_t slip, spd, fl, pad; };
+  RpSnap* rpRing = nullptr;   // last 10 s of every car (allocated the first race)
+  RpSnap* rpBest = nullptr;   // the window kept for the replay
+  int rpHead = 0, rpCount = 0, rpBestN = 0, rpCars = 1, rpCuts = 0;
+  uint32_t rpBestScore = 0;
+  float rpAcc = 0, rpT = 0, rpCutT = 0;
+  uint8_t rpCamType = 0;
+  int8_t rpSide = 1;
+  float rpCamX = 0, rpCamY = 0, rpCamH = 0;       // fixed trackside camera
+  float phYaw = 0, phDist = 45;
+  Car rpSave[1 + MAX_BOTS];
+  void rpReset();
+  void rpRecord(float dt);
+  void rpKeep(uint32_t score);
+  void rpStep(float dt, const Input& in);
+  void rpApply(float t);
+  void rpCamera();
+public:
+  // camera override (replay / photo), read by drawWorld3D
+  bool camOv = false;
+  float camOvX = 0, camOvY = 0, camOvZ = 0, camOvYaw = 0, camOvPitch = 0, camOvZoom = 1;
+private:
   const TrackDef* trackDef = nullptr;
   Theme live{};                    // the map's theme with time of day and weather applied
   uint8_t todSel = 0, weatherSel = 0;
@@ -706,7 +748,14 @@ class Game {
 
   char bannerTxt[24] = {0};
   uint16_t bannerCol = 0xFFFF;
-  float bannerT = 0;
+  float bannerT = 0, bannerDur = 1;
+  // G9: animated HUD + transitions
+  float wipeT = 0;            // screen wipe (0.45 s, counts down)
+  float popT = 0;             // banked combo pop-up rising
+  uint32_t popVal = 0;
+  float popMult = 1;
+  float multPunch = 0, multSeen = 1;
+  void drawWipe(Canvas& g);
   float time = 0;
 
   uint32_t events = 0;

@@ -201,9 +201,9 @@ quadros com erro (72 só com o pintor), com custo de 1,29× o Pôr do Sol.
 | G6 | Noite: faróis, poças de luz, brilho, asfalto molhado com reflexo | Cidade Neon e touge noturno bonitos |
 | G7 | Sprites escalados + céu com nuvens, estrelas e silhuetas por mapa | cenários cheios sem cair o FPS |
 | G8 | Câmeras (FOV dinâmico, balanço no drift, para‑choque, vista de cima, olhar para trás) | — |
-| G9 | HUD animado e transições | — |
+| G9 | HUD animado e transições | Parte 14: cortina diagonal nas trocas de cena, contagem com "soco" e cor, combo subindo, multiplicador piscando, avisos deslizando |
 | G10 | Ordem de desenho correta (divisão, buffer de profundidade parcial) | viadutos e carros colados sem erro — feito na Parte 12 |
-| G11 | Replay com câmeras de TV + modo foto | — |
+| G11 | Replay com câmeras de TV + modo foto | Parte 14: o melhor drift da corrida (até 10 s, todos os carros) com 4 câmeras e cortes a cada 3 s; modo foto girando em volta do carro e PNG salvo no celular |
 | G12 | Extras: Gouraud no carro, texturas pequenas, sujeira | se sobrar desempenho |
 
 **Ordem sugerida:** G1 → G2 → G3 → G4. Medir, ganhar tempo, e então gastar o

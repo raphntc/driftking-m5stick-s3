@@ -233,6 +233,51 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   check(ow && ow.id === 'own', 'corrida toca sua trilha ' + JSON.stringify(ow));
   await p.evaluate(() => { window.dkMusic.setOwn(null); window.dkMusic.state(-1, ''); });
 
+  // Parte 14: radio oldschool (S7) e motor no celular (Ct8)
+  await p.locator('#radb').click();  // estacao seguinte: Touge FM
+  await p.waitForTimeout(1200);
+  const rd = await p.evaluate(() => ({ st: window.dkMusic.station(), inf: window.dkMusic.info(), tk: document.getElementById('rdo').innerText,
+    show: document.getElementById('rdo').classList.contains('show') }));
+  check(rd.st === 'TOUGE FM' && rd.inf && ['descidadekiri', 'valetaturbo', 'auroranaturnpike'].includes(rd.inf.id), 'radio Touge FM toca eurobeat ' + JSON.stringify(rd.inf));
+  check(rd.show && rd.tk.includes('Tocando agora'), 'letreiro do radio: ' + rd.tk);
+  await p.screenshot({ path: out + '/ctl_radio.png' });
+  await p.evaluate(() => window.dkMusic.radio(0));
+  await p.locator('#cfgb').click();
+  await p.locator('#g_en button[data-v="2"]').click();
+  await p.screenshot({ path: out + '/ctl_cfg_motor.png' });
+  await p.locator('#cfgok').click();
+  await p.waitForTimeout(700);
+  const en = await p.evaluate(() => window.dkEngine.info());
+  check(log().includes('eng,2') && en.on && Math.abs(en.f - 6200 / 30) < 5 && en.sq > 0.3, 'motor no celular segue o giro e o pneu canta no drift ' + JSON.stringify(en));
+
+  // Parte 14 · G11: o fim da corrida tem REPLAY no menu, a barra do replay,
+  // o modo foto e a foto salva (o quadro RGB565 do M5Stick vira PNG)
+  await p.evaluate(() => window.dkSend('fintest'));
+  await p.waitForTimeout(3200);
+  check(await p.locator('#s_home .rpb').isVisible(), 'REPLAY no menu ao fim da corrida');
+  await p.locator('#s_home .rpb').click();
+  await p.waitForTimeout(500);
+  check(log().includes('replay') && await p.locator('#rpbar').isVisible() && !(await p.locator('#rpsave').isVisible()), 'barra do replay');
+  await p.screenshot({ path: out + '/ctl_replay.png' });
+  await p.locator('#rpph').click();
+  await p.waitForTimeout(500);
+  check(log().includes('photo,1') && await p.locator('#rpsave').isVisible(), 'modo foto com SALVAR');
+  await p.locator('#rpsave').click();
+  await p.waitForTimeout(800);
+  const sh = await p.evaluate(async () => {
+    const s = window.dkLastShot; if (!s) return null;
+    const im = new Image(); im.src = s.url; await im.decode();
+    const c = document.createElement('canvas'); c.width = s.w; c.height = s.h; const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    return { w: s.w, h: s.h, top: [...x.getImageData(100, 50, 1, 1).data].slice(0, 3), bot: [...x.getImageData(100, 500, 1, 1).data].slice(0, 3) };
+  });
+  check(sh && sh.w === 960 && sh.h === 540 && sh.top[0] > 240 && sh.top[2] < 10 && sh.bot[2] > 240 && sh.bot[0] < 10, 'foto salva em PNG ' + JSON.stringify(sh));
+  await p.locator('#rpx').click();
+  await p.waitForTimeout(400);
+  await p.locator('#rpx').click();
+  await p.waitForTimeout(500);
+  check(log().includes('photo,0') && !(await p.locator('#rpbar').isVisible()), 'sair da foto e do replay');
+  await p.evaluate(() => window.dkMenu.close());
+
   // Parte 7: eurobeat do touge e synthwave da noite
   for (const id of ['descidadekiri', 'valetaturbo', 'neonnachuva']) {
     const r = await p.evaluate(async id => { const s = await window.dkMusic.load(id); return s.bars + ' ' + s.bpm + ' ' + s.ch.map(c => c.i).join('/'); }, id);

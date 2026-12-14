@@ -185,7 +185,7 @@ rápido conforme a velocidade, pisca na cor do combo e treme na batida.
 | Ct5 | Layouts (canhoto, arcade, uma mão, personalizado) | — |
 | Ct6 | Pacote oldschool no M5Stick: modo atração, TOP 10 com iniciais, músicas | — |
 | Ct7 | Temas VHS, Fliperama, Painel anos 90 e LCD de bolso | 6 temas |
-| Ct8 | Som do motor no celular | — |
+| Ct8 | Som do motor no celular | Parte 14: Web Audio seguindo o giro da telemetria (osciladores num filtro, pneu de ruído, turbo, estouros); Ajustes → Som do motor (M5Stick, celular, os dois ou nenhum) e o volume do motor |
 | Ct9 | Mensagens binárias, 60 Hz e reconexão; teste de contexto seguro e HTTPS | latência medida < 30 ms |
 | Ct10 | Gamepad físico, 2º celular, foto do jogo, backup e OTA | — |
 

@@ -132,6 +132,10 @@ um controle, então não trapaceiam.
 - Vibração no celular com intensidade pelo ângulo do drift.
 - Replay dos últimos 10 s depois de um combo grande, com câmeras de TV.
 
+> **Feito na Parte 14:** o motor (nota pelo giro, troca de marcha, pneu e
+> estouros) no M5Stick e no celular, e o replay do melhor drift com câmeras de
+> TV e modo foto.
+
 > **Trilha sonora:** plano detalhado em [TRILHA.md](TRILHA.md) (eurobeat,
 > phonk, synthwave, música que reage ao combo, temas dos rivais, rádios).
 
