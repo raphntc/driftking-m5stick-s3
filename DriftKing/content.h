@@ -38,7 +38,10 @@ enum WallStyle : uint8_t { WALL_TYRES = 0, WALL_CONCRETE, WALL_NEON, WALL_RAIL }
 enum PropKind : uint8_t {
   PROP_PALM = 0, PROP_KIOSK, PROP_BUILDING, PROP_CONTAINERS, PROP_CRANE, PROP_SHIP,
   PROP_NEON, PROP_CONE, PROP_TOWER, PROP_CEDAR, PROP_PILLAR, PROP_VENDING, PROP_SIGN,
-  PROP_STAND, PROP_TENT, PROP_FLARE, PROP_COUNT  // Festival (Mp8): grandstand with crowd, tent, coloured smoke
+  PROP_STAND, PROP_TENT, PROP_FLARE,  // Festival (Mp8): grandstand with crowd, tent, coloured smoke
+  // Parte 13: the Interior and the touges
+  PROP_CANE, PROP_HANGAR, PROP_ROCK, PROP_CACTUS, PROP_PINE, PROP_MAPLE, PROP_BAMBOO, PROP_LANTERN, PROP_WAGON,
+  PROP_COUNT
 };
 struct PropRule {
   uint8_t kind;
@@ -107,6 +110,10 @@ struct TrackDef {
   bool deck = false;            // G10: the road passes over itself (viaduct): depth buffer, pillars
   const LiveDef* live = nullptr;  // Mp7: live events
   uint8_t nlive = 0;
+  // Parte 13: surfaces. grip: % of the road's grip everywhere (the frozen lake);
+  // sandOff: off the road is sand: it slides, but the combo goes on
+  uint8_t grip = 100;
+  bool sandOff = false;
 };
 
 // How a race is played and won.

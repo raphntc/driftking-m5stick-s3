@@ -276,6 +276,7 @@ void Game::buildAmbient() {
   const Theme& b = *trackDef->theme;
   live = b;
   gripMul = weatherSel == 1 ? 0.75f : weatherSel == 3 ? 0.55f : 1.0f;
+  gripMul *= trackDef->grip / 100.0f;  // ice
   auto mix = [](TCol a, TCol c, float k) { return TCol{a.r + (c.r - a.r) * k, a.g + (c.g - a.g) * k, a.b + (c.b - a.b) * k}; };
   auto mul = [](TCol a, TCol k) {
     auto cl = [](float v) { return v > 255 ? 255.0f : v; };
@@ -412,7 +413,7 @@ void Game::start() {
   lastCdShown = 4;
   bannerT = 0;
   zoneActive = -1;
-  zoneDone = clipDone = 0;
+  zoneDone = clipDone = clipMiss = 0;
   hairDone = 0;
   hairActive = -1;
   memset(medalsBest, 0, sizeof(medalsBest));
@@ -571,7 +572,7 @@ void Game::physicsModel(Car& c, const Input& in, float dt, bool player) {
   float lat = dot(c.vel, Rt);
 
   // ---- longitudinal forces
-  float grassMul = c.onGrass ? 0.55f : 1.0f;
+  float grassMul = c.onGrass ? (trackDef->sandOff ? 0.75f : 0.55f) : 1.0f;  // sand drags less than grass
   if (in.throttle > 0) {
     if (fwd < 0) fwd += BRK * 0.6f * in.throttle * dt;  // throttle while reversing brakes
     else fwd += in.throttle * ACC * (1.0f - clampf(fwd / (MAXV * grassMul), 0, 1.2f)) * dt;
@@ -791,7 +792,7 @@ void Game::physics2(Car& c, const Input& in, float dt, bool player) {
   lat = dot(c.vel, Rt);
 
   // ---- longitudinal forces (as the classic model)
-  float grassMul = c.onGrass ? 0.55f : 1.0f;
+  float grassMul = c.onGrass ? (trackDef->sandOff ? 0.75f : 0.55f) : 1.0f;  // sand drags less than grass
   float accel = 0;
   if (in.throttle > 0) {
     if (fwd < 0) accel += BRK * 0.6f * in.throttle;
@@ -808,7 +809,7 @@ void Game::physics2(Car& c, const Input& in, float dt, bool player) {
     float d = 110.0f * dt;
     fwd = fabsf(fwd) < d ? 0 : fwd - (fwd > 0 ? d : -d);
   }
-  fwd -= fwd * (c.onGrass ? 1.4f : (c.onDirt ? 0.28f : 0.22f)) * dt;
+  fwd -= fwd * (c.onGrass ? (trackDef->sandOff ? 0.7f : 1.4f) : (c.onDirt ? 0.28f : 0.22f)) * dt;
   // weight transfer: smoothed longitudinal acceleration (- = forward)
   c.ax += (accel - c.ax) * clampf(6 * dt, 0, 1);
 
@@ -1413,6 +1414,7 @@ void Game::addMult(float v) {
       emit(EV_CROWD);
     }
     multiplier = m;
+    if (m > runSt.maxMult) runSt.maxMult = m;
     emit(EV_MULT);
   }
 }
@@ -1448,6 +1450,7 @@ void Game::scoring(float dt) {
       pendingScore += pts * multiplier;
     }
     cur.sidePx += dist * sinf(c.slip);
+    cur.dist += dist;
     cur.maxDeg = fmaxf(cur.maxDeg, deg);
     cur.maxKmh = fmaxf(cur.maxKmh, kmh);
     chainTime += dt;
@@ -1487,7 +1490,7 @@ void Game::scoring(float dt) {
   } else if (pendingScore > 0) {
     calmTime += dt;
     stepTime = 0;
-    if (c.onGrass) {
+    if (c.onGrass && !trackDef->sandOff) {  // the desert's sand: it slides, the combo goes on
       resetChain();
       emit(EV_WIPE);
       banner("FORA DA PISTA", COL_RED, 1.2f);
@@ -1509,6 +1512,7 @@ void Game::scoring(float dt) {
       totalScore += lastBanked;
       if (lastBanked > runSt.bestBank) runSt.bestBank = lastBanked;
       if (d.trans > runSt.maxTrans) runSt.maxTrans = (uint8_t)(d.trans > 255 ? 255 : d.trans);
+      if (d.dist * 0.261f > runSt.bestDriftM) runSt.bestDriftM = d.dist * 0.261f;  // 1 px = 0.94 km/h per px/s = 0.261 m
       brk = d;
       breakShow = 1.6f;
       emit(EV_BANK);
@@ -1534,13 +1538,20 @@ static bool segIn(int s, int from, int to) { return from <= to ? (s >= from && s
 void Game::lineMarkers(float dt, bool drifting, float pts) {
   const Car& c = car;
   for (int k = 0; k < track.nclips; k++) {
-    if (clipDone & (1u << k)) continue;
+    if ((clipDone | clipMiss) & (1u << k)) continue;
     const ClipInst& q = track.clips[k];
+    int past = (c.seg - q.seg + track.n) % track.n;
+    if (past >= 4 && past < 24) {  // driven past it: the run of clips breaks
+      clipMiss |= 1u << k;
+      runSt.clipRun = 0;
+      continue;
+    }
     float fx = c.pos.x + cosf(c.heading) * 9.0f, fz = c.pos.y + sinf(c.heading) * 9.0f;
     float dx = fx - q.x, dz = fz - q.z;
     if (drifting && dx * dx + dz * dz < 22.0f * 22.0f) {
       clipDone |= 1u << k;
       clipsHit++;
+      if (++runSt.clipRun > runSt.bestClipRun) runSt.bestClipRun = runSt.clipRun;
       addMult(0.5f);
       emit(EV_CLIP);
       banner("CLIP!", COL_GREEN, 0.7f);
@@ -1818,7 +1829,7 @@ void Game::update(float dt, const Input& inRaw) {
         }
       } else {
         lapNo++;
-        zoneDone = clipDone = 0;
+        zoneDone = clipDone = clipMiss = 0;
         hairDone = 0;
         emit(EV_LAP);
         banner(lapNo == laps() ? "ULTIMA VOLTA" : "VOLTA!", COL_CYAN, 1.2f);

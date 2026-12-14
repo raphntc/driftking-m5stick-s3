@@ -86,6 +86,120 @@ const Sprite SPR_CONE = {7, 9,
   "KKKKKKK",
   "oWK", CONE_COLS};
 
+// ---- Parte 13: the Interior and the touges
+// a clump of sugar cane (Canavial)
+static const TCol CANE_COLS[] = {{120, 170, 60}, {176, 200, 90}, {150, 120, 50}};
+static const Sprite SPR_CANE = {11, 16,
+  "g...G..g..G"
+  ".g.G..g..G."
+  "..gG.gGg.G."
+  "G.gGgG.gGg."
+  ".GgGgG.gGg."
+  "..gGgGgGgG."
+  ".gbGgbGgbG."
+  "..bg.bg.bg."
+  "..bG.bG.bG."
+  "..bg.bg.bg."
+  "..bG.bG.bG."
+  "..bg.bg.bg."
+  "..bG.bG.bG."
+  "..bg.bg.bg."
+  "..bG.bG.bG."
+  "..bg.bg.bg.",
+  "gGb", CANE_COLS};
+// cactus (Deserto)
+static const TCol CACTUS_COLS[] = {{60, 130, 70}, {96, 170, 90}};
+static const Sprite SPR_CACTUS = {9, 16,
+  "....g...."
+  "...gGg..."
+  "...gGg..."
+  "g..gGg..."
+  "gG.gGg..g"
+  "gG.gGg.Gg"
+  "gG.gGg.Gg"
+  "gGggGg.Gg"
+  ".gGgGggGg"
+  "...gGgGg."
+  "...gGg..."
+  "...gGg..."
+  "...gGg..."
+  "...gGg..."
+  "...gGg..."
+  "...gGg...",
+  "gG", CACTUS_COLS};
+// pine under snow (Lago Congelado, Turnpike)
+static const TCol PINE_COLS[] = {{30, 70, 56}, {236, 240, 250}, {80, 60, 46}};
+static const Sprite SPR_PINE = {11, 22,
+  ".....w....."
+  "....wgw...."
+  "....ggg...."
+  "...wgwgw..."
+  "...ggggg..."
+  "..wgggwgw.."
+  "...ggggg..."
+  "..wgwgggw.."
+  "..ggggggg.."
+  ".wgggwgggw."
+  "..ggggggg.."
+  ".wgwgggwgw."
+  ".ggggggggg."
+  "wgggwgwgggw"
+  "ggggggggggg"
+  "wgwgggggwgw"
+  "ggggggggggg"
+  ".....b....."
+  ".....b....."
+  ".....b....."
+  ".....b....."
+  ".....b.....",
+  "gwb", PINE_COLS};
+// maple in autumn (Iroha Duplo): red or yellow by the variation
+static const TCol MAPLE_R[] = {{200, 40, 30}, {240, 90, 40}, {90, 60, 40}};
+static const TCol MAPLE_Y[] = {{220, 150, 20}, {250, 200, 60}, {90, 60, 40}};
+static const char MAPLE_PX[] =
+  "...rRrR...."
+  ".rRrRrRrR.."
+  "rRrRRrRrRr."
+  "RrRrRRrRrRr"
+  "rRRrRrRrRRr"
+  "RrRrRRrRrRr"
+  ".rRrRbRrRr."
+  "..rR.bRrR.."
+  ".....b....."
+  ".....b....."
+  ".....b....."
+  "....bbb....";
+static const Sprite SPR_MAPLE_R = {11, 12, MAPLE_PX, "rRb", MAPLE_R};
+static const Sprite SPR_MAPLE_Y = {11, 12, MAPLE_PX, "rRb", MAPLE_Y};
+// bamboo (Passo Velho)
+static const TCol BAMBOO_COLS[] = {{70, 140, 60}, {130, 190, 90}, {40, 90, 40}};
+static const Sprite SPR_BAMBOO = {9, 24,
+  "G..g...G."
+  ".GgG..Gg."
+  "g.gG.gGg."
+  ".GgGGg.Gg"
+  "..gG.gG.."
+  "..gG.gGd."
+  "..dd.dd.."
+  "..gG.gG.."
+  ".dgG.gG.."
+  "..gG.dd.."
+  "..dd.gG.."
+  "..gG.gG.."
+  "..gG.gG.."
+  "..gG.dd.."
+  "..gG.gG.."
+  "..dd.gG.."
+  "..gG.gG.."
+  "..gG.gG.."
+  "..gG.dd.."
+  "..gG.gG.."
+  "..dd.gG.."
+  "..gG.gG.."
+  "..gG.gG.."
+  "..gG.gG..",
+  "gGd", BAMBOO_COLS};
+
 void drawSprite(Canvas& g, const Cam3D& c, const Sprite& spr, const Vec3& base, float worldH, const Fog& fog) {
   if (base.z < c.nearZ + 1) return;
   float sx, sy;
@@ -170,6 +284,9 @@ float propRadius(uint8_t kind) {
     case PROP_CONTAINERS: return 18;
     case PROP_TOWER: return 20;
     case PROP_PILLAR: return 8;
+    case PROP_HANGAR: return 50;
+    case PROP_ROCK: return 26;
+    case PROP_WAGON: return 30;
     default: return 10;
   }
 }
@@ -378,6 +495,64 @@ void drawProp(Canvas& g, const Cam3D& c, const Fog& fog, const PropInst& p, cons
         if (r > 16) r = 16;
         fillCircleDither(g, (int)sx, (int)sy, r, shadeFog(sc.r, sc.g, sc.b, v.z, fog), 0.55f * (1 - t));
       }
+      break;
+    }
+    // ---- Parte 13
+    case PROP_CANE: {  // a row of cane: two clumps side by side
+      float nx = -p.tz, nz = p.tx;
+      for (int k = -1; k <= 1; k += 2) {
+        Vec3 b = c.toCam(Vec3{p.x + p.tx * 7 * k + nx * (p.var & 3), 0, p.z + p.tz * 7 * k + nz * (p.var & 3)});
+        drawSprite(g, c, SPR_CANE, b, 15.0f + (p.var & 3), fog);
+      }
+      break;
+    }
+    case PROP_HANGAR: {  // a big shed with a rusty curved-ish roof (two slopes)
+      const TCol wall{150, 150, 140}, roof{150, 90, 60};
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 80, 50, 0, 18, wall, sun, false);
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 82, 40, 18, 6, roof, sun, false);
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 82, 22, 24, 4, roof, sun);
+      break;
+    }
+    case PROP_ROCK: {  // a red-rock mesa (Deserto), in steps
+      static const TCol RK[3] = {{176, 90, 50}, {196, 110, 64}, {150, 76, 46}};
+      float h = 26 + (p.var % 5) * 10;
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 44, 30, 0, h * 0.6f, RK[p.var % 3], sun, false);
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 30, 20, h * 0.6f, h * 0.4f, RK[(p.var + 1) % 3], sun);
+      break;
+    }
+    case PROP_CACTUS: {
+      Vec3 b = c.toCam(Vec3{p.x, 0, p.z});
+      drawSprite(g, c, SPR_CACTUS, b, 12.0f + (p.var & 7), fog);
+      break;
+    }
+    case PROP_PINE: {
+      Vec3 b = c.toCam(Vec3{p.x, 0, p.z});
+      drawSprite(g, c, SPR_PINE, b, 30.0f + (p.var & 15), fog);
+      break;
+    }
+    case PROP_MAPLE: {
+      Vec3 b = c.toCam(Vec3{p.x, 0, p.z});
+      drawSprite(g, c, (p.var & 1) ? SPR_MAPLE_Y : SPR_MAPLE_R, b, 18.0f + (p.var & 7), fog);
+      break;
+    }
+    case PROP_BAMBOO: {
+      Vec3 b = c.toCam(Vec3{p.x, 0, p.z});
+      drawSprite(g, c, SPR_BAMBOO, b, 34.0f + (p.var & 15), fog);
+      break;
+    }
+    case PROP_LANTERN: {  // stone lantern: base, post, a lit box, a roof
+      const TCol st{150, 150, 140};
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 4, 4, 0, 1.2f, st, sun);
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 1.6f, 1.6f, 1.2f, 3.5f, st, sun, false);
+      bool night = th.light >= 1;
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 3, 3, 4.7f, 2.2f, night ? TCol{255, 200, 110} : TCol{120, 116, 106}, sun, false);
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 5, 5, 6.9f, 1.0f, st, sun);
+      break;
+    }
+    case PROP_WAGON: {  // a freight wagon on its rails (Patio de Trem)
+      static const TCol WG[3] = {{140, 60, 40}, {60, 80, 110}, {90, 90, 96}};
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 60, 10, 0, 1.5f, TCol{70, 66, 60}, sun);
+      drawBox(g, c, fog, p.x, p.z, p.tx, p.tz, 50, 9, 2.5f, 11, WG[p.var % 3], sun);
       break;
     }
     default:

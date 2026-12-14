@@ -229,6 +229,7 @@ void Game::endHeat(int passBy) {
                i == L ? "lead" : "chase", ln, an, sy, J.trans, J.faults, J.driftT > 0 ? J.kmhSum / J.driftT : 0,
                J.driftT > 0 ? J.angSum / J.driftT : 0, prox, note);
 #endif
+      if (i == 0 && note > runSt.bestJudge) runSt.bestJudge = (uint8_t)note;
       if (i == 0) { H.you = note; H.line = ln; H.ang = an; H.style = sy; H.prox = (uint8_t)prox; }
       else H.him = note;
     }

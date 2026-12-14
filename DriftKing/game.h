@@ -213,6 +213,7 @@ struct TopTable {
 struct DriftBreak {
   int grazes = 0;          // Mp4: close passes of traffic in this combo
   float base = 0;          // distance x angle x speed points
+  float dist = 0;          // C7: distance driven in the combo (px)
   float sidePx = 0;        // distance travelled sideways (px)
   float maxDeg = 0, maxKmh = 0;
   int trans = 0, walls = 0, saves = 0;
@@ -421,6 +422,10 @@ class Game {
     uint8_t weaves = 0, touches = 0, trafficHits = 0;
     float minPress = 100;   // M10: the lowest your pressure bar went
     uint8_t nitroUses = 0;  // C7: times you lit the nitro
+    uint8_t bestJudge = 0;  // C7: your best judge's note in a tandem heat
+    uint8_t clipRun = 0, bestClipRun = 0;  // C7: clipping points in a row (a missed one breaks it)
+    float bestDriftM = 0;   // C7: the longest banked drift, in metres
+    float maxMult = 1;      // C7: the highest combo multiplier
   };
   const RunStats& runStats() const { return runSt; }
   // opponents' level (0 easy, 1 normal, 2 hard) and number: 3..5 in the
@@ -657,6 +662,7 @@ class Game {
   int zoneActive = -1;
   float zonePts = 0, zoneCalm = 0;
   uint8_t zoneDone = 0, clipDone = 0;   // per lap, bit per zone / clip
+  uint8_t clipMiss = 0;                 // per lap: clips driven past without touching
   uint16_t hairDone = 0;
   int hairActive = -1;
   float hairDeg = 0, hairKmh = 0;

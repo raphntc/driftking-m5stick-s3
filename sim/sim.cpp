@@ -850,7 +850,7 @@ int main(int argc, char** argv) {
         if (MODES[m].sprint) smode = m;
         if (!MODES[m].race && !MODES[m].duel && !MODES[m].traffic && dmode < 0) dmode = m;
       }
-      const LiveRun RUNS[] = {{"centro", smode, false}, {"porto", rmode, true}, {"porto", rmode, false}, {"cneon", dmode, false}};
+      const LiveRun RUNS[] = {{"centro", smode, false}, {"porto", rmode, true}, {"porto", rmode, false}, {"cneon", dmode, false}, {"patio", rmode, false}};
       for (const LiveRun& R : RUNS) {
         int k = 0;
         while (k < NUM_TRACKS && strcmp(TRACKS[k].id, R.map) != 0) k++;
@@ -1046,7 +1046,7 @@ int main(int argc, char** argv) {
       game.aiBand = false;
       int spins = 0, aiLaps = 0;
       bool spinning[Game::MAX_BOTS] = {};
-      for (int r = 0; r < 3 * 6; r++) {
+      for (int r = 0; r < 3 * nRaceMaps; r++) {  // every map at the three levels
         int lvl = r % 3, tk = raceMaps[(r / 3) % nRaceMaps];
         game.toTitle();
         game.setMode(corrida);
@@ -1099,8 +1099,8 @@ int main(int argc, char** argv) {
       int dMaps[16], nd = 0, wins = 0, losses = 0, zero = 0, races = 0;
       for (int t = 0; t < NUM_TRACKS; t++) if (modeHasTrack(dm, t)) dMaps[nd++] = t;
       double lv[3] = {}; int lvn[3] = {};
-      for (int r = 0; r < 24; r++) {
-        int lvl = r % 3, cnt = 1 + (r / 3) % 5, tk = dMaps[(r / 2) % nd];
+      for (int r = 0; r < 3 * nd; r++) {  // every map at the three levels
+        int lvl = r % 3, cnt = 1 + (r / 3) % 5, tk = dMaps[(r / 3) % nd];
         game.setRivals(lvl, 5, cnt);
         game.toTitle();
         game.setMode(dm);
