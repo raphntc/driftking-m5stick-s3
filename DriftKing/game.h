@@ -11,6 +11,7 @@ struct Input {
   float throttle = 0;   // 0..1
   float brake = 0;      // 0..1 (also reverse when stopped)
   bool handbrake = false;
+  bool nitro = false;   // NITRO button (race modes)
 };
 
 // ---------------------------------------------------------------- vec
@@ -53,6 +54,12 @@ struct Track {
   float h[MAXP];              // road height (Mp3), 0 on flat maps
   float ws[MAXP];             // width scale (1 = the base widths)
   int8_t bend[MAXP];          // side the road turns to: +1 left, -1 right, 0 straight
+  // racing line (M8 layer 1): lateral offset from the centre (+ = left, px)
+  // and target speed (px/s / 2) at each point, computed when the track is built
+  int8_t lineOff[MAXP];
+  uint8_t lineV[MAXP];
+  float lineSpeed(int i) const { return lineV[i] * 2.0f; }
+  void buildLine();
   bool hilly = false, gutter = false;
   HairpinInst hairpins[12];
   int nhair = 0;
@@ -91,6 +98,7 @@ struct Car {
   bool braking = false;  // brake lights
   float spinF = 0, spinR = 0;  // wheel rotation (drawing)
   float pitch = 0;       // body dive / squat (drawing)
+  bool boost = false;    // nitro burning: more power (6.1)
   // previous rear-wheel positions for skid marks
   V2 lastRL, lastRR;
   bool skidActive = false;
@@ -171,6 +179,27 @@ struct Phys2Params {
 };
 extern Phys2Params phys2;
 
+// Opponent AI (MECANICAS 6.4): one per bot in the race modes
+struct AiDriver {
+  float pace = 1;        // share of the racing line speed it aims at
+  float mistake = 0.1f;  // chance of an error at each braking point
+  float aggr = 0.5f;     // how readily it pulls out to overtake
+  float lane = 0, laneWant = 0;  // offset from the racing line (overtaking)
+  float errT = 0;        // error in progress (s left)
+  int8_t errKind = 0;    // 1 brakes late, 2 runs wide
+  int16_t brakeSeg = -1; // last braking point judged
+  float stuckT = 0, revT = 0;
+  float paceNow = 1, mistakeNow = 0.1f;  // after the rubber band
+};
+// race standing of a car (index 0 = player, 1.. = bots)
+struct Racer {
+  int lap = 1;
+  bool half = false;
+  float finish = 0;      // race time at the line (0 = running)
+  float nitro = 0;       // 0..1
+  float boostT = 0;      // nitro burning (s)
+};
+
 // ghost run (M7): one pose every 100 ms, played back with interpolation
 struct GhostSample { int16_t x, z; int16_t head; };  // head in 1/4000 rad
 static const int GHOST_MAX = 1600;                    // 160 s
@@ -246,7 +275,8 @@ class Game {
   uint16_t takeEvents() { uint16_t e = events; events = 0; return e; }
   uint32_t lastBank() const { return lastBanked; }
   // autopilot input for the current car (attract mode / tests)
-  Input demoInput() { Input i; autopilot(car, i); return i; }
+  Input demoInput() { Input i; autopilot(car, i); autoNitro(i); return i; }
+  void autoNitro(Input& in) const;
   float carSlip() const { return car.slip; }
   // drift zones / clips: stars of the last zone (0..3, -1 failed)
   int lastZoneStars() const { return zoneLastStars; }
@@ -271,6 +301,23 @@ class Game {
   int botCount() const { return nbots; }
   const Car& bot(int i) const { return bots[i]; }
   int carHits() const { return hits; }       // car-to-car contacts since the start
+  // race mode (M8): opponents' level (0 easy, 1 normal, 2 hard) and number (3..5)
+  void setRivals(int level, int count) {
+    aiLevel = (uint8_t)(level < 0 ? 0 : (level > 2 ? 2 : level));
+    aiCount = (uint8_t)(count < 3 ? 3 : (count > MAX_BOTS ? MAX_BOTS : count));
+  }
+  int rivalLevel() const { return aiLevel; }
+  int rivalCount() const { return aiCount; }
+  bool raceMode() const { return modeDef->race; }
+  int place() const;                          // 1 = leading (player)
+  int racers() const { return nbots + 1; }
+  float nitro() const { return rac[0].nitro; }
+  bool boosting() const { return car.boost; }
+  // finishing order of the last race: indexes (0 = player, 1.. = bots)
+  int order(int* idx) const;
+  const Racer& racer(int i) const { return rac[i]; }
+  int stuckEvents() const { return respawns; }  // AI cars put back on the track
+  bool aiBand = true;  // balance by the gap to the player (off: tests measure the levels)
   // paint of the player car (signature paint of the model by default)
   void setPaint(const CarPaint& p) { paint = p; paintSet = true; }
   const CarPaint& carPaint() const { return paint; }
@@ -294,6 +341,15 @@ class Game {
   Car bots[MAX_BOTS];
   CarPaint botPaint[MAX_BOTS];
   int nbots = 0, hits = 0;
+  AiDriver ai[MAX_BOTS];
+  Racer rac[1 + MAX_BOTS];
+  uint8_t aiLevel = 1, aiCount = 5;
+  int playerPlace = 0, respawns = 0;
+  void aiDrive(int k, Input& out, float dt);
+  void steerTo(const Car& c, float want, float slipWant, Input& out);
+  void racerLaps(int idx, const Car& c, int prevSeg);
+  float progressOf(int idx) const;
+  void burnNitro(int idx, Car& c, const Input& in, float dt);
   bool paintSet = false;
   void physics(Car& c, const Input& in, float dt, bool player);
   void physicsModel(Car& c, const Input& in, float dt, bool player);

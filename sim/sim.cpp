@@ -585,6 +585,116 @@ int main(int argc, char** argv) {
       if (carsAdd > 0.35) { printf("FAIL: 6 cars too heavy to draw on %s\n", id); fails++; }
       if (cost.ratio() > 2.0) { printf("FAIL: %s with 6 cars over 2x of Por do Sol\n", id); fails++; }
     }
+
+    // ---- Parte 9: race against the AI (MECANICAS 6.4)
+    int corrida = -1;
+    for (int m = 0; m < NUM_MODES; m++) if (MODES[m].race) corrida = m;
+    if (corrida < 0) { printf("FAIL: no race mode\n"); fails++; }
+    else {
+      // 50 races: 3 levels, 3..5 rivals, every map, a few cars; the player is
+      // the autopilot (a steady, average driver)
+      int wins = 0, losses = 0, races = 0, dnf = 0, stuck = 0;
+      int placeHist[7] = {};
+      double lvlT[3] = {}; int lvlN[3] = {};
+      for (int r = 0; r < 50; r++) {
+        int lvl = r % 3, cnt = 3 + (r / 3) % 3, tk = r % NUM_TRACKS, cm = (r * 5) % NUM_CAR_MODELS;
+        game.toTitle();
+        game.setTrack(tk);
+        game.setCar(cm);
+        game.setMode(corrida);
+        game.setRivals(lvl, cnt);
+        game.start();
+        float ts = 0, after = 0;
+        bool bad = false;
+        while (ts < 600) {
+          game.update(dt, game.demoInput());
+          ts += dt;
+          game.takeEvents();
+          for (int b = 0; b < game.botCount(); b++) {
+            const Car& bc = game.bot(b);
+            if (!(bc.pos.x == bc.pos.x) || !(bc.speed < 1000)) bad = true;
+          }
+          if (r == 1 && game.state() == ST_RACE && game.raceMs() > 9000 && game.raceMs() < 9000 + 10) dump(out, "12_corrida", net);
+          if (game.state() == ST_FINISH) {
+            bool all = true;
+            for (int b = 1; b < game.racers(); b++) all = all && game.racer(b).finish > 0;
+            after += dt;
+            if (all || after > 90) break;
+          }
+        }
+        if (r == 1) dump(out, "13_corrida_fim", net);
+        races++;
+        if (bad) { printf("FAIL: AI went NaN (race %d)\n", r); fails++; }
+        if (game.state() != ST_FINISH) { printf("FAIL: race %d not finished by the player\n", r); fails++; continue; }
+        if (game.botCount() != cnt) { printf("FAIL: race %d with %d rivals, asked %d\n", r, game.botCount(), cnt); fails++; }
+        int p = game.place();
+        placeHist[p]++;
+        if (getenv("DKRACE")) {
+          printf("  r%02d lvl%d trk%d car%-2d place %d player %.1f:", r, lvl, tk, cm, p, game.raceMs() / 1000.0f);
+          for (int b = 1; b < game.racers(); b++) printf(" %.1f", game.racer(b).finish - (game.racer(0).finish - game.raceMs() / 1000.0f));
+          printf("\n");
+        }
+        if (p == 1) wins++;
+        if (p == game.racers()) losses++;
+        stuck += game.stuckEvents();
+        for (int b = 1; b < game.racers(); b++) {
+          const Racer& rc = game.racer(b);
+          if (rc.finish <= 0) { dnf++; continue; }
+          lvlT[lvl] += rc.finish - (game.racer(0).finish - game.raceMs() / 1000.0f);
+          lvlN[lvl]++;
+        }
+      }
+      // the levels alone (no balance by the gap): the same maps and cars
+      for (int i = 0; i < 3; i++) lvlT[i] = lvlN[i] = 0;
+      game.aiBand = false;
+      int spins = 0, aiLaps = 0;
+      bool spinning[Game::MAX_BOTS] = {};
+      for (int r = 0; r < 3 * 6; r++) {
+        int lvl = r % 3, tk = (r / 3) % NUM_TRACKS;
+        game.toTitle();
+        game.setTrack(tk);
+        game.setCar(0);
+        game.setMode(corrida);
+        game.setRivals(lvl, 5);
+        game.start();
+        float ts = 0;
+        while (ts < 600) {
+          game.update(dt, game.demoInput());
+          ts += dt;
+          game.takeEvents();
+          for (int b = 0; b < game.botCount(); b++) {  // a spin: going sideways or backwards at speed
+            const Car& bc = game.bot(b);
+            float va = std::atan2(bc.vel.y, bc.vel.x), d = std::fabs(std::remainder(va - bc.heading, 6.2831853f));
+            bool sp = bc.speed > 60 && d > 1.57f && game.racer(b + 1).finish <= 0;
+            if (sp && !spinning[b] && getenv("DKSPIN") && spins < 20)
+              printf("  spin bot %d lvl %d trk %d t %.1f seg %d speed %.0f\n", b, lvl, tk, ts, bc.seg, bc.speed);
+            if (sp && !spinning[b]) spins++;
+            spinning[b] = sp;
+          }
+          bool all = game.state() == ST_FINISH;
+          for (int b = 1; b < game.racers(); b++) all = all && game.racer(b).finish > 0;
+          if (all) break;
+        }
+        float start = game.racer(0).finish - game.raceMs() / 1000.0f;
+        for (int b = 1; b < game.racers(); b++)
+          if (game.racer(b).finish > 0) { lvlT[lvl] += game.racer(b).finish - start; lvlN[lvl]++; aiLaps += game.laps(); }
+      }
+      printf("corrida: %d AI laps on every map, %d spins\n", aiLaps, spins);
+      if (spins > aiLaps / 50) { printf("FAIL: AI spins too often\n"); fails++; }
+      game.aiBand = true;
+      double t0 = lvlT[0] / std::max(1, lvlN[0]), t1 = lvlT[1] / std::max(1, lvlN[1]), t2 = lvlT[2] / std::max(1, lvlN[2]);
+      printf("corrida: %d races, player places 1..6 = %d %d %d %d %d %d, AI not finishing %d, AI put back %d\n", races,
+             placeHist[1], placeHist[2], placeHist[3], placeHist[4], placeHist[5], placeHist[6], dnf, stuck);
+      printf("corrida: AI race time by level %.1f / %.1f / %.1f s (gaps %.1f%%, %.1f%%)\n", t0, t1, t2,
+             (t0 / t1 - 1) * 100, (t1 / t2 - 1) * 100);
+      if (dnf) { printf("FAIL: AI cars did not finish\n"); fails++; }
+      if (stuck > races / 2) { printf("FAIL: AI stuck too often\n"); fails++; }
+      if (wins == 0 || losses == 0) { printf("FAIL: the player always wins or never wins\n"); fails++; }
+      if (t0 / t1 < 1.03 || t0 / t1 > 1.08 || t1 / t2 < 1.03 || t1 / t2 > 1.08) {
+        printf("FAIL: AI levels not 3-8%% apart\n"); fails++;
+      }
+    }
+    game.setCar(0);
     game.toTitle();
     game.setMode(0);
     game.setTrack(0);

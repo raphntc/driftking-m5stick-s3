@@ -89,6 +89,13 @@
   automático, com **colisão** entre os carros (batida forte quebra o combo).
   Rodas giram (as de trás patinam no drift), a carroceria mergulha na freada,
   acende a **luz de freio** e a sombra se alonga com o sol da tarde.
+- 🏁 **Corrida contra a IA**: 3 a 5 rivais de classe parecida com a do seu
+  carro, em 3 níveis (fácil, normal, difícil). A IA segue uma **linha de
+  corrida** calculada para cada mapa, freia antes das curvas, abre por fora
+  para **ultrapassar**, desvia de quem está ao lado e às vezes **erra** (freia
+  tarde ou abre demais). Quem está na frente erra um pouco mais, e quem está
+  atrás alivia um pouco: dá para ganhar e dá para perder. **Nitro** carregado
+  pelo drift (segure o botão NITRO no celular: +30% de força por até 3 s).
 - 👻 **Drift Solo com fantasma**: o melhor percurso do mapa corre junto com você
   (salvo no M5Stick) e cada mapa tem um desafio de 3 estrelas.
 - 🔳 **QR codes na tela** para entrar no Wi‑Fi e abrir o controle sem digitar nada.
@@ -222,6 +229,14 @@ controle. Os ajustes ficam salvos no celular. O controle envia os comandos
 - **Trem de Drift** (3 voltas): 5 rivais largam na sua frente, cada um com
   um carro e a sua pintura (pontinhos coloridos no minimapa). Encostar não
   tira pontos; bater forte quebra o combo.
+- **Corrida** (3 voltas): você larga em último numa grade de 2 em 2. Vale a
+  posição: o 1º ganha +5000 pontos, o 2º +3000, o 3º +1500 (e menos até o 6º).
+  O M5Stick mostra a posição e a barra de nitro; o celular mostra POS e, na
+  chegada, a ordem com os tempos de todos. Na escolha do carro, **RIVAIS**
+  (3, 4 ou 5) e **NÍVEL** ficam salvos no M5Stick.
+- **Nitro**: o drift enche a barra (no modo Corrida). Segure **NITRO** para
+  queimar: +30% de aceleração e +15% de velocidade máxima, 3 s com a barra
+  cheia. A IA usa o dela nas retas.
 - **Valeta** (Monte Kiri): a canaleta de concreto no lado de dentro das curvas.
   Com as rodas nela o carro "trilha" a curva e passa mais rápido, mas a valeta
   é técnica, não estilo: não sobe o multiplicador. O celular trepida.
@@ -321,7 +336,11 @@ confere as estrelas e se o fantasma gravado corre junto na segunda corrida.
 Na garagem, cada carro corre uma prova (a classe S tem de ser mais rápida que a
 D), a colisão entre dois carros é conferida, e o Trem de Drift roda em 3 mapas
 com 5 bots (nenhum pode travar; os carros podem somar no máximo 0,35× do Pôr
-do Sol aos mesmos quadros desenhados sem eles). O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
+do Sol aos mesmos quadros desenhados sem eles). No modo Corrida, **50
+corridas** com 3 a 5 rivais em todos os mapas (a IA tem de terminar todas, e o
+piloto automático, um jogador médio, tem de ganhar algumas e perder outras) e
+os 3 níveis sem o equilíbrio pela distância: a IA dá 270 voltas sem rodar, e
+cada nível fica 3–8% mais rápido que o anterior. O showroom (`sim/out_cars/showroom.png`) mostra cada carro de
 lado, em 3/4 com faróis abertos, de trás freando, de cima e nos 3 níveis de
 detalhe.
 

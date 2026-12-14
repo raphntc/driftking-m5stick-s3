@@ -95,6 +95,7 @@ struct ModeDef {
   bool ghost;                   // races against the ghost of the best run (M7)
   bool stars;                   // gives stars by the track's soloStars
   uint8_t bots;                 // other cars on the track (1.2), driven by the autopilot
+  bool race;                    // race against AI opponents: positions, nitro (M8)
 };
 
 extern const Theme THEMES[];

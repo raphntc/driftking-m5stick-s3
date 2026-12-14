@@ -305,6 +305,7 @@ const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 const ModeDef MODES[] = {
   {"da", "Drift Attack", 3, true, RANK_SCORE, false, false, 0},
   {"solo", "Drift Solo", 2, true, RANK_SCORE, true, true, 0},
-  {"trem", "Trem de Drift", 3, true, RANK_SCORE, false, false, 5},
+  {"trem", "Trem de Drift", 3, true, RANK_SCORE, false, false, 5, false},
+  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true},
 };
 const int NUM_MODES = sizeof(MODES) / sizeof(MODES[0]);

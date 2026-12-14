@@ -277,9 +277,10 @@ static void musicUpdate() {
 
 // ------------------------------------------------------------ websocket
 static void parseInput(const char* s) {
-  // "i,<steer -100..100>,<throttle 0..100>,<brake 0..100>,<handbrake 0|1>"
-  int st = 0, th = 0, br = 0, hb = 0;
-  if (sscanf(s, "i,%d,%d,%d,%d", &st, &th, &br, &hb) == 4) {
+  // "i,<steer -100..100>,<throttle 0..100>,<brake 0..100>,<handbrake 0|1>[,<nitro 0|1>]"
+  int st = 0, th = 0, br = 0, hb = 0, nt = 0;
+  if (sscanf(s, "i,%d,%d,%d,%d,%d", &st, &th, &br, &hb, &nt) >= 4) {
+    input.nitro = nt != 0;
     input.steer = constrain(st, -100, 100) / 100.0f;
     input.throttle = constrain(th, 0, 100) / 100.0f;
     input.brake = constrain(br, 0, 100) / 100.0f;
@@ -289,7 +290,7 @@ static void parseInput(const char* s) {
 }
 
 // Pacote binario de 6 bytes: 'I', seq, volante (int8 -100..100),
-// acelerador (0..100), freio (0..100), bits (bit0 = freio de mao).
+// acelerador (0..100), freio (0..100), bits (bit0 = freio de mao, bit1 = nitro).
 static uint32_t pktCount = 0, pktRate = 0, pktWinMs = 0;
 static void parseBinary(const uint8_t* p, size_t n) {
   if (n < 6 || p[0] != 'I') return;
@@ -298,6 +299,7 @@ static void parseBinary(const uint8_t* p, size_t n) {
   input.throttle = (p[3] > 100 ? 100 : p[3]) / 100.0f;
   input.brake = (p[4] > 100 ? 100 : p[4]) / 100.0f;
   input.handbrake = (p[5] & 1) != 0;
+  input.nitro = (p[5] & 2) != 0;
   lastInputMs = millis();
   pktCount++;
 }
@@ -412,6 +414,14 @@ static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t lengt
         sendConfig();
       }
       else if (strncmp(buf, "lb,", 3) == 0) game.setLookBack(buf[3] == '1');  // olhar para tras (segurando)
+      else if (strncmp(buf, "ai,", 3) == 0) {  // rivais do modo Corrida: ai,<nivel 0..2>,<quantos 3..5>
+        int lv = 1, ct = 5;
+        sscanf(buf + 3, "%d,%d", &lv, &ct);
+        game.setRivals(lv, ct);
+        prefs.putUChar("ail", game.rivalLevel());
+        prefs.putUChar("aic", game.rivalCount());
+        sendConfig();
+      }
       else if (strncmp(buf, "phys,", 5) == 0) {  // fisica: 0 classica, 1 = 2.0 (teste A/B)
         game.setPhysics(atoi(buf + 5));
         prefs.putUChar("phys", game.physics());
@@ -431,11 +441,32 @@ static void sendTelemetry() {
   char buf[256];
   int n = snprintf(buf, sizeof(buf),
                    "{\"t\":\"s\",\"st\":%d,\"sc\":%lu,\"pd\":%lu,\"m\":%.1f,\"sp\":%d,\"lap\":%d,\"laps\":%d,"
-                   "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d,\"rl\":%lu,\"tk\":%d,\"md\":%d,\"tp\":%d,\"q\":%d}",
+                   "\"tm\":%lu,\"bl\":%lu,\"hi\":%lu,\"dr\":%d,\"rl\":%lu,\"tk\":%d,\"md\":%d,\"tp\":%d,\"q\":%d,"
+                   "\"ps\":%d,\"pn\":%d,\"nt\":%d}",
                    (int)game.state(), (unsigned long)game.score(), (unsigned long)game.pending(), game.mult(),
                    game.speedKmh(), game.lap(), game.laps(), (unsigned long)game.raceMs(),
                    (unsigned long)game.bestLapMs(), (unsigned long)game.highScore(), game.drifting() ? 1 : 0,
-                   (unsigned long)recordLapMs, game.trackIndex(), game.modeIndex(), game.topRank() + 1, game.getQuality());
+                   (unsigned long)recordLapMs, game.trackIndex(), game.modeIndex(), game.topRank() + 1, game.getQuality(),
+                   game.raceMode() ? game.place() : 0, game.racers(), (int)(game.nitro() * 100));
+  ws.broadcastTXT(buf, n);
+}
+
+// resultado do modo Corrida: a ordem de chegada, com carro e tempo
+// (0 = ainda correndo); o jogador e o indice 0
+static void sendResult() {
+  int idx[Game::MAX_BOTS + 1];
+  int k = game.order(idx);
+  char buf[300];
+  int n = snprintf(buf, sizeof(buf), "{\"t\":\"r\",\"e\":[");
+  float start = game.racer(0).finish - game.raceMs() / 1000.0f;
+  for (int i = 0; i < k; i++) {
+    int r = idx[i];
+    const Racer& rc = game.racer(r);
+    int m = r == 0 ? game.carIndex() : game.bot(r - 1).model;
+    n += snprintf(buf + n, sizeof(buf) - n, "%s[%d,\"%s\",%lu]", i ? "," : "", r == 0 ? 1 : 0, CAR_MODELS[m].name,
+                  rc.finish > 0 ? (unsigned long)((rc.finish - start) * 1000) : 0UL);
+  }
+  n += snprintf(buf + n, sizeof(buf) - n, "]}");
   ws.broadcastTXT(buf, n);
 }
 
@@ -456,9 +487,10 @@ static void sendPerf() {
 static void sendConfig() {
   char buf[128];
   int n = snprintf(buf, sizeof(buf),
-                   "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f,\"sl\":%d,\"mu\":%d,\"hr\":%d,\"wx\":%d,\"cm\":%d}",
+                   "{\"t\":\"c\",\"as\":%d,\"ph\":%d,\"pm\":%.1f,\"sl\":%d,\"mu\":%d,\"hr\":%d,\"wx\":%d,\"cm\":%d,"
+                   "\"ai\":[%d,%d]}",
                    game.assist(), game.physics(), game.assistPointMul(), game.scanlineFx ? 1 : 0, musicM5 ? 1 : 0,
-                   game.ambientTod(), game.ambientWeather(), game.camera());
+                   game.ambientTod(), game.ambientWeather(), game.camera(), game.rivalLevel(), game.rivalCount());
   ws.broadcastTXT(buf, n);
 }
 
@@ -483,7 +515,8 @@ static void sendCatalog() {
                   TRACKS[i].name, TRACKS[i].theme->name, TRACKS[i].music, starsOf(i));
   n += snprintf(buf + n, sizeof(buf) - n, "],\"md\":[");
   for (int i = 0; i < NUM_MODES && n < 950; i++)
-    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d]", i ? "," : "", MODES[i].id, MODES[i].name, MODES[i].laps);
+    n += snprintf(buf + n, sizeof(buf) - n, "%s[\"%s\",\"%s\",%d,%d]", i ? "," : "", MODES[i].id, MODES[i].name, MODES[i].laps,
+                  MODES[i].race ? 1 : 0);
   n += snprintf(buf + n, sizeof(buf) - n, "],\"car\":[");
   // cars: id, name, class, signature paint (body, vinyl, pattern), and the
   // spec x10 (power, top speed, grip, steering, drift, mass) for the garage
@@ -602,6 +635,7 @@ static void handleEvents() {
     if (soundOn && musicM5) jingle(game.newHigh() || game.topRank() >= 0 ? SONG_RECORD : SONG_FINISH);
     else beep(2637, 400);
     sendEvent("finish", game.score());
+    if (game.raceMode()) sendResult();
     saveLapRecord();
     if (game.takeGhostSaved()) saveGhost();
     if (game.modeInfo().stars) sendCatalog();  // estrelas novas na lista de mapas
@@ -658,6 +692,7 @@ static void bootSequence() {
   game.begin(0);
   game.setAssist(prefs.getUChar("assist", 1));
   game.setPhysics(prefs.getUChar("phys", 1));
+  game.setRivals(prefs.getUChar("ail", 1), prefs.getUChar("aic", 5));
   game.setTrack(prefs.getUChar("trk", 0));
   game.setMode(prefs.getUChar("mod", 0));
   game.setCar(prefs.getUChar("car", 0));
@@ -760,6 +795,9 @@ void loop() {
   if (now - lastTel >= TELEMETRY_MS) {
     lastTel = now;
     sendTelemetry();
+    // corrida: a ordem de chegada enquanto os rivais terminam
+    static uint8_t resTick = 0;
+    if (game.raceMode() && game.state() == ST_FINISH && ++resTick % 8 == 0) sendResult();
   }
   if (now - lastPerf >= 500) {
     lastPerf = now;

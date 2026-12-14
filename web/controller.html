@@ -108,6 +108,13 @@ canvas.px{image-rendering:pixelated;display:block}
 /* camera e olhar para tras (G8) */
 .cbt{position:absolute;top:8px;z-index:2;background:#262c44cc;color:#fff;border:2px solid #3a4266;border-radius:10px;padding:6px 9px;font-weight:900;font-size:12px;touch-action:none}
 #camb{left:8px}#lbk{right:8px}#lbk.on{background:#0df;color:#023}
+#nit{top:auto;bottom:28px;right:8px;display:none;padding:10px 14px;font-size:15px;overflow:hidden;border-color:#0df}
+#nit i{position:absolute;left:0;bottom:0;top:0;width:0;background:#0df5;pointer-events:none}#nit span{position:relative}
+#nit.full{animation:nitp .5s infinite alternate}#nit.on{background:#fff;color:#023}
+@keyframes nitp{from{box-shadow:0 0 0 #0df}to{box-shadow:0 0 14px #0df}}
+body.race #nit,body.race #posw{display:flex}#posw{display:none}
+#res{position:fixed;left:10px;top:54px;background:#0d1020e8;border:1px solid #2a3150;border-radius:10px;padding:8px 10px;font:12px/1.5 ui-monospace,monospace;color:#cfd6ee;pointer-events:none;display:none;z-index:7;min-width:190px}
+#res.show{display:block}#res .r{display:flex;justify-content:space-between;gap:12px}#res .me{color:#ffd600;font-weight:900}#res h4{margin:0 0 3px;color:#0df;font-size:13px}
 .amb{grid-column:1/-1;display:grid;grid-template-columns:70px 1fr;gap:6px 10px;align-items:center;font-size:13px;color:#c8cde0}
 #rot{display:none;position:fixed;inset:0;background:#0b0d16;z-index:10;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:18px;text-align:center;padding:24px}
 #rot .ph{width:60px;height:100px;border:4px solid #fff;border-radius:12px;animation:r 1.6s infinite ease-in-out}
@@ -140,6 +147,7 @@ canvas.px{image-rendering:pixelated;display:block}
     <div class="stat"><small>MULT</small><span id="mult">x1</span></div>
     <div class="stat"><small>KM/H</small><span id="spd">0</span></div>
     <div class="stat"><small>VOLTA</small><span id="lap">-</span></div>
+    <div class="stat" id="posw"><small>POS</small><span id="pos">-</span></div>
     <div class="sp"></div>
     <div id="ping">--ms</div>
     <button class="top" id="tilt">TOQUE</button>
@@ -151,7 +159,7 @@ canvas.px{image-rendering:pixelated;display:block}
   <main>
     <div id="steer">
       <div class="hint" id="hint">arraste para os lados para virar</div>
-      <button class="cbt" id="camb">C&Acirc;M</button><button class="cbt" id="lbk">&#9664;&#9664; TR&Aacute;S</button>
+      <button class="cbt" id="camb">C&Acirc;M</button><button class="cbt" id="lbk">&#9664;&#9664; TR&Aacute;S</button><button class="cbt" id="nit"><i></i><span>NITRO</span></button>
       <div id="wheel"><div id="hub"></div></div>
       <div id="bar"><div id="barv"></div></div>
     </div>
@@ -165,6 +173,7 @@ canvas.px{image-rendering:pixelated;display:block}
 <div id="flash"></div>
 <div id="toast"></div>
 <div id="bkd"></div>
+<div id="res"></div>
 <div id="perf"><div><span class="big" id="pfps">-- fps</span> &nbsp;quadro <b id="pft">--</b> ms &middot; pior <b id="pmx">--</b></div><canvas id="pgraph" width="500" height="120"></canvas><div id="pstages"></div><div id="pinfo"></div></div>
 <div class="ov" id="overlay"><h2 id="ovt">Conectando...</h2><p id="ovp">Ligando ao DriftKing pelo Wi-Fi do M5Stick.</p></div>
 <div class="ov" id="menu">
@@ -182,7 +191,9 @@ canvas.px{image-rendering:pixelated;display:block}
   <div class="scr" id="s_maps"><h3>ESCOLHA O MAPA</h3><div class="list" id="l_tr"></div></div>
   <div class="scr" id="s_cars"><h3>ESCOLHA O CARRO</h3><div class="list" id="l_car"></div>
     <div class="amb"><span>HORA</span><div class="seg" id="g_hr"><button data-v="0">Do mapa</button><button data-v="1">Dia</button><button data-v="2">Tarde</button><button data-v="3">Noite</button></div>
-    <span>CLIMA</span><div class="seg" id="g_wx"><button data-v="0">Seco</button><button data-v="1">Chuva</button><button data-v="2">Neblina</button></div></div>
+    <span>CLIMA</span><div class="seg" id="g_wx"><button data-v="0">Seco</button><button data-v="1">Chuva</button><button data-v="2">Neblina</button></div>
+    <span class="aiw">RIVAIS</span><div class="seg aiw" id="g_aic"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+    <span class="aiw">N&Iacute;VEL</span><div class="seg aiw" id="g_ail"><button data-v="0">F&aacute;cil</button><button data-v="1">Normal</button><button data-v="2">Dif&iacute;cil</button></div></div>
     <button class="mb big go" id="race">CORRER!<small id="raced"></small></button></div>
   <div class="scr" id="s_gar"><h3>GARAGEM</h3><div class="list" id="l_gar"></div>
     <div class="gpan"><canvas id="gprev" width="240" height="84"></canvas><div id="gstat"></div></div>
@@ -242,7 +253,7 @@ try{Object.assign(C,JSON.parse(localStorage.getItem('dk.cfg')||'{}'));}catch(e){
 const save=()=>{try{localStorage.setItem('dk.cfg',JSON.stringify(C));}catch(e){}};
 
 // ---------------- estado de entrada
-const S={steer:0,thr:0,brk:0,hb:0};
+const S={steer:0,thr:0,brk:0,hb:0,nit:0};
 let raw=0,touching=false;          // valor cru do volante (-1..1) e dedo no volante?
 let ws=null,mode='touch',lastState=-1,tiltSeen=0,tiltRaw=0;
 const host=location.hostname||'192.168.4.1';
@@ -258,17 +269,17 @@ function connect(){
   ws.onclose=()=>{$('dot').classList.remove('on');setPing(-1);showOverlay('Reconectando...','Verifique se o celular continua no Wi-Fi do DriftKing. A corrida fica pausada.');setTimeout(connect,800);};
   ws.onerror=()=>{try{ws.close();}catch(e){}};
   ws.onmessage=e=>{if(typeof e.data!=='string')return;let m;try{m=JSON.parse(e.data);}catch(_){return;}
-    if(m.t==='s'){lastTel=m;hud(m);}else if(m.t==='l')catalog(m);else if(m.t==='t')topTable(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);};
+    if(m.t==='s'){lastTel=m;hud(m);}else if(m.t==='l')catalog(m);else if(m.t==='t')topTable(m);else if(m.t==='e')ev(m);else if(m.t==='b')breakdown(m);else if(m.t==='c')gameCfg(m);else if(m.t==='o')pong(m.v);else if(m.t==='p')perf(m);else if(m.t==='r')result(m);};
 }
 function showOverlay(t,p){$('ovt').textContent=t;$('ovp').textContent=p;$('overlay').classList.add('show');}
 const open=()=>ws&&ws.readyState===1;
 function send(s){if(open())ws.send(s);}
 
-// pacote binario de 6 bytes: 'I', seq, volante int8, acelerador, freio, bits
+// pacote binario de 6 bytes: 'I', seq, volante int8, acelerador, freio, bits (1 freio de mao, 2 nitro)
 const pk=new Uint8Array(6);let seq=0,lastPkt='';
 function pkt(){
   pk[0]=73;pk[1]=seq&255;pk[2]=(Math.round(S.steer*100))&255;
-  pk[3]=Math.round(S.thr*100);pk[4]=Math.round(S.brk*100);pk[5]=S.hb?1:0;
+  pk[3]=Math.round(S.thr*100);pk[4]=Math.round(S.brk*100);pk[5]=(S.hb?1:0)|(S.nit?2:0);
   return pk[2]+','+pk[3]+','+pk[4]+','+pk[5];
 }
 function sendPkt(){if(!open())return;seq++;pkt();ws.send(pk);stats.sent++;
@@ -292,6 +303,10 @@ function hud(m){
   setStat('mult','x'+String(m.m).replace('.',','));
   setStat('spd',String(m.sp));
   setStat('lap',m.st===2||m.st===1||m.st===3?m.lap+'/'+m.laps:'-');
+  // modo Corrida (Parte 9): posicao e nitro
+  const race=m.ps>0;document.body.classList.toggle('race',race);
+  if(race){setStat('pos',m.ps+'/'+m.pn);const n=$('nit');n.firstChild.style.width=(m.nt|0)+'%';n.classList.toggle('full',m.nt>=100);}
+  if(m.st!==4&&m.st!==lastState)$('res').classList.remove('show');
   WPS.spd=m.sp;WPS.drift=m.dr?(S.steer<0?1:-1):0;
   music.game(m);music.state(m.st,trackMusic());
   const b=$('start');
@@ -317,15 +332,28 @@ function breakdown(m){
     +'<div class="r t"><span>×'+f(m.m)+'</span><b>'+m.tot+'</b></div>';
   const b=$('bkd');b.style.opacity=1;clearTimeout(breakdown.h);breakdown.h=setTimeout(()=>b.style.opacity=0,3200);
 }
-let G={as:1,ph:1,sl:0,mu:1,hr:0,wx:0,cm:0};
-function gameCfg(m){G={as:m.as,ph:m.ph,sl:m.sl|0,mu:m.mu===undefined?1:m.mu,hr:m.hr|0,wx:m.wx|0,cm:m.cm|0};syncGame();}
-function syncGame(){[['g_as','as'],['g_ph','ph'],['g_sl','sl'],['g_mu','mu'],['g_hr','hr'],['g_wx','wx'],['g_cm','cm']].forEach(([id,k])=>
+// ordem de chegada do modo Corrida
+function result(m){
+  const fmt=ms=>{if(!ms)return 'correndo';const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0');};
+  $('res').innerHTML='<h4>CHEGADA</h4>'+m.e.map((e,i)=>'<div class="r'+(e[0]?' me':'')+'"><span>'+(i+1)+'º '+(e[0]?'VOCÊ':e[1])+'</span><span>'+fmt(e[2])+'</span></div>').join('');
+  $('res').classList.add('show');
+}
+let G={as:1,ph:1,sl:0,mu:1,hr:0,wx:0,cm:0,ail:1,aic:5};
+function gameCfg(m){const ai=m.ai||[1,5];G={as:m.as,ph:m.ph,sl:m.sl|0,mu:m.mu===undefined?1:m.mu,hr:m.hr|0,wx:m.wx|0,cm:m.cm|0,ail:ai[0],aic:ai[1]};syncGame();}
+function syncGame(){[['g_as','as'],['g_ph','ph'],['g_sl','sl'],['g_mu','mu'],['g_hr','hr'],['g_wx','wx'],['g_cm','cm'],['g_ail','ail'],['g_aic','aic']].forEach(([id,k])=>
   $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('act',b.dataset.v==String(G[k]))));}
 [['g_as','assist','as'],['g_ph','phys','ph'],['g_sl','scan','sl'],['g_mu','mus','mu'],['g_cm','cam','cm']].forEach(([id,cmd,k])=>
   $(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;G[k]=+b.dataset.v;syncGame();send(cmd+','+b.dataset.v);}));
 // hora do dia e clima (Mp5): escolhidos antes da corrida
 ['g_hr','g_wx'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);
   G[id==='g_hr'?'hr':'wx']=+b.dataset.v;syncGame();send('amb,'+G.hr+','+G.wx);}));
+// rivais do modo Corrida (Parte 9): nivel e quantos
+['g_ail','g_aic'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;blip(880);
+  G[id==='g_ail'?'ail':'aic']=+b.dataset.v;syncGame();send('ai,'+G.ail+','+G.aic);}));
+// nitro: queima enquanto segura
+(()=>{const b=$('nit');const set=v=>{if(v===!!S.nit)return;S.nit=v?1:0;b.classList.toggle('on',v);if(v)vib(30);push();};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{b.setPointerCapture(e.pointerId);}catch(_){};set(true);});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>b.addEventListener(t,()=>set(false)));})();
 // camera (G8): troca com um toque; olhar para tras enquanto segura
 const CAMS=['ATRÁS','PARA-CHOQUE','DE CIMA'];
 $('camb').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();G.cm=(G.cm+1)%3;syncGame();send('cam,'+G.cm);toast('CÂMERA: '+CAMS[G.cm],'#0df');});
@@ -364,7 +392,7 @@ function pixDraw(cv,txt,scale,col,shadow){
     for(let y=0;y<7;y++)for(let x=0;x<5;x++)if(r[y]&(16>>x))g.fillRect(i*6+x+ox,y+oy,1,1);}};
   if(shadow)draw(1,1,'#000');draw(0,0,col);
 }
-const statCache={};
+const statCache={};window.dkStatText=id=>statCache[id]!==undefined?statCache[id]:$(id).textContent;  // testes
 function setStat(id,txt){
   const el=$(id);
   if(!C.pixf){if(statCache[id]!==undefined){el.innerHTML='';delete statCache[id];}el.textContent=txt;return;}
@@ -615,10 +643,11 @@ function item(list,i,title,sub,on,cb){const b=document.createElement('button');b
   b.innerHTML=title+'<small>'+sub+'</small>';b.onclick=()=>{blip(880);cb(i);};list.appendChild(b);}
 function renderLists(){
   const md=$('l_md'),tr=$('l_tr'),car=$('l_car');md.innerHTML=tr.innerHTML=car.innerHTML='';
-  CAT.md.forEach((m,i)=>item(md,i,m[1],m[2]+' voltas',i===SEL[1],i=>{SEL[1]=i;renderLists();menu.open('maps');}));
+  CAT.md.forEach((m,i)=>item(md,i,m[1],m[2]+' voltas'+(m[3]?' · contra rivais':''),i===SEL[1],i=>{SEL[1]=i;renderLists();menu.open('maps');}));
   CAT.tr.forEach((t,i)=>item(tr,i,t[1],t[2]+(t[4]!==undefined&&CAT.md[SEL[1]]&&CAT.md[SEL[1]][0]==='solo'?' · '+starsH(t[4]):''),i===SEL[0],i=>{SEL[0]=i;renderLists();menu.open('cars');}));
   CAT.car.forEach((c,i)=>item(car,i,carTitle(c),carSub(c),i===SEL[2],i=>{SEL[2]=i;renderLists();}));
   const nm=(a,i,k)=>a[i]?a[i][k]:'-';
+  document.querySelectorAll('#s_cars .aiw').forEach(e=>e.style.display=CAT.md[SEL[1]]&&CAT.md[SEL[1]][3]?'':'none');
   $('raced').textContent=nm(CAT.md,SEL[1],1)+' · '+nm(CAT.tr,SEL[0],1)+' · '+nm(CAT.car,SEL[2],1);
   $('quickd').textContent=nm(CAT.md,CAT.sel[1],1)+' · '+nm(CAT.tr,CAT.sel[0],1)+' · '+nm(CAT.car,CAT.sel[2],1);
 }
@@ -765,7 +794,7 @@ async function wake(){
     await v.play();wakeVideo=v;wakeMode='video';}catch(e){wakeMode='indisponível';}
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){S.thr=S.brk=S.hb=0;setRaw(0);}
+  if(document.hidden){S.thr=S.brk=S.hb=S.nit=0;setRaw(0);}
   else if(wakeMode==='Wake Lock')wake();
 });
 

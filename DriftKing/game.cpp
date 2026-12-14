@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 // ============================================================ helpers
 static inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -42,6 +43,50 @@ static V2 catmull(const V2& p0, const V2& p1, const V2& p2, const V2& p3, float 
                   (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
           0.5f * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
                   (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)};
+}
+
+// Racing line (MECANICAS 6.4, layer 1). An elastic band: every point is
+// pulled towards the middle of its neighbours (that straightens the path and
+// cuts to the inside of the curves) and kept inside the asphalt. Then the
+// speed each point allows comes from the radius of the line (lateral
+// acceleration limit) and is lowered backwards so a car can brake in time.
+static const float LINE_ALAT = 330.0f;   // px/s^2 the tyres hold on the line
+static const float LINE_BRAKE = 300.0f;  // px/s^2 of braking planned ahead
+void Track::buildLine() {
+  static float off[MAXP];
+  for (int i = 0; i < n; i++) off[i] = 0;
+  const int K = 4;
+  for (int it = 0; it < 120; it++)
+    for (int i = 0; i < n; i++) {
+      int a = (i - K + n) % n, b = (i + K) % n;
+      V2 pa = c[a] + nrm[a] * off[a], pb = c[b] + nrm[b] * off[b];
+      V2 mid = (pa + pb) * 0.5f;
+      V2 p = c[i] + nrm[i] * off[i];
+      float lim = halfWAt(i) - 7.0f;
+      if (lim < 2) lim = 2;
+      off[i] = clampf(off[i] + dot(mid - p, nrm[i]) * 0.6f, -lim, lim);
+    }
+  static float v[MAXP];
+  for (int i = 0; i < n; i++) {
+    int a = (i - 3 + n) % n, b = (i + 3) % n;
+    V2 pa = c[a] + nrm[a] * off[a], p = c[i] + nrm[i] * off[i], pb = c[b] + nrm[b] * off[b];
+    // radius of the circle through 3 points: R = abc / (4 * area)
+    float la = lenv(p - pa), lb = lenv(pb - p), lc = lenv(pb - pa);
+    V2 u = p - pa, w = pb - pa;
+    float area2 = fabsf(u.x * w.y - u.y * w.x);
+    float R = area2 > 1e-3f ? la * lb * lc / (2 * area2) : 1e6f;
+    v[i] = fminf(sqrtf(LINE_ALAT * R), 500.0f);
+  }
+  for (int pass = 0; pass < 2; pass++)  // braking: backwards, twice around the loop
+    for (int k = n - 1; k >= 0; k--) {
+      int i = k, j = (k + 1) % n;
+      float ds = lenv(c[j] - c[i]);
+      v[i] = fminf(v[i], sqrtf(v[j] * v[j] + 2 * LINE_BRAKE * ds));
+    }
+  for (int i = 0; i < n; i++) {
+    lineOff[i] = (int8_t)clampf(off[i], -127, 127);
+    lineV[i] = (uint8_t)clampf(v[i] * 0.5f, 0, 255);
+  }
 }
 
 void Track::build(const TrackDef& def) {
@@ -107,6 +152,7 @@ void Track::build(const TrackDef& def) {
     float k = dot(bd, nrm[i]);
     bend[i] = k > 2.0f ? 1 : (k < -2.0f ? -1 : 0);
   }
+  buildLine();
   nhair = 0;
   for (int k = 0; k < def.nhairpins && k < 12; k++) {
     hairpins[nhair].seg = (int16_t)(def.hairpins[k].at * n / 1000 % n);
@@ -308,7 +354,7 @@ void Game::resetCar() {
 void Game::start() {
   if (topPending >= 0) enterInitials("DK ");
   resetCar();
-  spawnBots(modeDef->bots);
+  spawnBots(modeDef->race ? aiCount : modeDef->bots);
   cam = car.pos;
   camYaw = car.heading;
   camSway = 0;
@@ -420,8 +466,8 @@ void Game::physics(Car& c, const Input& in, float dt, bool player) {
 void Game::physicsModel(Car& c, const Input& in, float dt, bool player) {
   if (physModel == 1) { physics2(c, in, dt, player); return; }
   const CarSpec& S = CAR_MODELS[c.model].spec;
-  const float MAXV = 215.0f * S.vmax;   // px/s  (~200 km/h)
-  const float ACC = 210.0f * S.power;
+  const float MAXV = 215.0f * S.vmax * (c.boost ? 1.15f : 1.0f);   // px/s  (~200 km/h)
+  const float ACC = 210.0f * S.power * (c.boost ? 1.3f : 1.0f);
   const float BRK = 420.0f;
   const float REV_MAX = 60.0f;
 
@@ -580,7 +626,8 @@ inline float rearCurve(float slip) {
 void Game::physics2(Car& c, const Input& in, float dt, bool player) {
   const Phys2Params& P = phys2;
   const CarSpec& S = CAR_MODELS[c.model].spec;  // K5: each car drives differently
-  const float MAXV = P.maxv * S.vmax, ACC = P.acc * S.power, BRK = 420.0f, REV_MAX = 60.0f;
+  const float nb = c.boost ? 1.0f : 0.0f;  // nitro (6.1)
+  const float MAXV = P.maxv * S.vmax * (1 + 0.15f * nb), ACC = P.acc * S.power * (1 + 0.3f * nb), BRK = 420.0f, REV_MAX = 60.0f;
 
   float tt;
   if (!noWalls) {
@@ -682,13 +729,29 @@ void Game::physics2(Car& c, const Input& in, float dt, bool player) {
 void Game::spawnBots(int n) {
   nbots = 0;
   hits = 0;
+  respawns = 0;
+  playerPlace = 0;
+  for (int k = 0; k <= MAX_BOTS; k++) rac[k] = Racer();
   if (n > MAX_BOTS) n = MAX_BOTS;
+  const bool race = modeDef && modeDef->race;
+  // race: rivals of a class close to the player's car, in a different order
+  // each time (but the same for a given car and map)
+  int pick[16], np = 0;
+  {
+    int pc = CAR_MODELS[carIdx].spec.cls;
+    for (int d = 0; d <= 4 && np < 16; d++)
+      for (int m = 1; m < NUM_CAR_MODELS && np < 16; m++)
+        if (m != carIdx && abs((int)CAR_MODELS[m].spec.cls - pc) == d) pick[np++] = m;
+  }
   int m = carIdx;
   for (int k = 0; k < n; k++) {
-    do { m = m % (NUM_CAR_MODELS - 1) + 1; } while (m == carIdx);  // models 1..N-1, not the player's
+    if (race && k < np) m = pick[k];
+    else do { m = m % (NUM_CAR_MODELS - 1) + 1; } while (m == carIdx);  // models 1..N-1, not the player's
     Car& b = bots[nbots];
     b = Car();
-    int i = (2 + 4 * (k + 1)) % track.n;
+    // trem: a line ahead of the player; race: a 2-wide grid, the player last
+    int row = race ? 1 + k / 2 : k + 1;
+    int i = (2 + (race ? 3 : 4) * row) % track.n;
     float side = (k & 1) ? -1.0f : 1.0f;
     b.pos = track.c[i] + track.nrm[i] * (side * track.halfWAt(i) * 0.35f);
     V2 d = track.c[(i + 1) % track.n] - track.c[i];
@@ -696,8 +759,213 @@ void Game::spawnBots(int n) {
     b.seg = i;
     b.model = (uint8_t)m;
     car3d::paintOf(CAR_MODELS[m], botPaint[nbots]);
+    // personality (6.4 layer 5): the level sets the base, each driver differs a little
+    static const float PACE[3] = {0.68f, 0.75f, 0.84f}, MIST[3] = {0.30f, 0.15f, 0.06f}, AGGR[3] = {0.3f, 0.55f, 0.85f};
+    AiDriver& A = ai[nbots];
+    A = AiDriver();
+    float jit = ((k * 37 + carIdx * 11 + trackIdx * 5) % 7 - 3) * 0.006f;
+    A.pace = PACE[aiLevel] + jit;
+#ifdef DK_HOST_SIM
+    if (getenv("DKPACE")) A.pace = atof(getenv("DKPACE")) + jit;
+#endif
+    A.mistake = MIST[aiLevel];
+    A.aggr = AGGR[aiLevel];
     nbots++;
   }
+}
+
+// ------------------------------------------------------------ opponent AI
+// MECANICAS 6.4, layers 1 (racing line), 2 (pursuit + speed control),
+// 4 (traffic: pull out to overtake, keep off a car alongside), 5 (personality,
+// errors at braking points) and 6 (balance without visible cheating: the gap
+// to the player changes the chance of error and the pace a little, never the
+// physics).
+float Game::progressOf(int idx) const {
+  const Racer& r = rac[idx];
+  const Car& c = idx == 0 ? car : bots[idx - 1];
+  if (r.finish > 0) return 1e6f - r.finish;  // finished: by time
+  return (r.lap - 1) * track.n + c.seg;
+}
+
+int Game::place() const {
+  if (playerPlace) return playerPlace;
+  float me = progressOf(0);
+  int p = 1;
+  for (int k = 1; k <= nbots; k++) p += progressOf(k) > me;
+  return p;
+}
+
+int Game::order(int* idx) const {
+  int n = nbots + 1;
+  for (int i = 0; i < n; i++) idx[i] = i;
+  for (int i = 1; i < n; i++)
+    for (int j = i; j > 0 && progressOf(idx[j]) > progressOf(idx[j - 1]); j--) {
+      int t = idx[j]; idx[j] = idx[j - 1]; idx[j - 1] = t;
+    }
+  if (playerPlace)  // the player's place is fixed when crossing the line
+    for (int i = 0; i < n; i++)
+      if (idx[i] == 0 && i != playerPlace - 1) {
+        int t = idx[playerPlace - 1]; idx[playerPlace - 1] = 0; idx[i] = t;
+      }
+  return n;
+}
+
+void Game::racerLaps(int idx, const Car& c, int prevSeg) {
+  Racer& r = rac[idx];
+  if (r.finish > 0) return;
+  int n = track.n;
+  if (c.seg > n * 2 / 5 && c.seg < n * 3 / 5) r.half = true;
+  if (r.half && prevSeg > n * 9 / 10 && c.seg < n / 10) {
+    r.half = false;
+    if (r.lap >= laps()) r.finish = time;
+    else r.lap++;
+  }
+}
+
+// nitro (6.1): the bar fills with drift, the button burns it: +30% power
+// for up to 3 s with a full bar
+// demo / tests: the autopilot uses the nitro on the straights
+void Game::autoNitro(Input& in) const {
+  if (!modeDef->race || rac[0].nitro < 0.6f) return;
+  int j = (car.seg + 10) % track.n;
+  in.nitro = track.lineSpeed(j) > 380 && track.lineSpeed((car.seg + 4) % track.n) > 380 && car.rearSlip < 0.15f;
+}
+
+void Game::burnNitro(int idx, Car& c, const Input& in, float dt) {
+  Racer& r = rac[idx];
+  c.boost = false;
+  if (!modeDef->race || st != ST_RACE) return;
+  if (in.nitro && r.nitro > 0.02f) {
+    c.boost = true;
+    r.nitro = fmaxf(0, r.nitro - dt / 3.0f);
+  }
+}
+
+// steering towards a direction with the physics 2.0 controller of the
+// autopilot, asking for a body slip angle (0 = grip driving)
+void Game::steerTo(const Car& c, float want, float slipWant, Input& out) {
+  if (physModel != 1) {
+    out.steer = clampf(wrapAngle(want - c.heading) * 2.4f, -1, 1);
+    return;
+  }
+  float ch = cosf(c.heading), sh = sinf(c.heading);
+  float fwd = c.vel.x * ch + c.vel.y * sh, lat = -c.vel.x * sh + c.vel.y * ch;
+  float beta = atan2f(lat, fmaxf(fabsf(fwd), 1.0f));
+  float velAng = c.speed > 20 ? atan2f(c.vel.y, c.vel.x) : c.heading;
+  float dv = wrapAngle(want - velAng);
+  float tgt = clampf(dv * slipWant, -0.6f, 0.6f);
+  out.steer = clampf(dv * 1.5f + (beta + tgt) * 1.5f - c.yawRate * 0.15f, -1, 1);
+}
+
+void Game::aiDrive(int k, Input& out, float dt) {
+  Car& c = bots[k];
+  AiDriver& A = ai[k];
+  Racer& R = rac[k + 1];
+  out = Input();
+  const int n = track.n;
+  if (R.finish > 0 && time - R.finish > 4) {  // after the line: slow down and stop (never reverse)
+    if (dot(c.vel, V2(cosf(c.heading), sinf(c.heading))) > 10) out.brake = 0.4f;
+    return;
+  }
+
+  // layer 6: rubber band on errors and pace (gap in points, + = AI ahead)
+  float gap = progressOf(k + 1) - progressOf(0);
+  if (st != ST_RACE || rac[0].finish > 0 || !aiBand) gap = 0;
+  float g = clampf(gap / (0.15f * n), -1, 1);
+  A.paceNow = A.pace * (g > 0 ? 1 - 0.05f * g : 1 - 0.015f * g);
+  A.mistakeNow = A.mistake * (g > 0 ? 1 + 2.5f * g : 1 + 0.7f * g);
+
+  // stuck against a wall or another car: back off, then put back on the line
+  if (c.speed < 12) A.stuckT += dt;
+  else if (c.speed > 30) A.stuckT = 0;
+  if (A.stuckT > 6) {
+    int i = c.seg;
+    c.pos = track.c[i] + track.nrm[i] * (float)track.lineOff[i];
+    V2 d = track.c[(i + 1) % n] - track.c[i];
+    c.heading = atan2f(d.y, d.x);
+    c.vel = V2(0, 0);
+    c.yawRate = 0;
+    A.stuckT = 0;
+    A.revT = 0;
+    respawns++;
+  }
+  if (A.revT > 0) {
+    A.revT -= dt;
+    out.brake = 1;  // reverse
+    int j = (c.seg + 4) % n;
+    V2 t = track.c[j] + track.nrm[j] * (float)track.lineOff[j] - c.pos;
+    out.steer = -clampf(wrapAngle(atan2f(t.y, t.x) - c.heading) * 2, -1, 1);
+    return;
+  }
+  if (A.stuckT > 1.5f) { A.revT = 1.0f; A.stuckT = 1.6f; }
+
+  const float ch = cosf(c.heading), sh = sinf(c.heading);
+  const V2 Fw(ch, sh);
+  const float fwd = dot(c.vel, Fw);
+
+  // layer 4: traffic
+  A.laneWant *= expf(-dt * 0.7f);
+  for (int o = 0; o <= nbots; o++) {
+    if (o == k + 1) continue;
+    const Car& oc = o == 0 ? car : bots[o - 1];
+    V2 d = oc.pos - c.pos;
+    float along = dot(d, Fw);
+    float dl = oc.lat - c.lat;  // + = the other car is to my left
+    if (along > 0 && along < 50 && fabsf(dl) < 12 && fwd > dot(oc.vel, Fw) - 4) {
+      // closing in behind it: pull out to the side with more room
+      float lineHere = track.lineOff[c.seg];
+      float sideRoomL = track.halfWAt(c.seg) - oc.lat, sideRoomR = track.halfWAt(c.seg) + oc.lat;
+      float s = sideRoomL > sideRoomR ? 1.0f : -1.0f;
+      float wantOff = oc.lat + s * 13.0f - lineHere;
+      if (fabsf(wantOff) > fabsf(A.laneWant)) A.laneWant = wantOff * (0.6f + 0.5f * A.aggr);
+    }
+    if (fabsf(along) < 16 && fabsf(dl) < 13) A.laneWant += (dl > 0 ? -1.0f : 1.0f) * 30.0f * dt;  // alongside: keep off
+  }
+  A.lane += (A.laneWant - A.lane) * clampf(2.2f * dt, 0, 1);
+
+  // layer 5: errors at braking points
+  int look = 3 + (int)(c.speed / 26.0f);
+  int ahead6 = (c.seg + 6) % n;
+  if (A.errT > 0) A.errT -= dt;
+  else A.errKind = 0;
+  if (st == ST_RACE && A.errT <= 0 && track.lineSpeed(ahead6) < c.speed * 0.8f) {
+    int d = A.brakeSeg < 0 ? n : (c.seg - A.brakeSeg + n) % n;
+    if (d > 25) {
+      A.brakeSeg = (int16_t)c.seg;
+      if (frand() < A.mistakeNow) {
+        A.errKind = frand() < 0.5f ? 1 : 2;
+        A.errT = 0.8f;
+      }
+    }
+  }
+
+  // layer 1 + 2: aim at the racing line ahead, control the speed
+  int j = (c.seg + look) % n;
+  float off = track.lineOff[j] + A.lane;
+  if (A.errKind == 2) off += -track.bend[j] * track.halfWAt(j) * 0.6f;  // runs wide
+  float lim = track.halfWAt(j) - 5;
+  off = clampf(off, -lim, lim);
+  V2 target = track.c[j] + track.nrm[j] * off;
+  V2 dv = target - c.pos;
+  steerTo(c, atan2f(dv.y, dv.x), 0.0f, out);
+
+  const CarSpec& S = CAR_MODELS[c.model].spec;
+  float vt = 1e9f;
+  for (int m = 1; m <= look + 2; m++) vt = fminf(vt, track.lineSpeed((c.seg + m) % n));
+  vt *= A.paceNow * sqrtf(S.grip * gripMul);
+  vt = fminf(vt, phys2.maxv * S.vmax * fminf(1.05f, A.paceNow + 0.04f));  // a calmer driver does not floor it either
+  if (A.errKind == 1) vt += 40;  // brakes too late
+  else if (A.errKind == 2) vt += 15;
+  float e = vt - fwd;
+  if (e >= 0) out.throttle = clampf(0.45f + e * 0.03f, 0, 1);
+  else {
+    out.throttle = clampf(0.45f + e * 0.05f, 0, 1);
+    if (e < -10) { out.brake = clampf(-e * 0.025f, 0, 1); out.throttle = 0; }
+  }
+  if (c.rearSlip > 0.3f) out.throttle *= 0.5f;  // drives with grip: catch the slide
+  // nitro on the straights
+  if (R.nitro > 0.35f && track.lineSpeed((c.seg + 12) % n) > 380 && track.lineSpeed(j) > 380 && c.rearSlip < 0.15f)
+    out.nitro = true;
 }
 
 // Car-to-car contact: each car is two circles (nose and tail). Overlaps are
@@ -1148,18 +1416,35 @@ void Game::update(float dt, const Input& inRaw) {
   }
 
   int prevSeg = car.seg;
+  if (!player) autoNitro(in);
+  burnNitro(0, car, in, dt);
   physics(car, in, dt, player);
+  // on the grid and in the pause the cars wait still (braking at rest
+  // would be reverse gear)
+  const bool hold = st == ST_COUNTDOWN || st == ST_PAUSED;
+  if (hold) { car.vel = V2(0, 0); car.speed = 0; car.yawRate = 0; }
   animate(car, in, dt);
   for (int k = 0; k < nbots; k++) {
     Input bi;
+    Car& b = bots[k];
     if (st == ST_RACE || st == ST_FINISH) {
-      autopilot(bots[k], bi);
-      bi.throttle *= 0.9f;  // a calm pace: the player can catch the train
+      if (modeDef->race) aiDrive(k, bi, dt);
+      else {
+        autopilot(b, bi);
+        bi.throttle *= 0.9f;  // a calm pace: the player can catch the train
+      }
     } else {
       bi.brake = 1;
     }
-    physics(bots[k], bi, dt, false);
-    animate(bots[k], bi, dt);
+    burnNitro(k + 1, b, bi, dt);
+    int ps = b.seg;
+    physics(b, bi, dt, false);
+    if (hold) { b.vel = V2(0, 0); b.speed = 0; b.yawRate = 0; }
+    animate(b, bi, dt);
+    if (modeDef->race && (st == ST_RACE || st == ST_FINISH)) {
+      racerLaps(k + 1, b, ps);
+      rac[k + 1].nitro = fminf(1, rac[k + 1].nitro + dt * (b.drifting ? 0.10f : 0.035f));
+    }
   }
   if (nbots) collideCars();
   if (gutterCool > 0) gutterCool -= dt;
@@ -1196,7 +1481,10 @@ void Game::update(float dt, const Input& inRaw) {
   }
 
   if (st == ST_RACE) {
+    float pend0 = pendingScore;
     scoring(dt);
+    if (modeDef->race && pendingScore > pend0)  // drift fills the nitro
+      rac[0].nitro = fminf(1, rac[0].nitro + (pendingScore - pend0) / 2500.0f);
     int n = track.n;
     if (car.seg > n * 2 / 5 && car.seg < n * 3 / 5) halfway = true;
     if (halfway && prevSeg > n * 9 / 10 && car.seg < n / 10) {
@@ -1210,6 +1498,14 @@ void Game::update(float dt, const Input& inRaw) {
       halfway = false;
       if (lapNo >= laps()) {
         if (pendingScore > 0) { lastBanked = (uint32_t)pendingScore; totalScore += lastBanked; pendingScore = 0; }
+        if (modeDef->race) {  // place at the line and its bonus
+          rac[0].finish = time;
+          int p = 1;
+          for (int k = 1; k <= nbots; k++) p += rac[k].finish > 0;
+          playerPlace = p;
+          static const uint32_t BONUS[6] = {5000, 3000, 1500, 800, 400, 200};
+          totalScore += BONUS[p - 1 < 6 ? p - 1 : 5];
+        }
         if (totalScore > hiScore) { hiScore = totalScore; gotNewHigh = true; }
         topPending = top.rankOf(totalScore);
         if (topPending >= 0) emit(EV_TOP);
@@ -1413,6 +1709,28 @@ void Game::drawHud(Canvas& g) {
     shadowText(g, buf, scrW - 2, scrH - 20, ac);
   }
 
+  // race: place and the nitro bar
+  int zy = 27;
+  if (modeDef->race) {
+    int p = place();
+    dkFont(g, DK_FONT_MED);
+    g.setTextDatum(textdatum_t::top_left);
+    snprintf(buf, sizeof(buf), "%d", p);
+    shadowText(g, buf, 3, 27, p == 1 ? COL_YELLOW : COL_WHITE);
+    dkFont(g, DK_FONT_SMALL);
+    snprintf(buf, sizeof(buf), "/%d", nbots + 1);
+    shadowText(g, buf, 3 + 8 * (p >= 10 ? 2 : 1) + 2, 33, COL_GREY);
+    zy = 45;
+    // nitro: bottom centre, blinking when full, bright while burning
+    float nf = rac[0].nitro;
+    int bw = 56, bx = scrW / 2 - bw / 2, by = scrH - 7;
+    uint16_t nc = car.boost ? COL_WHITE : (nf >= 1 && ((int)(time * 4) & 1)) ? COL_YELLOW : COL_CYAN;
+    g.fillRect(bx - 1, by - 1, bw + 2, 5, COL_PANEL);
+    g.fillRect(bx, by, (int)(bw * clampf(nf, 0, 1)), 3, nc);
+    g.setTextDatum(textdatum_t::bottom_center);
+    shadowText(g, "NITRO", scrW / 2, by - 2, nf > 0.02f ? nc : COL_GREY);
+  }
+
   // drift zone: points made inside it and the stars reached so far
   if (zoneActive >= 0) {
     const ZoneDef& zd = *track.zones[zoneActive].def;
@@ -1421,13 +1739,13 @@ void Game::drawHud(Canvas& g) {
     dkFont(g, DK_FONT_SMALL);
     g.setTextDatum(textdatum_t::top_left);
     snprintf(buf, sizeof(buf), "ZONA %lu", (unsigned long)zonePts);
-    shadowText(g, buf, 3, 27, COL_YELLOW);
-    for (int k = 0; k < 3; k++) drawStar(g, 7 + k * 10, 41, 4, k < st3 ? COL_YELLOW : RGB(60, 60, 70));
+    shadowText(g, buf, 3, zy, COL_YELLOW);
+    for (int k = 0; k < 3; k++) drawStar(g, 7 + k * 10, zy + 14, 4, k < st3 ? COL_YELLOW : RGB(60, 60, 70));
     // bar towards the next star
     if (st3 < 3) {
       float lo = st3 ? zd.star[st3 - 1] : 0, f = (zonePts - lo) / (zd.star[st3] - lo);
-      g.fillRect(3, 47, 30, 2, COL_PANEL);
-      g.fillRect(3, 47, (int)(30 * clampf(f, 0, 1)), 2, COL_YELLOW);
+      g.fillRect(3, zy + 20, 30, 2, COL_PANEL);
+      g.fillRect(3, zy + 20, (int)(30 * clampf(f, 0, 1)), 2, COL_YELLOW);
     }
   }
 
@@ -1578,8 +1896,15 @@ void Game::drawFinish(Canvas& g) {
   centerPanel(g, cx, cy, 196, 112, gotNewHigh ? COL_YELLOW : COL_CYAN);
   g.setTextDatum(textdatum_t::top_center);
   dkFont(g, DK_FONT_MED);
-  g.setTextColor(COL_CYAN);
-  g.drawString("FIM DE CORRIDA", cx, cy - 52);
+  if (modeDef->race && playerPlace) {  // race: the place, with its colour
+    static const uint16_t PC[3] = {COL_YELLOW, COL_WHITE, COL_ORANGE};
+    g.setTextColor(playerPlace <= 3 ? PC[playerPlace - 1] : COL_GREY);
+    snprintf(buf, sizeof(buf), "%do LUGAR DE %d", playerPlace, nbots + 1);
+    g.drawString(buf, cx, cy - 52);
+  } else {
+    g.setTextColor(COL_CYAN);
+    g.drawString("FIM DE CORRIDA", cx, cy - 52);
+  }
   dkFont(g, DK_FONT_BIG);
   // count-up animation
   float f = clampf(finishTimer / 1.5f, 0, 1);

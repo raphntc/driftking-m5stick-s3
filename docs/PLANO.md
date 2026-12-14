@@ -273,6 +273,26 @@ entregue em 2 metades (a e b) se ficar comprida.
 - **Pronto quando:** a IA completa 50 corridas no simulador sem travar, e você
   ganha às vezes e perde às vezes.
 - **Depende de:** 8.
+- **Feito:** cada mapa ganha uma **linha de corrida** (elástico de 120
+  passadas que corta as curvas, com a velocidade de cada ponto pelo raio e
+  duas passadas de frenagem para trás). A IA, em camadas (MECANICAS 6.4):
+  persegue a linha alguns pontos à frente, controla a velocidade pela menor
+  velocidade da linha adiante, sai para o lado com mais espaço para
+  **ultrapassar**, se afasta de quem está ao lado, e **erra** nos pontos de
+  frenagem (freia tarde ou abre a curva). Personalidade por nível (ritmo,
+  chance de erro, agressividade) e por piloto. Equilíbrio sem trapaça: a
+  distância para o jogador muda só a chance de erro e o ritmo (até −5% quem
+  está na frente), nunca a física. Presa? Dá ré; depois de 6 s, volta para a
+  linha. **Nitro** carregado pelo drift (pontos para o jogador, tempo e drift
+  para a IA): +30% de força e +15% de velocidade máxima nas duas físicas.
+  **Modo Corrida**: grade de 2 em 2 com rivais de classe parecida, posição e
+  barra de nitro no M5Stick, ordem de chegada com bônus por posição, e no
+  celular o botão NITRO, POS, a chegada e a escolha de RIVAIS e NÍVEL
+  (`ai,<nível>,<quantos>`). No simulador: 50 corridas sem travar (o piloto
+  automático ficou 11 vezes em 1º e 6 em último), 270 voltas da IA sem
+  rodar, e os níveis em 144 / 136 / 131 s (5,4% e 4,1% de diferença). De
+  quebra, corrigido um erro antigo: na contagem regressiva o freio virava ré
+  e os carros recuavam; agora todos esperam parados. Falta jogar no aparelho.
 
 ### Parte 10 · Carreira v1 → v0.11
 - **Objetivo:** o coração do jogo: vencer o rival = ganhar o carro dele.
@@ -409,7 +429,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 6 · Primeiros mapas (falta medir o FPS no aparelho)
 - [x] Parte 7 · Montanhas e noite (falta medir o FPS no aparelho)
 - [x] Parte 8 · Garagem de carros (falta aprovar o showroom e medir o FPS no aparelho)
-- [ ] Parte 9 · Adversários
+- [x] Parte 9 · Adversários (falta jogar no aparelho)
 - [ ] Parte 10 · Carreira v1
 - [ ] Parte 11 · Duelos
 - [ ] Parte 12 · Cidade viva

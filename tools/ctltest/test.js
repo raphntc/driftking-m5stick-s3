@@ -119,7 +119,7 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   await p.screenshot({ path: out + '/ctl_menu.png' });
   await p.locator('#s_home button[data-go=modes]').click();
   await p.waitForTimeout(200);
-  check(await p.locator('#l_md button').count() === 3, 'lista de modos vinda do M5Stick (com o Trem de Drift)');
+  check(await p.locator('#l_md button').count() === 4, 'lista de modos vinda do M5Stick (com o Trem e a Corrida)');
   await p.locator('#l_md button').nth(1).click();
   await p.locator('#l_tr button').nth(1).click();
   await p.waitForTimeout(150);
@@ -266,6 +266,39 @@ const lastI = () => fs.readFileSync(logf, 'utf8').trim().split('\n').filter(l =>
   check(log().includes('cam,2'), 'ajustes: camera de cima (cam,2)');
   await p.screenshot({ path: out + '/ctl_camera_cfg.png' });
   await p.locator('#cfgok').click();
+
+  // modo Corrida (Parte 9): rivais, posicao, nitro e chegada
+  await p.locator('#menub').click();
+  await p.locator('#s_home button[data-go=modes]').click();
+  await p.waitForTimeout(300);
+  await p.locator('#l_md button').nth(3).click();
+  await p.waitForTimeout(200);
+  await p.locator('#l_tr button').nth(0).click();
+  await p.waitForTimeout(200);
+  check(await p.locator('#g_ail').isVisible(), 'corrida: escolha dos rivais aparece');
+  await p.locator('#g_ail button[data-v="2"]').click();
+  await p.waitForTimeout(150);
+  await p.locator('#g_aic button[data-v="3"]').click();
+  await p.waitForTimeout(300);
+  check(log().includes('ai,2,5') && log().includes('ai,2,3'), 'nivel dificil e 3 rivais enviados (ai,2,3)');
+  check(await p.locator('#g_aic button[data-v="3"]').evaluate(b => b.classList.contains('act')), '3 rivais marcados pelo M5Stick');
+  await p.screenshot({ path: out + '/ctl_race_menu.png' });
+  await p.locator('#race').click();
+  await p.waitForTimeout(600);
+  check(log().includes('sel,0,3,'), 'CORRER no modo Corrida');
+  check(await p.evaluate(() => document.body.classList.contains('race')), 'telemetria liga o painel da corrida');
+  const pos = await p.evaluate(() => window.dkStatText('pos'));
+  check(pos === '2/6', 'posicao na tela: ' + pos);
+  check(await p.locator('#nit').isVisible(), 'botao NITRO aparece na corrida');
+  check(await p.locator('#res').isVisible() && (await p.locator('#res').innerText()).includes('VOCÊ'), 'ordem de chegada com o jogador');
+  const nb = await p.locator('#nit').boundingBox();
+  await p.mouse.move(nb.x + nb.width / 2, nb.y + nb.height / 2); await p.mouse.down();
+  await p.waitForTimeout(80);
+  check((lastI()[5] & 2) === 2, 'segurar NITRO = bit 2 no pacote');
+  await p.screenshot({ path: out + '/ctl_race.png' });
+  await p.mouse.up();
+  await p.waitForTimeout(80);
+  check((lastI()[5] & 2) === 0, 'soltar NITRO');
 
   // tema Grade Synthwave + CRT
   await p.locator('#cfgb').click();

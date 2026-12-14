@@ -21,7 +21,8 @@ CATALOG = {"t": "l", "tr": [["sol", "Por do Sol", "Entardecer", "horizonteroxo",
                             ["zigue", "Zigue-Zague", "Tarde na serra", "valetaturbo", 0],
                             ["kiri", "Monte Kiri", "Noite no Monte Kiri", "descidadekiri", 0],
                             ["garagem", "Garagem Espiral", "Garagem a noite", "neonnachuva", 0]],
-           "md": [["da", "Drift Attack", 3], ["solo", "Drift Solo", 2], ["trem", "Trem de Drift", 3]],
+           "md": [["da", "Drift Attack", 3, 0], ["solo", "Drift Solo", 2, 0], ["trem", "Trem de Drift", 3, 0],
+                  ["corrida", "Corrida", 3, 1]],
            "car": [["proto", "Prototipo DK", "C", "ff680a", "0ad2ff", 0, [10, 10, 10, 10, 10, 10]],
                    ["pardal", "Pardal R", "D", "ece4e4", "1a1a20", 1, [8, 9, 11, 11, 10, 9]],
                    ["lince", "Lince S", "D", "d61c28", "f5f5f5", 0, [9, 9, 10, 10, 11, 10]],
@@ -59,13 +60,19 @@ log = open(sys.argv[2], 'w')
 WS_PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 8081
 
 
+RACE = {"on": False, "ai": [1, 5]}
+RESULT = {"t": "r", "e": [[0, "Raijin", 101230], [1, "Proto", 103400], [0, "Lince", 104010], [0, "Orca", 0],
+                          [0, "Kumo", 0], [0, "Bisao", 0]]}
+
+
 async def handler(ws):
     async def tel():
         i = 0
         while True:
             i += 1
             await ws.send(json.dumps({"t": "s", "st": 2, "sc": 4321, "pd": 512, "m": 3, "sp": 137, "lap": 2,
-                                      "laps": 3, "tm": 1000, "bl": 0, "hi": 9000, "dr": 1}))
+                                      "laps": 3, "tm": 1000, "bl": 0, "hi": 9000, "dr": 1,
+                                      "ps": 2 if RACE["on"] else 0, "pn": 6, "nt": 100}))
             if i == 1:
                 await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8, "sl": 0, "mu": 1}))
                 await ws.send(json.dumps(CATALOG))
@@ -104,12 +111,19 @@ async def handler(ws):
                         c = CATALOG["car"][a[2]]
                         CATALOG["pt"] = [c[3], c[4], c[5]]
                     CATALOG["sel"] = a
+                    RACE["on"] = CATALOG["md"][a[1]][3] == 1
                     await ws.send(json.dumps(CATALOG))
                 if m.startswith('pt,'):
                     a = m.split(',')
                     if int(a[1]) == CATALOG["sel"][2]:
                         CATALOG["pt"] = [a[2], a[3], int(a[4])]
                     await ws.send(json.dumps(CATALOG))
+                if m == 'start' and RACE["on"]:
+                    await ws.send(json.dumps(RESULT))
+                if m.startswith('ai,'):
+                    RACE["ai"] = [int(x) for x in m.split(',')[1:3]]
+                    await ws.send(json.dumps({"t": "c", "as": 1, "ph": 1, "pm": 0.8, "sl": 0, "mu": 1, "hr": 0, "wx": 0,
+                                              "cm": 0, "ai": RACE["ai"]}))
                 if m == 'ptr':
                     c = CATALOG["car"][CATALOG["sel"][2]]
                     CATALOG["pt"] = [c[3], c[4], c[5]]
