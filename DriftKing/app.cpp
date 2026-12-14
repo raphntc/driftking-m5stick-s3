@@ -940,6 +940,9 @@ static void handleEvents() {
   if (ev & (1u << EV_GRAZE)) { beep(1760, 25); sendEvent("graze", 0); }
   if (ev & (1u << EV_WEAVE)) { beep(2093, 50); sendEvent("weave", 0); }
   if (ev & (1u << EV_TOUCH)) { beep(220, 70); sendEvent("touch", 0); }
+  // Mp6: a cidade
+  if (ev & (1u << EV_REDLIGHT)) { beep(1568, 40); sendEvent("red", 0); }
+  if (ev & (1u << EV_SHORTCUT)) sendEvent("short", 0);
   if (ev & (1u << EV_HEAT)) {
     beep(game.duelHeat(game.duelHeatsDone() - 1).you >= game.duelHeat(game.duelHeatsDone() - 1).him ? 1760 : 440, 250);
     sendDuel();

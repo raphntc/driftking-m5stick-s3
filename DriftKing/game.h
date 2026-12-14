@@ -78,6 +78,24 @@ struct Track {
   // nearest point search near hint index. Returns index of segment start,
   // signed lateral offset (+ = left) and t along segment.
   int nearest(const V2& p, int hint, float& lat, float& t, int window = 14) const;
+  // Mp6: the shortcut, an open line from point bFrom to point bTo of the lap
+  static const int MAXB = 72;
+  V2 bc[MAXB], bnrm[MAXB];
+  int bn = 0, bFrom = 0, bTo = 0;
+  float bHalf = 0, bWall = 0;
+  uint8_t gap[MAXP];          // main barrier open where the shortcut leaves: bit0 left, bit1 right
+  uint8_t bgap[MAXB];         // shortcut barrier open (inside the main road)
+  void buildBranch(const TrackDef& def);
+  // nearest shortcut segment: signed lateral offset, t along it; inside =
+  // between its ends (not past them)
+  int brNearest(const V2& p, float& lat, float& t, bool& inside) const;
+  // Mp6: traffic lights (point of the stop line) and the sprint finish point
+  int nlights = 0;
+  int16_t lightSeg[4];
+  int sprintEnd = 0;
+  bool deck = false;          // G10: passes over itself
+  int16_t crossSeg[24];       // G10: points of the lap over / under another part of it
+  int ncross = 0;
 };
 
 // ---------------------------------------------------------------- car
@@ -94,6 +112,9 @@ struct Car {
   float yawRate = 0;     // rad/s (physics 2.0)
   float ax = 0;          // smoothed longitudinal acceleration (weight transfer)
   bool inGutter = false; // inside wheels in the touge gutter (Mp3b)
+  bool onBr = false;     // Mp6: on the shortcut, off the main road
+  int bseg = 0;          // Mp6: shortcut segment and lateral offset
+  float blat = 0;
   float rearSlip = 0;    // rear axle slip angle (rad, abs)
   uint16_t color;
   uint8_t model = 0;     // index into CAR_MODELS (its CarSpec drives the physics)
@@ -143,6 +164,7 @@ enum GameEvent : uint8_t {
   EV_HEAT,  // duel: a heat is over (the next one starts by itself)
   EV_CROWD,  // Mp8: the crowd cheers a big combo (x4 and up)
   EV_GRAZE, EV_WEAVE, EV_TOUCH,  // Mp4: a close pass of a traffic car, 3 in a combo, a touch (-50%)
+  EV_REDLIGHT, EV_SHORTCUT,      // Mp6: ran a red light drifting, took the shortcut
 };
 
 struct NetStatus {            // filled by the main sketch, shown on screen
@@ -365,6 +387,12 @@ class Game {
   int trafficCount() const { return ntraf; }
   const TrafficCar& traffic(int i) const { return traf[i]; }
   bool trafficOn() const { return ntraf > 0; }
+  // Mp6: traffic lights (0 green, 1 yellow, 2 red) and the shortcut
+  int lightCount() const { return track.nlights; }
+  int lightPhase(int k) const;
+  float lightStopDistAt(float s) const { return lightStopDist(s); }  // tests
+  bool takeShortcut = false;  // test / demo: the autopilot takes the shortcut
+  bool sprintOn() const { return modeDef->sprint && track.sprintEnd > 0; }
   static void trafficSize(int kind, float& halfLen, float& halfWid, float& height);
   int initsCount() const { return initsSeen; }  // special drift starts this run (M6)
   // what this run did, for the career's feats (C6)
@@ -454,7 +482,9 @@ class Game {
   void testCollide() { collideCars(); }
   void testSpawnBots(int n) { spawnBots(n); }
   bool hideBots = false;
-  bool hideTraffic = false;  // test: the same without the civil cars  // test: draw the frame without the bots (cost of the cars)
+  bool hideTraffic = false;  // test: the same without the civil cars
+  bool noDepth = false;      // test: the viaduct maps with the painter's order alone (G10 off)
+  bool hideDeck = false;     // test: the same without the viaduct's slab and pillars  // test: draw the frame without the bots (cost of the cars)
 
  private:
   void resetCar();
@@ -560,7 +590,12 @@ class Game {
   void trafficStep(float dt);
   void trafficCollide(Car& c, bool player);
   float trafficAvoid(const Car& c, float lookPx, float* dist = nullptr) const;
-  float lightStopDist(float s) const;  // Mp6: distance to a red light's stop line ahead (-1 none)  // lateral shift to get past the traffic ahead
+  // ^ lateral shift to get past the traffic ahead
+  float lightStopDist(float s) const;  // Mp6: distance to a red light's stop line ahead (-1 none)
+  float lightClock = 0;    // Mp6: the lights' cycle (from the start: the same every run)
+  bool brWas = false;      // the player was on the shortcut last frame
+  void cityStep(int prevSeg, float dt);  // Mp6: red lights run, shortcut taken
+  bool crossLine(bool& half, int prevSeg, int seg) const;  // lap / sprint finish line
   void drawTraffic(Canvas& g, const Cam3D& cam, const Fog& fog, int i, float depth, bool night);
   bool soloRaceOn = false;
   bool lapGrass = false;

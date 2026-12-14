@@ -453,6 +453,8 @@ function ev(m){
     case 'clip':vib(35);toast('CLIP!','#3e5');break;
     case 'graze':vib(15);toast('RASPÃO! +0,5x','#0df');break;
     case 'weave':vib([20,30,20,30,40]);toast('COSTURA! 3 RASPÕES','#f4c');music.cheer();break;
+    case 'red':vib([30,30,60]);toast('FUROU O SINAL! BÔNUS','#f33');break;
+    case 'short':vib(20);toast('ATALHO!','#0df');break;
     case 'touch':vib(90);toast('ENCOSTOU NO TRÂNSITO: -50%','#f80');break;
     case 'crowd':vib([20,20,20,20,20]);toast('A TORCIDA FOI À LOUCURA!','#f4c');music.cheer();break;
     case 'zone':if(m.v===0){vib(200);toast('ZONA FALHOU','#f55');}else{vib([30,30,30]);toast('ZONA '+stars(m.v-1),'#ffd600');}break;

@@ -671,6 +671,7 @@ void drawModel(Canvas& g, const Cam3D& cam, const CarModel& model, int lod, cons
     if (reflection) { r = r * 0.30f + 8; gg = gg * 0.30f + 4; b = b * 0.34f + 16; }
     float depth = order[k].z * (1.0f / 3);
     const float tx[3] = {SX[tr.a], SX[tr.b], SX[tr.c]}, ty[3] = {SY[tr.a], SY[tr.b], SY[tr.c]};
+    g_zConst = depth;  // G10: the triangle's depth, for the viaduct maps
     fillConvex(g, tx, ty, 3, shadeFog(r, gg, b, depth, fog));
   }
 }

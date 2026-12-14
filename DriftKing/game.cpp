@@ -152,6 +152,7 @@ void Track::build(const TrackDef& def) {
     hairpins[nhair].def = &def.hairpins[k];
     nhair++;
   }
+  buildBranch(def);
   // ---- scenery from the rules: one object every N points, beyond the
   // barrier, never closer than the barrier to any part of the track
   nprops = 0;
@@ -170,6 +171,12 @@ void Track::build(const TrackDef& def) {
         bool clear = true;
         for (int k = 0; k < n; k += 3)  // keep away from every part of the road
           if (len2(c[k] - p) < (wallAt(k) + 8) * (wallAt(k) + 8)) { clear = false; break; }
+        if (bn) {  // nor on the shortcut
+          float bl, bt;
+          bool in;
+          brNearest(p, bl, bt, in);
+          if (fabsf(bl) < bWall + 14) clear = false;
+        }
         if (!clear) continue;
         PropInst& P = props[nprops++];
         V2 tg = c[(i + 1) % n] - c[i];
@@ -407,6 +414,8 @@ void Game::start() {
   runSt = RunStats();
   lapGrass = false;
   trafficStart();
+  lightClock = 0;
+  brWas = false;
   recN = 0;
   recT = 0;
   soloStars = -1;
@@ -485,6 +494,7 @@ float Game::groundAt(const V2& p, int seg) const {
 
 // off the road: past the curb (a touge gutter counts as road)
 bool Game::offRoad(const Car& c) const {
+  if (c.onBr) return fabsf(c.blat) > track.bHalf + track.curbW * 0.6f;
   return fabsf(c.lat) > track.halfWAt(c.seg) + track.curbW * (track.gutter ? 1.1f : 0.6f);
 }
 
@@ -607,11 +617,34 @@ void Game::wallsAndFx(Car& c, const Input& in, float dt, bool player) {
   if (noWalls) return;
   c.seg = track.nearest(c.pos, c.seg, c.lat, tt);
   float limit = track.wallAt(c.seg) - 5.0f;
-  if (fabsf(c.lat) > limit) {
+  float latW = c.lat;
+  V2 nm = track.nrm[c.seg] * (1 - tt) + track.nrm[(c.seg + 1) % track.n] * tt;
+  c.onBr = false;
+  if (track.bn) {  // Mp6: the shortcut is road too
+    float bt;
+    bool in;
+    c.bseg = track.brNearest(c.pos, c.blat, bt, in);
+    const float blim = track.bWall - 5.0f;
+    const bool inMain = fabsf(c.lat) <= limit, inBr = in && fabsf(c.blat) <= blim;
+    if (inBr && fabsf(c.lat) > track.halfWAt(c.seg) + track.curbW) {
+      // off the main asphalt: the lap point slides along the part skipped
+      c.onBr = true;
+      int span = (track.bTo - track.bFrom + track.n) % track.n;
+      float frac = (c.bseg + bt) / (float)(track.bn - 1);
+      c.seg = (track.bFrom + (int)(span * frac)) % track.n;
+    }
+    if (inMain || inBr) goto fx;
+    // outside both: back into the closer one
+    if (in && fabsf(c.blat) - blim < fabsf(c.lat) - limit) {
+      limit = blim;
+      latW = c.blat;
+      nm = track.bnrm[c.bseg] * (1 - bt) + track.bnrm[c.bseg + 1] * bt;
+    }
+  }
+  if (fabsf(latW) > limit) {
     c.yawRate *= 0.5f;
-    float s = c.lat > 0 ? 1.0f : -1.0f;
-    V2 nm = track.nrm[c.seg] * (1 - tt) + track.nrm[(c.seg + 1) % track.n] * tt;
-    c.pos -= nm * ((fabsf(c.lat) - limit) * s);
+    float s = latW > 0 ? 1.0f : -1.0f;
+    c.pos -= nm * ((fabsf(latW) - limit) * s);
     float vn = dot(c.vel, nm);
     if (player && c.speed > 40) spawnSparks(c.pos + nm * (s * 4.0f), c.vel, fabsf(vn) > 45 ? 8 : 1);
     if (vn * s > 0) {
@@ -627,10 +660,11 @@ void Game::wallsAndFx(Car& c, const Input& in, float dt, bool player) {
         }
       }
     }
-    c.lat = s * limit;
+    if (latW == c.lat) c.lat = s * limit;
     c.speed = lenv(c.vel);
   }
 
+fx:
   // ---- fx (bots leave no skid marks: the pool and the drawing are the player's)
   if (&c == &car) addSkid(c);
   // tyre smoke on asphalt, dust on grass (G4)
@@ -956,8 +990,8 @@ void Game::racerLaps(int idx, const Car& c, int prevSeg) {
   Racer& r = rac[idx];
   if (r.finish > 0) return;
   int n = track.n;
-  if (c.seg > n * 2 / 5 && c.seg < n * 3 / 5) r.half = true;
-  if (r.half && prevSeg > n * 9 / 10 && c.seg < n / 10) {
+  (void)n;
+  if (crossLine(r.half, prevSeg, c.seg)) {
     r.half = false;
     if (r.lap >= laps()) r.finish = time;
     else r.lap++;
@@ -1255,6 +1289,15 @@ void Game::autopilot(const Car& c, Input& out) {
   if (track.gutter && zoneActive < 0) {
     int ti = (c.seg + look) % n;
     if (track.bend[ti]) target = target + track.nrm[ti] * (track.bend[ti] * track.halfWAt(ti) * AP_GUT);
+  }
+  // Mp6: the shortcut (the player's autopilot only, when asked)
+  const bool brAhead = track.bn && takeShortcut && &c == &car &&
+                       (((track.bFrom - c.seg + n) % n) < look + 1 ||
+                        (((c.seg - track.bFrom + n) % n) <= (track.bTo - track.bFrom + n) % n && fabsf(c.blat) < track.bHalf + 8 &&
+                         c.bseg < track.bn - 3));
+  if (track.bn && (c.onBr || brAhead)) {
+    int bi = (c.onBr || c.bseg > 0) ? c.bseg + 2 + look / 2 : 2;
+    target = track.bc[bi < track.bn ? bi : track.bn - 1];
   }
   bool trafBrake = false;
   if (ntraf) {  // Mp4: steer past the traffic (close: grazes score)
@@ -1719,6 +1762,7 @@ void Game::update(float dt, const Input& inRaw) {
     }
   }
 
+  cityStep(prevSeg, dt);
   if (st == ST_RACE) {
     float pend0 = pendingScore;
     scoring(dt);
@@ -1726,8 +1770,8 @@ void Game::update(float dt, const Input& inRaw) {
       rac[0].nitro = fminf(1, rac[0].nitro + (pendingScore - pend0) / 2500.0f);
     int n = track.n;
     if (car.onGrass) lapGrass = true;
-    if (car.seg > n * 2 / 5 && car.seg < n * 3 / 5) halfway = true;
-    if (halfway && prevSeg > n * 9 / 10 && car.seg < n / 10) {
+    (void)n;
+    if (crossLine(halfway, prevSeg, car.seg)) {
       float lt = raceTime - lapStart;
       lastLap = lt;
       if (bestLap == 0 || lt < bestLap) {
@@ -1817,6 +1861,12 @@ void Game::drawMinimap(Canvas& g, int x, int y, int w, int h) {
     int j = (i + 3) % track.n;
     g.drawLine((int)(ox + (track.c[i].x - track.minX) * s), (int)(oy + (track.c[i].y - track.minY) * s),
                (int)(ox + (track.c[j].x - track.minX) * s), (int)(oy + (track.c[j].y - track.minY) * s), COL_GREY);
+  }
+  for (int i = 0; i + 3 < track.bn; i += 3)  // Mp6: the shortcut, dotted
+    g.drawPixel((int)(ox + (track.bc[i].x - track.minX) * s), (int)(oy + (track.bc[i].y - track.minY) * s), COL_CYAN);
+  if (sprintOn()) {  // Mp6: the B of the sprint
+    const V2& f = track.c[track.sprintEnd];
+    g.fillRect((int)(ox + (f.x - track.minX) * s) - 1, (int)(oy + (f.y - track.minY) * s) - 1, 3, 3, COL_WHITE);
   }
   // drift zones (yellow, green while inside) and clipping points
   for (int z = 0; z < track.nzones; z++) {

@@ -692,13 +692,13 @@ int main(int argc, char** argv) {
     for (int m = 0; m < NUM_MODES; m++) if (MODES[m].traffic >= 2) rush = m;
     if (rush < 0) { printf("FAIL: no rush hour mode\n"); fails++; }
     game.setRivals(1, 5, 0);
-    const char* RMAPS[] = {"orla", "porto", "sol"};
+    const char* RMAPS[] = {"orla", "porto", "sol", "centro"};
     for (const char* id : RMAPS) {
       if (rush < 0) break;
       int k = 0;
       while (k < NUM_TRACKS && strcmp(TRACKS[k].id, id) != 0) k++;
       uint32_t sc[2] = {};
-      int grazes = 0, weaves = 0, touches = 0, hits = 0, maxView = 0;
+      int grazes = 0, weaves = 0, touches = 0, hits = 0, maxView = 0, redStops = 0;
       float ts = 0;
       DrawCost cost, bare;
       for (int rep = 0; rep < 2; rep++) {
@@ -722,6 +722,11 @@ int main(int argc, char** argv) {
             if (dx * dx + dz * dz < 200 * 200) inView++;
           }
           maxView = std::max(maxView, inView);
+          for (int q = 0; q < game.trafficCount() && game.lightCount(); q++) {  // Mp6: waiting at a red light
+            const TrafficCar& tc = game.traffic(q);
+            float d = game.lightStopDistAt(tc.s);
+            if (tc.v < 1 && d >= 0 && d < 60) redStops++;
+          }
           if (rep == 0 && !strcmp(id, "orla") && game.state() == ST_RACE && ((int)(ts * 120) % 24) == 0 && inView >= 2) {
             cost.sample(net);
             game.hideTraffic = true;
@@ -745,7 +750,9 @@ int main(int argc, char** argv) {
       printf("rush  %-5s: %d civil cars (up to %d near), %.1fs score %u, grazes %d weaves %d touches %d hits %d",
              id, game.trafficCount(), maxView, ts, sc[0], grazes, weaves, touches, hits);
       if (cost.n) printf(", draw x%.2f of Por do Sol (traffic x%.2f, %d frames)", cost.medRatio(), cost.medRatio() - bare.medRatio(), cost.n);
+      if (game.lightCount()) printf(", %.1fs of cars waiting at red lights", redStops * dt / 2);
       printf("\n");
+      if (game.lightCount() && redStops < 120) { printf("FAIL: the traffic does not stop at the red lights on %s\n", id); fails++; }
       if (game.trafficCount() != 8) { printf("FAIL: rush hour without 8 civil cars on %s\n", id); fails++; }
       if (sc[0] != sc[1]) { printf("FAIL: rush hour on %s not repeatable (%u vs %u)\n", id, sc[0], sc[1]); fails++; }
       if (maxView < 3) { printf("FAIL: no traffic around the player on %s\n", id); fails++; }
@@ -755,9 +762,114 @@ int main(int argc, char** argv) {
     }
     if (rush >= 0 && grazesAll < 3) { printf("FAIL: rush hour without grazes (%d)\n", grazesAll); fails++; }
 
+    // ---- G10: the Elevado passes over itself. With the depth buffer the
+    // viaduct's underside never covers the road seen from the deck (the
+    // dashed centre line stays in sight), and it stays cheap to draw
+    {
+      int ke = 0;
+      while (ke < NUM_TRACKS && strcmp(TRACKS[ke].id, "elevado") != 0) ke++;
+      int race = -1;
+      for (int m = 0; m < NUM_MODES; m++) if (MODES[m].race && !MODES[m].sprint) race = m;
+      game.setRivals(1, 3, 0);
+      game.toTitle();
+      game.setMode(race);
+      game.setTrack(ke);
+      game.start();
+      float ts = 0;
+      int deckFrames = 0, errZ = 0, errNoZ = 0, shot = 0;
+      DrawCost cost, costNZ;
+      static std::vector<uint16_t> ref;
+      // pixels of the road ahead (below the horizon, around the car) that the
+      // viaduct's slab and pillars changed: on the deck they must not show there
+      auto deckDiff = [&](bool depth) {
+        game.hideDeck = true;
+        game.render(canvas, net);
+        ref = canvas.fb;
+        game.hideDeck = false;
+        game.noDepth = !depth;
+        game.render(canvas, net);
+        game.noDepth = false;
+        int cnt = 0;
+        for (int y = 75; y < 135; y++)
+          for (int x = 50; x < 190; x++) cnt += canvas.fb[y * 240 + x] != ref[y * 240 + x];
+        return cnt;
+      };
+      while (game.state() != ST_FINISH && ts < 200) {
+        game.update(dt, game.demoInput());
+        ts += dt;
+        game.takeEvents();
+        const Car& c = game.testCar();
+        if (game.state() != ST_RACE || ((int)(ts * 120) % 12) != 0) continue;
+        cost.sample(net);
+        game.noDepth = true;
+        costNZ.sample(net);
+        game.noDepth = false;
+        if (game.track.h[c.seg] > 30) {
+          deckFrames++;
+          errZ += deckDiff(true) > 40;
+          errNoZ += deckDiff(false) > 40;
+          if (!shot) { dump(out, "19_elevado_viaduto", net); shot = 1; }
+        }
+        float pm = c.seg * 1000.0f / game.track.n;
+        if (shot == 1 && pm > 690 && pm < 700) { dump(out, "19_elevado_embaixo", net); shot = 2; }
+      }
+      printf("elevado: race %.1fs, %d frames on the viaduct, drawing errors on the road in %d (%d with the painter's order alone), "
+             "draw x%.2f of Por do Sol (x%.2f without the depth buffer)\n", game.raceMs() / 1000.0f, deckFrames, errZ, errNoZ,
+             cost.medRatio(), costNZ.medRatio());
+      if (game.state() != ST_FINISH) { printf("FAIL: Elevado race not finished\n"); fails++; }
+      if (deckFrames < 10 || errZ > 0) { printf("FAIL: drawing error on the Elevado viaduct\n"); fails++; }
+      if (cost.medRatio() > 1.6) { printf("FAIL: the Elevado over 1.6x of Por do Sol\n"); fails++; }
+    }
+
+    // ---- Mp6: Sprint A->B across the Centro against 3 rivals, with and
+    // without the shortcut: it ends at B (not a lap), the shortcut is road
+    // (no wall hit on it) and saves time
+    int sprint = -1;
+    for (int m = 0; m < NUM_MODES; m++) if (MODES[m].sprint) sprint = m;
+    if (sprint < 0) { printf("FAIL: no sprint mode\n"); fails++; }
+    else {
+      int k = firstTrackOf(sprint);
+      float tm[2] = {};
+      game.setRivals(1, 3, 0);
+      for (int sc = 0; sc < 2; sc++) {
+        game.toTitle();
+        game.setMode(sprint);
+        game.setTrack(k);
+        game.takeShortcut = sc;
+        game.start();
+        float ts = 0;
+        int took = 0, crash = 0, onBrT = 0, shot = 0;
+        while (game.state() != ST_FINISH && ts < 150) {
+          game.update(dt, game.demoInput());
+          ts += dt;
+          uint32_t ev = game.takeEvents();
+          if (ev & (1u << EV_SHORTCUT)) took++;
+          const Car& c = game.testCar();
+          if (c.onBr) { onBrT++; if (ev & (1u << EV_CRASH)) crash++; }
+          if (sc && c.onBr && c.bseg > game.track.bn / 2 && !shot) { dump(out, "18_centro_atalho", net); shot = 1; }
+          if (!sc && shot < 2 && game.state() == ST_RACE && (game.track.lightSeg[1] - c.seg + game.track.n) % game.track.n == 7) {
+            dump(out, "18_centro_semaforo", net);
+            shot = 2;
+          }
+        }
+        tm[sc] = game.raceMs() / 1000.0f;
+        int endSeg = game.testCar().seg;
+        printf("sprint %s %s: %.1fs, place %d of %d, shortcut taken %d (%.1fs on it, %d wall hits there), ended at point %d (B = %d of %d)\n",
+               TRACKS[k].id, sc ? "with the shortcut" : "around the block", tm[sc], game.place(), game.botCount() + 1, took,
+               onBrT * dt, crash, endSeg, game.track.sprintEnd, game.track.n);
+        if (game.state() != ST_FINISH) { printf("FAIL: sprint not finished\n"); fails++; }
+        if (std::abs(endSeg - game.track.sprintEnd) > 40) { printf("FAIL: the sprint did not end at B\n"); fails++; }
+        if (sc && (!took || onBrT * dt < 1)) { printf("FAIL: the autopilot did not take the shortcut\n"); fails++; }
+        if (!sc && took) { printf("FAIL: shortcut without asking\n"); fails++; }
+        if (crash) { printf("FAIL: wall hits on the shortcut\n"); fails++; }
+      }
+      game.takeShortcut = false;
+      if (tm[1] > tm[0] - 3) { printf("FAIL: the shortcut does not save time (%.1f vs %.1f)\n", tm[1], tm[0]); fails++; }
+    }
+
     // ---- Parte 9: race against the AI (MECANICAS 6.4)
     int corrida = -1;
-    for (int m = 0; m < NUM_MODES; m++) if (MODES[m].race) corrida = m;
+    for (int m = 0; m < NUM_MODES; m++) if (MODES[m].race && !MODES[m].sprint) corrida = m;
     if (corrida < 0) { printf("FAIL: no race mode\n"); fails++; }
     else {
       int raceMaps[16], nRaceMaps = 0;

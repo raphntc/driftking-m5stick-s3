@@ -21,8 +21,6 @@ static inline float dot(const V2& a, const V2& b) { return a.x * b.x + a.y * b.y
 static inline float len2(const V2& a) { return a.x * a.x + a.y * a.y; }
 static inline float lenv(const V2& a) { return sqrtf(len2(a)); }
 
-// Mp6 fills this in with the Centro's lights
-float Game::lightStopDist(float) const { return -1; }
 
 static const TCol TRAF_COLS[8] = {{236, 236, 232}, {176, 180, 188}, {40, 60, 120}, {170, 40, 36},
                                   {214, 196, 150}, {34, 34, 38}, {60, 110, 70}, {236, 190, 30}};

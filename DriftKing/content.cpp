@@ -123,6 +123,51 @@ const Theme THEMES[] = {
     {0, 0, 0}, {252, 252, 255},
     0,
   },
+  {
+    "Centro a tarde",
+    {54, 96, 170}, {150, 170, 200}, {240, 200, 160},
+    {255, 196, 120}, {255, 240, 200}, 2.0f,
+    {90, 96, 118}, {66, 70, 90}, {255, 220, 150},
+    {150, 148, 142}, {140, 138, 132},                // calcada
+    {70, 72, 78}, {64, 66, 72}, {236, 236, 226},
+    {200, 200, 196}, {120, 120, 118},                // meio-fio
+    {190, 186, 178}, {170, 166, 160},                // muretas
+    {54, 56, 62}, {255, 232, 170},
+    {200, 196, 196}, 150, 420,
+    SKY_PORT, GROUND_CONCRETE, WALL_CONCRETE, 5, false,
+    {200, 172, 64}, {240, 236, 236},
+    0,
+  },
+  {
+    "Elevado ao anoitecer",
+    {20, 24, 60}, {96, 66, 120}, {236, 138, 96},
+    {240, 130, 90}, {255, 200, 140}, 2.6f,
+    {60, 50, 86}, {34, 32, 56}, {255, 196, 110},
+    {70, 70, 76}, {64, 64, 70},                      // the city below
+    {66, 66, 72}, {60, 60, 66}, {236, 220, 150},
+    {210, 210, 206}, {150, 150, 146},
+    {176, 176, 170}, {160, 160, 154},                // concrete walls
+    {60, 60, 66}, {255, 214, 150},
+    {150, 110, 120}, 140, 430,
+    SKY_PORT, GROUND_CONCRETE, WALL_CONCRETE, 3, false,
+    {200, 172, 64}, {160, 120, 140},
+    1,
+  },
+  {
+    "Cidade Neon",
+    {6, 6, 20}, {24, 12, 48}, {70, 24, 80},
+    {255, 60, 160}, {255, 160, 220}, 1.2f,
+    {30, 20, 50}, {16, 12, 30}, {255, 80, 200},
+    {30, 30, 40}, {26, 26, 36},
+    {34, 36, 48}, {30, 32, 44}, {120, 220, 255},    // wet asphalt
+    {255, 40, 160}, {30, 30, 40},
+    {60, 60, 80}, {44, 44, 60},
+    {40, 40, 50}, {120, 220, 255},
+    {30, 16, 50}, 110, 380,
+    SKY_NEON, GROUND_CONCRETE, WALL_CONCRETE, 0, true,
+    {255, 40, 200}, {60, 40, 90},
+    2,
+  },
 };
 
 // ---------------------------------------------------------------- Por do Sol
@@ -195,6 +240,78 @@ static const PropRule NEON_PROPS[] = {
 static const ZoneDef NEON_ZONES[] = {{230, 440, {510, 880, 1400}}, {590, 690, {170, 300, 470}}, {740, 860, {330, 560, 890}}};
 static const ClipDef NEON_CLIPS[] = {{93}, {267}, {384}, {608}, {646}, {770}, {804}, {966}};
 
+
+// ---------------------------------------------------------------- Centro
+// Mp6: city blocks, 90 degree corners in a row, three traffic lights, a
+// shortcut across the block of the U (the lap goes around it) and the
+// Sprint A->B finish on the long avenue at the bottom.
+static const int16_t CENTRO_CTRL[][2] = {
+  {156, 507}, {156, 356}, {156, 206}, {171, 171}, {206, 156}, {356, 156}, {507, 156}, 
+  {658, 156}, {808, 156}, {843, 171}, {858, 206}, {858, 296}, {858, 387}, {873, 422}, 
+  {908, 437}, {1014, 437}, {1120, 437}, {1155, 422}, {1170, 387}, {1170, 296}, {1170, 206}, 
+  {1185, 171}, {1220, 156}, {1365, 156}, {1510, 156}, {1545, 171}, {1560, 206}, {1560, 374}, 
+  {1560, 543}, {1545, 578}, {1510, 593}, {1376, 593}, {1341, 608}, {1326, 643}, {1326, 808}, 
+  {1311, 843}, {1276, 858}, {1145, 858}, {1014, 858}, {883, 858}, {752, 858}, {717, 843}, 
+  {702, 808}, {702, 690}, {687, 655}, {652, 640}, {546, 640}, {440, 640}, {405, 655}, 
+  {390, 690}, {390, 808}, {375, 843}, {340, 858}, {206, 858}, {171, 843}, {156, 808}, 
+  {156, 658},
+};
+static const PropRule CENTRO_PROPS[] = {
+  {PROP_BUILDING, 3, 0, 0, 6, 10},
+  {PROP_SIGN, 17, 5, 1, 2, 0},
+  {PROP_VENDING, 23, 11, -1, 1, 0},
+};
+static const int16_t CENTRO_BRANCH[][2] = {{800, 156}, {1014, 156}, {1228, 156}};
+static const uint16_t CENTRO_LIGHTS[] = {130, 480, 650};
+static const ClipDef CENTRO_CLIPS[] = {{66}, {201}, {256}, {317}, {372}, {527}, {747}, {848}};
+
+// ---------------------------------------------------------------- Elevado
+// Via expressa suspensa: the avenue climbs a ramp and runs on a viaduct over
+// the street that comes back under it. Narrow, a wall on each side.
+// ---------------------------------------------------------------- Cidade Neon
+// The Rei's quarter at night: tight blocks, 90 degree corners one after the
+// other, the wall close, neon signs on every corner, wet asphalt.
+static const int16_t ELEV_CTRL[][2] = {
+  {180, 720}, {180, 590}, {195, 555}, {230, 540}, {386, 540}, {542, 540}, {699, 540}, 
+  {855, 540}, {1011, 540}, {1168, 540}, {1324, 540}, {1480, 540}, {1515, 525}, {1530, 490}, 
+  {1530, 382}, {1530, 275}, {1515, 240}, {1480, 225}, {1325, 225}, {1170, 225}, {1015, 225}, 
+  {860, 225}, {825, 240}, {810, 275}, {810, 419}, {810, 562}, {810, 706}, {810, 850}, 
+  {795, 885}, {760, 900}, {628, 900}, {495, 900}, {362, 900}, {230, 900}, {195, 885}, 
+  {180, 850},
+};
+static const int16_t ELEV_H[] = {
+  0, 0, 0, 0, 8, 33, 34, 34, 34, 30, 4, 0, 0, 0, 
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+  0, 0, 0, 0, 0, 0, 0, 0,
+};
+
+static const int16_t CNEON_CTRL[][2] = {
+  {150, 265}, {150, 184}, {160, 160}, {184, 150}, {298, 150}, {412, 150}, {526, 150}, 
+  {550, 160}, {560, 184}, {560, 265}, {560, 346}, {570, 370}, {594, 380}, {690, 380}, 
+  {786, 380}, {810, 370}, {820, 346}, {820, 265}, {820, 184}, {830, 160}, {854, 150}, 
+  {958, 150}, {1062, 150}, {1166, 150}, {1190, 160}, {1200, 184}, {1200, 285}, {1200, 385}, 
+  {1200, 486}, {1190, 510}, {1166, 520}, {1080, 520}, {994, 520}, {970, 530}, {960, 554}, 
+  {960, 640}, {960, 726}, {970, 750}, {994, 760}, {1080, 760}, {1166, 760}, {1190, 770}, 
+  {1200, 794}, {1200, 880}, {1200, 966}, {1190, 990}, {1166, 1000}, {1043, 1000}, {920, 1000}, 
+  {797, 1000}, {674, 1000}, {650, 990}, {640, 966}, {640, 850}, {640, 734}, {630, 710}, 
+  {606, 700}, {510, 700}, {414, 700}, {390, 710}, {380, 734}, {380, 850}, {380, 966}, 
+  {370, 990}, {346, 1000}, {265, 1000}, {184, 1000}, {160, 990}, {150, 966}, {150, 842}, 
+  {150, 718}, {150, 594}, {160, 570}, {184, 560}, {296, 560}, {320, 550}, {330, 526}, 
+  {330, 414}, {320, 390}, {296, 380}, {184, 380}, {160, 370}, {150, 346},
+};
+static const PropRule ELEV_PROPS[] = {
+  {PROP_BUILDING, 4, 1, 0, 60, 70},
+  {PROP_SIGN, 19, 7, -1, 2, 0},
+};
+static const uint8_t ELEV_W[] = {100, 100, 100, 100, 100, 90, 85, 85, 85, 85, 90, 100, 100, 100, 100, 100, 100, 100,
+                                 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100};
+static const ClipDef ELEV_CLIPS[] = {{60}, {420}, {500}, {610}, {760}, {930}};
+static const PropRule CNEON_PROPS[] = {
+  {PROP_NEON, 4, 0, 0, 3, 0},
+  {PROP_BUILDING, 3, 1, 0, 10, 12},
+  {PROP_VENDING, 13, 5, 1, 1, 0},
+};
+static const ClipDef CNEON_CLIPS[] = {{40}, {150}, {260}, {370}, {470}, {600}, {730}, {880}};
 
 // ---------------------------------------------------------------- Zigue
 // Zigue-Zague: estrada de serra com 4 grampos seguidos na descida e uma subida rapida de volta.
@@ -343,6 +460,14 @@ const TrackDef TRACKS[] = {
   {"festival", "Festival", FEST_CTRL, N(FEST_CTRL), 30, 5, 58, 0, &THEMES[7], FEST_PROPS, N(FEST_PROPS),
    FEST_ZONES, N(FEST_ZONES), FEST_CLIPS, N(FEST_CLIPS), "orlaproibida", {8000, 16000, 24000},
    nullptr, nullptr, nullptr, 0, false, 0, 0, true},
+  {"centro", "Centro", CENTRO_CTRL, N(CENTRO_CTRL), 30, 4, 52, 0, &THEMES[8], CENTRO_PROPS, N(CENTRO_PROPS),
+   nullptr, 0, CENTRO_CLIPS, N(CENTRO_CLIPS), "conteiner808", {6000, 12000, 18000},
+   nullptr, nullptr, nullptr, 0, false, 0, 0, false, 2, CENTRO_BRANCH, N(CENTRO_BRANCH), CENTRO_LIGHTS, N(CENTRO_LIGHTS), 715},
+  {"elevado", "Elevado", ELEV_CTRL, N(ELEV_CTRL), 24, 3, 34, 6, &THEMES[9], ELEV_PROPS, N(ELEV_PROPS),
+   nullptr, 0, ELEV_CLIPS, N(ELEV_CLIPS), "horizonteroxo", {6000, 12000, 18000},
+   ELEV_H, ELEV_W, nullptr, 0, false, 0, 0, false, 0, nullptr, 0, nullptr, 0, 0, true},
+  {"cneon", "Cidade Neon", CNEON_CTRL, N(CNEON_CTRL), 26, 3, 36, 0, &THEMES[10], CNEON_PROPS, N(CNEON_PROPS),
+   nullptr, 0, CNEON_CLIPS, N(CNEON_CLIPS), "neonnachuva", {6000, 12000, 18000}},
 };
 const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 
@@ -354,13 +479,15 @@ const int NUM_TRACKS = sizeof(TRACKS) / sizeof(TRACKS[0]);
 //   line first wins.
 // Monte Kiri is in both: the touge is a drift road and a race road.
 const ModeDef MODES[] = {
-  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri festival"},
-  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri"},
+  {"da", "Drift", 3, true, RANK_SCORE, true, true, 0, false, "orla neon garagem kiri festival cneon"},
+  {"corrida", "Corrida", 3, true, RANK_SCORE, false, false, 5, true, "sol porto zigue kiri elevado"},
   // duels (Parte 11): one rival, two heats with the roles swapped
   {"tandem", "Tandem", 1, true, RANK_SCORE, false, false, 1, false, "orla neon garagem kiri festival", 1},
   {"touge", "Touge", 1, true, RANK_SCORE, false, false, 1, false, "kiri zigue", 2},
   // Mp4: the city with its traffic, alone: grazes score, touches cost
-  {"rush", "Hora do Rush", 2, true, RANK_SCORE, false, false, 0, false, "orla porto sol", 0, 2},
+  {"rush", "Hora do Rush", 2, true, RANK_SCORE, false, false, 0, false, "orla porto sol centro", 0, 2},
+  // Mp6: from A to B across the Centro, against 3 rivals, in light traffic
+  {"sprint", "Sprint A-B", 1, true, RANK_SCORE, false, false, 3, true, "centro", 0, 1, true},
 };
 const int NUM_MODES = sizeof(MODES) / sizeof(MODES[0]);
 

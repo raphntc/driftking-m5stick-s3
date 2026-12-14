@@ -61,6 +61,15 @@ void scanlines(Canvas& g);
 // screen-space line drawn with the dither (speed lines)
 void lineDither(Canvas& g, int x0, int y0, int x1, int y1, uint16_t col, float alpha);
 bool fillPoly3D(Canvas& gfx, const Cam3D& cam, const Vec3* camPts, int n, uint16_t col);
+// G10: a depth buffer (1/z in 16 bits, one per pixel) for the maps whose road
+// passes over itself. The painter's order stays; on top of it the solid fills
+// test and write the depth, so a viaduct hides what is under it whatever the
+// order. Off (null) on every other map: nothing changes there.
+extern uint16_t* g_zbuf;
+extern float g_zConst;   // depth (camera z) of the next fillConvex calls with no plane (car triangles)
+bool zbufAlloc(int w, int h);   // once; false = no memory (the painter's order alone)
+void zbufFree();
+void zbufClear(int w, int h);
 // G6: the same, see-through (ordered dither, alpha 0..1)
 bool fillPoly3DDither(Canvas& g, const Cam3D& cam, const Vec3* pts, int n, uint16_t col, float alpha);
 // G6: light added to what is already drawn (headlights, light pools)

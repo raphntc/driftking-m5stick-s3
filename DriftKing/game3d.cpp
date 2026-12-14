@@ -45,7 +45,7 @@ uint8_t VIS[Track::MAXP];
 struct Seg { float z; int16_t i; };
 Seg segs[Track::MAXP];
 
-enum ItemKind : uint8_t { IT_WALL_L, IT_WALL_R, IT_LAMP_L, IT_LAMP_R, IT_CAR, IT_PROP, IT_CLIP, IT_GATE, IT_GHOST, IT_BOT, IT_TRAFFIC };
+enum ItemKind : uint8_t { IT_WALL_L, IT_WALL_R, IT_LAMP_L, IT_LAMP_R, IT_CAR, IT_PROP, IT_CLIP, IT_GATE, IT_GHOST, IT_BOT, IT_TRAFFIC, IT_BWALL_L, IT_BWALL_R, IT_SIGNAL, IT_DECK };
 struct Item { float z; int16_t idx; uint8_t kind; };
 const int MAX_ITEMS = Track::MAXP * 2 + 96;
 const int MAX_PROP_ITEMS = 56;  // MAPAS.md: up to ~40-50 visible objects
@@ -389,6 +389,18 @@ void Game::drawWorld3D(Canvas& g) {
     // stacked decks (garage, bridge): only the deck the car is on and its neighbours
     if (th.sky == SKY_GARAGE && fabsf(track.h[i] - hRef) > 15 && fabsf(p.x) < 400) VIS[i] = VIS[i] && p.z > 160;
   }
+  // G10: the viaduct maps draw with the depth buffer (allocated the first
+  // time), only while the crossing is in sight: elsewhere the painter's order
+  // is right and costs less
+  g_zbuf = nullptr;
+  if (track.deck && !noDepth) {
+    bool cross = false;
+    for (int k = 0; k < track.ncross && !cross; k++) {
+      int i = track.crossSeg[k];
+      cross = VIS[i] && CC[i].z < 380;
+    }
+    if (cross && zbufAlloc(g.width(), g.height())) zbufClear(g.width(), g.height());
+  }
   auto P = [&](int i, float off, float y) {
     return Vec3{CC[i].x + CN[i].x * off + up.x * y, CC[i].y + CN[i].y * off + up.y * y,
                 CC[i].z + CN[i].z * off + up.z * y};
@@ -418,7 +430,7 @@ void Game::drawWorld3D(Canvas& g) {
     float hi = track.halfWAt(i), hj = track.halfWAt(j);
     float ci1 = hi + track.curbW, cj1 = hj + track.curbW;
     // a strip of hillside next to the road hides the flat ground plane where the road is off its level
-    if (hilly && (fabsf(track.h[i] - hRef) > 2 || fabsf(track.h[j] - hRef) > 2)) {
+    if (hilly && !track.deck && (fabsf(track.h[i] - hRef) > 2 || fabsf(track.h[j] - hRef) > 2)) {
       float wi = track.wallAt(i) + 26, wj = track.wallAt(j) + 26;
       uint16_t gc = fogCol((i >> 2) & 1 ? th.grassA : th.grassB, z);
       for (int sd = -1; sd <= 1; sd += 2) quad(i, j, sd * ci1, sd * cj1, sd * wi, sd * wj, 0, gc);
@@ -437,7 +449,27 @@ void Game::drawWorld3D(Canvas& g) {
     }
     if ((i & 3) < 2 && !track.surf[i]) quad(i, j, 0.7f, 0.7f, -0.7f, -0.7f, 0, fogCol(LINE_C, z));  // dashed centre line
     float h = hi;
-    if (i == 0) {  // checkered start/finish line
+    // Mp6: stop line and zebra crossing at the traffic lights
+    for (int L = 0; L < track.nlights; L++) {
+      if (i == track.lightSeg[L]) {
+        Vec3 a0 = P(i, h, 0), a1 = P(i, -h, 0), b0 = P(j, h, 0), b1 = P(j, -h, 0);
+        auto lerp = [](const Vec3& a, const Vec3& b, float t) {
+          return Vec3{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
+        };
+        q[0] = lerp(a0, b0, 0.0f); q[1] = lerp(a1, b1, 0.0f); q[2] = lerp(a1, b1, 0.2f); q[3] = lerp(a0, b0, 0.2f);
+        fillPoly3D(g, c, q, 4, fogCol(LINE_C, z));
+      }
+      if (i == (track.lightSeg[L] + 1) % n && z < 200) {
+        const int cells = 9;
+        float cw = (2 * h) / cells;
+        for (int m = 0; m < cells; m += 2) {
+          float o0 = -h + m * cw + cw * 0.15f, o1 = o0 + cw * 0.7f;
+          q[0] = P(i, o0, 0); q[1] = P(i, o1, 0); q[2] = P(j, o1, 0); q[3] = P(j, o0, 0);
+          fillPoly3D(g, c, q, 4, fogCol(Col{236, 236, 230}, z));
+        }
+      }
+    }
+    if (i == 0 || (sprintOn() && i == track.sprintEnd)) {  // checkered start/finish line
       const int cells = 8;
       float cw = (2 * h) / cells;
       for (int r = 0; r < 2; r++)
@@ -452,6 +484,27 @@ void Game::drawWorld3D(Canvas& g) {
           Col col = ((m + r) & 1) ? Col{20, 20, 20} : Col{245, 245, 245};
           fillPoly3D(g, c, q, 4, fogCol(col, z));
         }
+    }
+  }
+
+  // ---- Mp6: the shortcut's asphalt (flat maps only), drawn over the ground
+  if (track.bn) {
+    auto W = [&](V2 p, float y) { return c.toCam(Vec3{p.x, y - hRef, p.y}); };
+    for (int k = track.bn - 2; k >= 0; k--) {
+      V2 a = track.bc[k], b = track.bc[k + 1];
+      Vec3 ca = W(a, 0), cb = W(b, 0);
+      if ((ca.z < -40 && cb.z < -40) || (ca.z > VFAR && cb.z > VFAR)) continue;
+      if (fabsf(ca.x) > fabsf(ca.z) * tanHalf + 80 && fabsf(cb.x) > fabsf(cb.z) * tanHalf + 80) continue;
+      float zz = (ca.z + cb.z) * 0.5f;
+      V2 na = track.bnrm[k], nb = track.bnrm[k + 1];
+      float hw = track.bHalf, cw = track.bHalf + track.curbW;
+      for (int sd = -1; sd <= 1; sd += 2) {
+        q[0] = W(a + na * (sd * hw), 0); q[1] = W(b + nb * (sd * hw), 0);
+        q[2] = W(b + nb * (sd * cw), 0); q[3] = W(a + na * (sd * cw), 0);
+        fillPoly3D(g, c, q, 4, fogCol((k & 1) ? CURB_R : CURB_W, zz));
+      }
+      q[0] = W(a + na * hw, 0); q[1] = W(b + nb * hw, 0); q[2] = W(b - nb * hw, 0); q[3] = W(a - na * hw, 0);
+      fillPoly3D(g, c, q, 4, fogCol(((k >> 1) & 1) ? ASPH_A : ASPH_B, zz));
     }
   }
 
@@ -549,10 +602,23 @@ void Game::drawWorld3D(Canvas& g) {
     int i = segs[k].i;
     items[ni++] = {segs[k].z, (int16_t)i, IT_WALL_L};
     items[ni++] = {segs[k].z, (int16_t)i, IT_WALL_R};
+    if (track.deck && !hideDeck && (track.h[i] > 3 || track.h[(i + 1) % n] > 3)) items[ni++] = {segs[k].z + 0.5f, (int16_t)i, IT_DECK};
     if (lampEvery && i % lampEvery == lampEvery / 2) {
       items[ni++] = {segs[k].z, (int16_t)i, IT_LAMP_L};
       items[ni++] = {segs[k].z, (int16_t)i, IT_LAMP_R};
     }
+  }
+  // Mp6: the shortcut's barriers and the traffic lights
+  if (track.bn)
+    for (int k = 0; k + 1 < track.bn && ni < MAX_ITEMS - 40; k++) {
+      Vec3 m = c.toCam(Vec3{(track.bc[k].x + track.bc[k + 1].x) * 0.5f, -hRef, (track.bc[k].y + track.bc[k + 1].y) * 0.5f});
+      if (m.z < -track.bWall || m.z > VFAR || fabsf(m.x) > fabsf(m.z) * tanHalf + track.bWall + 20) continue;
+      if (!(track.bgap[k] & 1) && !(track.bgap[k + 1] & 1)) items[ni++] = {m.z, (int16_t)k, IT_BWALL_L};
+      if (!(track.bgap[k] & 2) && !(track.bgap[k + 1] & 2)) items[ni++] = {m.z, (int16_t)k, IT_BWALL_R};
+    }
+  for (int L = 0; L < track.nlights && ni < MAX_ITEMS - 30; L++) {
+    int i = track.lightSeg[L];
+    if (VIS[i] && CC[i].z > 2) items[ni++] = {CC[i].z, (int16_t)L, IT_SIGNAL};
   }
   // scenery objects (culled by distance and view cone)
   g_crowdHype = crowdHype > 0 ? fminf(1.0f, crowdHype) : 0.0f;
@@ -604,6 +670,7 @@ void Game::drawWorld3D(Canvas& g) {
       case IT_WALL_L:
       case IT_WALL_R: {
         float sd = it.kind == IT_WALL_L ? 1.0f : -1.0f;
+        if (track.gap[i] & (sd > 0 ? 1 : 2)) break;  // Mp6: open where the shortcut leaves
         float o = sd * track.wallAt(i), oj = sd * track.wallAt(j);
         if (th.wallStyle == WALL_NEON) {  // lines of light instead of a wall
           line3D(g, c, P(i, o, 0.2f), P(j, oj, 0.2f), fogCol(sd > 0 ? WALL_A : WALL_B, it.z));
@@ -688,6 +755,63 @@ void Game::drawWorld3D(Canvas& g) {
         }
         break;
       }
+      case IT_BWALL_L:
+      case IT_BWALL_R: {
+        float sd = it.kind == IT_BWALL_L ? 1.0f : -1.0f;
+        V2 a = track.bc[i] + track.bnrm[i] * (sd * track.bWall), b = track.bc[i + 1] + track.bnrm[i + 1] * (sd * track.bWall);
+        q[0] = c.toCam(Vec3{a.x, -hRef, a.y}); q[1] = c.toCam(Vec3{b.x, -hRef, b.y});
+        q[2] = c.toCam(Vec3{b.x, 4.0f - hRef, b.y}); q[3] = c.toCam(Vec3{a.x, 4.0f - hRef, a.y});
+        fillPoly3D(g, c, q, 4, fogCol(((i >> 1) & 1) ? WALL_A : WALL_B, it.z));
+        break;
+      }
+      case IT_DECK: {  // G10: the viaduct's slab edges and its pillars
+        uint16_t sc = fogCol(Col{150, 148, 140}, it.z), dc = fogCol(Col{96, 94, 90}, it.z);
+        for (int sd = -1; sd <= 1; sd += 2) {
+          float o = sd * (track.wallAt(i) + 0.5f), oj = sd * (track.wallAt(j) + 0.5f);
+          q[0] = P(i, o, 0); q[1] = P(j, oj, 0); q[2] = P(j, oj, -4); q[3] = P(i, o, -4);
+          fillPoly3D(g, c, q, 4, sc);
+        }
+        q[0] = P(i, track.wallAt(i), -4); q[1] = P(j, track.wallAt(j), -4);
+        q[2] = P(j, -track.wallAt(j), -4); q[3] = P(i, -track.wallAt(i), -4);
+        if (g_zbuf) fillPoly3D(g, c, q, 4, dc);  // underside (only with the depth: it would cover the road)
+        // pillars; seen from the deck without the depth buffer they would show through it
+        if (i % 5 == 0 && track.h[i] > 12 && (g_zbuf || hRef < 10)) {
+          V2 tg = track.c[j] - track.c[i];
+          float tl = sqrtf(tg.x * tg.x + tg.y * tg.y);
+          if (tl > 0) {
+            static const TCol PC{170, 166, 158};
+            drawBox(g, camAt(-hRef), FOG, track.c[i].x, track.c[i].y, tg.x / tl, tg.y / tl, 5, 10, 0, track.h[i] - 4, PC, th.sunAngle);
+          }
+        }
+        break;
+      }
+      case IT_SIGNAL: {  // Mp6: pole on the right, arm over the road, three lamps
+        int s0 = track.lightSeg[i];
+        float hw = track.halfWAt(s0);
+        uint16_t pc = fogCol(Col{44, 46, 52}, it.z);
+        Vec3 b0 = P(s0, -(hw + track.curbW + 2), 0), b1 = P(s0, -(hw + track.curbW + 2), 19);
+        line3D(g, c, b0, b1, pc);
+        Vec3 arm = P(s0, -hw * 0.25f, 19);
+        line3D(g, c, b1, arm, pc);
+        Vec3 hd = P(s0, -hw * 0.35f, 16.5f);
+        if (hd.z > c.nearZ + 1) {
+          float sx, sy;
+          c.project(hd, sx, sy);
+          float s = c.focal * 1.6f / hd.z;
+          if (s < 1) s = 1;
+          int w = (int)(s * 1.6f) + 1, hh = (int)(s * 4.2f) + 2;
+          g.fillRect((int)sx - w / 2, (int)sy - hh / 2, w, hh, fogCol(Col{24, 24, 28}, it.z));
+          int ph = lightPhase(i);
+          static const uint16_t LC[3] = {RGB(40, 255, 90), RGB(255, 200, 20), RGB(255, 40, 30)};
+          int slot = 2 - ph;  // red on top
+          int ly = (int)(sy - hh / 2 + (slot + 0.5f) * hh / 3.0f);
+          int r = (int)(s * 0.55f);
+          if (r < 1) r = 1;
+          g.fillCircle((int)sx, ly, r, LC[ph]);
+          if (night && it.z < 160) fillCircleAdd(g, (int)sx, ly, r * 3 + 1, ph == 2 ? RGB(60, 8, 4) : ph == 1 ? RGB(60, 44, 4) : RGB(6, 50, 14));
+        }
+        break;
+      }
       case IT_TRAFFIC: {
         const TrafficCar& t = traf[i];
         drawTraffic(g, camAt(groundAt(t.pos, t.seg) - hRef), FOG, i, it.z, night);
@@ -731,6 +855,7 @@ void Game::drawWorld3D(Canvas& g) {
 
   dkProf.mark(PF_ITEMS);
 
+  g_zbuf = nullptr;  // G10: the rest (smoke, HUD) draws on top
   // ---- tyre smoke / dust (on top): dithered, so it is see-through (G4)
   for (int k = 0; k < MAX_SMOKE; k++) {
     const Smoke& s = smoke[k];

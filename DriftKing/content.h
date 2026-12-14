@@ -86,6 +86,14 @@ struct TrackDef {
   uint8_t dirtFrom = 0, dirtTo = 0;  // F7: a dirt stretch, in % of the lap (none when equal)
   bool crowd = false;           // Mp8: a crowd that cheers a x5 combo
   uint8_t lanes = 0;            // Mp4: traffic lanes (0 = no traffic on this map)
+  // Mp6: a shortcut (atalho): world points from where it leaves the lap to
+  // where it joins it again; narrower, with its own barriers
+  const int16_t (*branch)[2] = nullptr;
+  uint8_t nbranch = 0;
+  const uint16_t* lights = nullptr;   // Mp6: traffic lights, in 1/1000 of the lap
+  uint8_t nlights = 0;
+  uint16_t sprintEnd = 0;       // Mp6: Sprint A->B finish, in 1/1000 of the lap (0 = no sprint)
+  bool deck = false;            // G10: the road passes over itself (viaduct): depth buffer, pillars
 };
 
 // How a race is played and won.
@@ -103,6 +111,7 @@ struct ModeDef {
   const char* maps;             // ids of the maps of this mode, space separated (nullptr = all)
   uint8_t duel = 0;             // DuelKind: 1 tandem, 2 touge (one rival, two heats)
   uint8_t traffic = 0;          // Mp4: civil traffic on maps with lanes (0 none, 1 light, 2 rush hour)
+  bool sprint = false;          // Mp6: from A to B (the map's sprintEnd), no laps
 };
 // is the map in the mode's list?
 bool modeHasTrack(int mode, int track);

@@ -1,6 +1,10 @@
 // DriftKing - software 3D toolkit (see render3d.h).
 #include "render3d.h"
 #include <string.h>
+#include <stdlib.h>
+#ifndef DK_HOST_SIM
+#include <esp_heap_caps.h>
+#endif
 
 namespace {
 
@@ -107,6 +111,39 @@ void lineDither(Canvas& g, int x0, int y0, int x1, int y1, uint16_t col, float a
   }
 }
 
+// G10: the depth buffer and the depth plane of the polygon being filled
+uint16_t* g_zbuf = nullptr;
+float g_zConst = 0;
+static uint16_t* zMem = nullptr;
+static int zW = 0, zH = 0;
+static bool zPlane = false;
+static float zA = 0, zB = 0, zC = 0;  // 1/z = zA*x + zB*y + zC on the screen
+bool zbufAlloc(int w, int h) {
+  if (zMem) return true;
+#ifdef DK_HOST_SIM
+  zMem = (uint16_t*)malloc((size_t)w * h * 2);
+#else
+  zMem = (uint16_t*)heap_caps_malloc((size_t)w * h * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!zMem) zMem = (uint16_t*)heap_caps_malloc((size_t)w * h * 2, MALLOC_CAP_8BIT);
+#endif
+  zW = w; zH = h;
+  return zMem != nullptr;
+}
+void zbufFree() {
+  free(zMem);
+  zMem = nullptr;
+  g_zbuf = nullptr;
+}
+void zbufClear(int w, int h) {
+  if (!zMem || w != zW || h != zH) { g_zbuf = nullptr; return; }
+  memset(zMem, 0, (size_t)w * h * 2);
+  g_zbuf = zMem;
+}
+static inline uint16_t zq(float iz) {  // 1/z (nearZ = 1 -> 1) to 16 bits, a bit nearer: decals on the road pass
+  float v = iz * 1.012f * 65000.0f + 3.0f;
+  return v > 65535.0f ? 65535 : (v < 0 ? 0 : (uint16_t)v);
+}
+
 // G6: how fillConvex writes a span (solid, dithered see-through, or light added)
 namespace {
 int fillMode = 0;      // 0 solid, 1 dither, 2 add
@@ -204,7 +241,30 @@ void fillConvex(Canvas& g, const float* sx, const float* sy, int n, uint16_t col
     int a = (int)ceilf(xl - 0.5f), b = (int)ceilf(xr - 0.5f);  // [a, b)
     if (a < 0) a = 0;
     if (b > W) b = W;
-    if (a < b) span(buf + y * W, a, b, y, pc);
+    if (a >= b) continue;
+    if (g_zbuf && fillMode == 0) {  // G10: test and write the depth
+      uint16_t* zl = g_zbuf + y * W;
+      uint16_t* line = buf + y * W;
+      if (zPlane) {
+        // fixed point 16.16 of 1/z * 65000, stepped along the span; the test
+        // is 1.6% nearer (decals on the road pass)
+        float iz0 = zA * (a + 0.5f) + zB * yc + zC;
+        int32_t q = (int32_t)fminf(fmaxf(iz0 * 65000.0f, 0.0f), 65535.0f) << 16;
+        int32_t dq = (int32_t)(zA * 65000.0f * 65536.0f);
+        for (int x = a; x < b; x++, q += dq) {
+          int32_t qi = q >> 16;
+          if (qi < 0) qi = 0;
+          if (qi + (qi >> 6) + 3 >= zl[x]) { line[x] = pc; if (qi > zl[x]) zl[x] = (uint16_t)(qi > 65535 ? 65535 : qi); }
+        }
+      } else {
+        float izc = g_zConst > 0 ? 1.0f / g_zConst : 1.0f;
+        uint16_t qt = zq(izc), qw = (uint16_t)fminf(65535.0f, izc * 65000.0f);
+        for (int x = a; x < b; x++)
+          if (qt >= zl[x]) { line[x] = pc; if (qw > zl[x]) zl[x] = qw; }
+      }
+      continue;
+    }
+    span(buf + y * W, a, b, y, pc);
   }
 }
 
@@ -245,7 +305,29 @@ bool fillPoly3D(Canvas& gfx, const Cam3D& cam, const Vec3* in, int n, uint16_t c
     if (sy[i] > maxy) maxy = sy[i];
   }
   if (maxx < 0 || minx >= gfx.width() || maxy < 0 || miny >= gfx.height()) return false;
+  if (g_zbuf) {  // G10: the plane of 1/z on the screen, from the largest triangle of the polygon
+    float best = 0;
+    int bi = 1;
+    for (int i = 1; i + 1 < m; i++) {
+      float ar = fabsf((sx[i] - sx[0]) * (sy[i + 1] - sy[0]) - (sx[i + 1] - sx[0]) * (sy[i] - sy[0]));
+      if (ar > best) { best = ar; bi = i; }
+    }
+    float z0 = 1.0f / tmp[0].z, z1 = 1.0f / tmp[bi].z, z2 = 1.0f / tmp[bi + 1].z;
+    float x1 = sx[bi] - sx[0], y1 = sy[bi] - sy[0], x2 = sx[bi + 1] - sx[0], y2 = sy[bi + 1] - sy[0];
+    float det = x1 * y2 - x2 * y1;
+    if (fabsf(det) > 0.05f) {
+      zA = ((z1 - z0) * y2 - (z2 - z0) * y1) / det;
+      zB = ((z2 - z0) * x1 - (z1 - z0) * x2) / det;
+      zC = z0 - zA * sx[0] - zB * sy[0];
+      zPlane = true;
+    } else {
+      float zmax = 0;
+      for (int i = 0; i < m; i++) zmax = fmaxf(zmax, tmp[i].z);
+      g_zConst = zmax;  // a sliver: its far end
+    }
+  }
   fillConvex(gfx, sx, sy, m, col);
+  zPlane = false;
   return true;
 }
 
