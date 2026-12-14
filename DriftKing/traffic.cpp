@@ -58,6 +58,7 @@ void Game::trafficPlace(TrafficCar& t, float s, int lane) {
   t.blinkT = 0;
   t.grazed = t.touched = false;
   t.prevAlong = -1e9f;
+  t.braking = false;
   // seg from the distance
   float L = track.len;
   float sw = fmodf(s, L);
@@ -66,6 +67,24 @@ void Game::trafficPlace(TrafficCar& t, float s, int lane) {
   while (i < track.n - 1 && track.sd[i + 1] <= sw) i++;
   t.seg = i;
   t.off = t.offT = laneOff(track, i, lane);
+  trafficPose(t);  // the position and heading are read before the next step
+}
+
+// place the car on the road from its distance and lateral offset
+void Game::trafficPose(TrafficCar& t) {
+  const float L = track.len;
+  float sw = fmodf(t.s, L);
+  if (sw < 0) sw += L;
+  int i = t.seg;
+  for (int g = 0; g < track.n && !(track.sd[i] <= sw && (i == track.n - 1 || track.sd[i + 1] > sw)); g++) i = (i + 1) % track.n;
+  t.seg = i;
+  int j = (i + 1) % track.n;
+  float segL = (j ? track.sd[j] : L) - track.sd[i];
+  float u = segL > 0 ? (sw - track.sd[i]) / segL : 0;
+  V2 nm = track.nrm[i] * (1 - u) + track.nrm[j] * u;
+  t.pos = track.c[i] + (track.c[j] - track.c[i]) * u + nm * t.off;
+  V2 d = track.c[j] - track.c[i];
+  t.heading = atan2f(d.y, d.x) - clampf((t.offT - t.off) * 0.04f, -0.25f, 0.25f) * (t.v > 5 ? 1 : 0);
 }
 
 void Game::trafficStart() {
@@ -162,20 +181,7 @@ void Game::trafficStep(float dt) {
     if (t.v < 0) t.v = 0;
     t.s += t.v * dt;
     t.off += clampf(t.offT - t.off, -10 * dt, 10 * dt);
-    // place on the road
-    float sw = fmodf(t.s, L);
-    if (sw < 0) sw += L;
-    int i = t.seg;
-    for (int g = 0; g < track.n && !(track.sd[i] <= sw && (i == track.n - 1 || track.sd[i + 1] > sw)); g++) i = (i + 1) % track.n;
-    t.seg = i;
-    int j = (i + 1) % track.n;
-    float segL = (j ? track.sd[j] : L) - track.sd[i];
-    float u = segL > 0 ? (sw - track.sd[i]) / segL : 0;
-    V2 nm = track.nrm[i] * (1 - u) + track.nrm[j] * u;
-    float offNow = t.off;
-    t.pos = track.c[i] + (track.c[j] - track.c[i]) * u + nm * offNow;
-    V2 d = track.c[j] - track.c[i];
-    t.heading = atan2f(d.y, d.x) - clampf((t.offT - t.off) * 0.04f, -0.25f, 0.25f) * (t.v > 5 ? 1 : 0);
+    trafficPose(t);
   }
   // grazes: the player passes a car sideways, close, without touching it
   bool sd = car.drifting && car.speed > 50 && !car.onGrass && car.slip > 0.18f && car.slip < 1.4f;

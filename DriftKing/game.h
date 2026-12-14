@@ -601,6 +601,7 @@ class Game {
   float progressS(const Car& c) const;
   void trafficStart();
   void trafficPlace(TrafficCar& t, float s, int lane);
+  void trafficPose(TrafficCar& t);
   void trafficStep(float dt);
   void trafficCollide(Car& c, bool player);
   float trafficAvoid(const Car& c, float lookPx, float* dist = nullptr) const;
