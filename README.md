@@ -7,6 +7,9 @@
   <img alt="Arduino" src="https://img.shields.io/badge/Arduino-core%203.x-00b4ff?style=for-the-badge&logo=arduino&logoColor=white">
   <img alt="3D por software" src="https://img.shields.io/badge/3D-por%20software-ff2aa8?style=for-the-badge">
   <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/raphntc/driftking-m5stick-s3/ci.yml?style=for-the-badge&label=CI"></a>
+  <img alt="23 mapas" src="https://img.shields.io/badge/mapas-23-ffd600?style=for-the-badge">
+  <img alt="12 carros" src="https://img.shields.io/badge/carros-12-ff2aa8?style=for-the-badge">
+  <img alt="7 modos" src="https://img.shields.io/badge/modos-7-00e676?style=for-the-badge">
   <img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-3ee55e?style=for-the-badge">
 </p>
 
@@ -30,6 +33,8 @@
 - [Veja em ação](#veja-em-ação)
 - [Os 23 mapas](#os-23-mapas)
 - [Os 12 carros](#os-12-carros)
+- [Modos de jogo](#modos-de-jogo)
+- [Carreira: a Lista dos Reis](#carreira-a-lista-dos-reis)
 - [Todos os recursos](#todos-os-recursos)
 - [Do que você precisa](#do-que-você-precisa)
 - [Instalação](#instalação)
@@ -106,6 +111,49 @@ Tudo abaixo foi filmado pelo próprio jogo (o mesmo código do M5Stick, rodando 
 
 Todos originais, low‑poly e no mesmo padrão ([docs/CARROS.md](docs/CARROS.md)).
 Vencer um rival da carreira dá o carro dele; depois da coroa, cada um ganha a versão **Lenda**.
+
+## Modos de jogo
+
+| Modo | Como se ganha | Onde |
+|---|---|---|
+| 🌀 **Drift** | mais pontos em 3 voltas; sozinho com **fantasma** e 3 estrelas por mapa, ou contra até 5 rivais | 14 mapas de curva (Orla, Grade Neon, Monte Kiri, Festival, Lago Congelado…) |
+| 🏁 **Corrida** | quem cruza primeiro; até 5 rivais com IA e **nitro** carregado pelo drift | 12 mapas com retas (Pôr do Sol, Porto, Elevado, Deserto, Turnpike…) |
+| 🤝 **Tandem** | duas baterias trocando líder e perseguidor; um juiz dá nota de linha, ângulo, estilo e proximidade | 9 mapas |
+| ⛰️ **Touge** | gato e rato na descida: o perseguidor ganha a diferença, quem ultrapassa leva vantagem | Monte Kiri, Zigue‑Zague, Iroha Duplo, Turnpike, Sete Curvas, Passo Velho |
+| 📉 **Pressão** | uma barra cai para quem fica para trás; zerou, perdeu | 8 mapas de estrada |
+| 🚕 **Hora do Rush** | Drift Attack no trânsito: raspões dão bônus, batidas custam | Orla, Porto, Pôr do Sol, Centro |
+| 🅰️➡️🅱️ **Sprint A→B** | do ponto A ao B contra 3 rivais, com atalhos e trânsito leve | Centro, Sete Curvas |
+
+Todos aceitam **hora do dia** (dia, tarde, noite) e **clima** (seco, chuva,
+neblina, neve), escolhidos no celular. A **Pista do Dia** e **Sua Rua** entram
+em Drift e Corrida.
+
+## Carreira: a Lista dos Reis
+
+Dez rivais, do #10 ao **O Rei**. Corra a liga de cada um (4 eventos) para juntar
+**REP** e créditos, cumpra os **feitos** que ele pede e desafie: a batalha tem
+3 rodadas e, vencendo, **o carro dele vai para a sua garagem**. Na garagem da
+carreira, peças (motor, turbo, pneus, suspensão, esterço, diferencial) sobem o
+índice do carro até o limite da classe. Tudo fica salvo no M5Stick, e o celular
+faz **backup** num arquivo.
+
+| # | Rival | Estilo | Carro (o prêmio) | Batalha em 3 rodadas |
+|:-:|---|---|:-:|---|
+| 10 | **Duda "Careca"** | novato falastrão, freia tarde | <img src="docs/showcase/carros/02_lince.png" width="120" alt="Lince S"><br>Lince S | Corrida · Pôr do Sol → Drift · Orla → Corrida · Zigue-Zague |
+| 9 | **Mika Sato** | estilosa, ângulo alto | <img src="docs/showcase/carros/03_kitsune.png" width="120" alt="Kitsune G"><br>Kitsune G | Drift · Orla → Tandem · Festival → Drift · Grade Neon |
+| 8 | **Barbosa "Daimyo"** | pesado e constante, nunca bate | <img src="docs/showcase/carros/04_daimyo.png" width="120" alt="Daimyo X"><br>Daimyo X | Corrida · Porto → Contrarrelógio · Pôr do Sol → Corrida · Zigue-Zague |
+| 7 | **Iara Vento** | mestre do tandem, cola no para‑choque | <img src="docs/showcase/carros/05_lincesx.png" width="120" alt="Lince SX"><br>Lince SX | Tandem · Orla → Tandem · Monte Kiri → Corrida · Zigue-Zague |
+| 6 | **Theo "Professor" Lange** | técnico, linha perfeita | <img src="docs/showcase/carros/06_toro.png" width="120" alt="Toro E3"><br>Toro E3 | Tandem · Aeroporto → Drift · Grade Neon → Tandem · Orla |
+| 5 | **Nina Raio** | agressiva na reta, nitro no limite | <img src="docs/showcase/carros/07_kumo.png" width="120" alt="Kumo R"><br>Kumo R | Corrida · Deserto → Pressão · Canavial → Corrida · Turnpike |
+| 4 | **Kenji Mori** | lenda do touge, desce à noite | <img src="docs/showcase/carros/08_raijin.png" width="120" alt="Raijin 7"><br>Raijin 7 | Touge · Monte Kiri → Tandem · Iroha Duplo → Pressão · Turnpike |
+| 3 | **Tom "Orca"** | velocidade pura, defende posição | <img src="docs/showcase/carros/09_orca.png" width="120" alt="Orca 4"><br>Orca 4 | Corrida · Porto → Corrida · Pátio de Trem → Drift · Aeroporto |
+| 2 | **Rex Bisão** | força bruta, fumaça infinita | <img src="docs/showcase/carros/10_bisao.png" width="120" alt="Bisão GT"><br>Bisão GT | Drift · Lago Congelado → Pressão · Deserto → Corrida · Canavial |
+| 1 | **O Rei** | completo, muda de estilo a cada rodada | <img src="docs/showcase/carros/11_fera.png" width="120" alt="Fera V8"><br>Fera V8 | Corrida · Turnpike → Tandem · Iroha Duplo → Pressão · Zigue-Zague |
+
+Depois da coroa: **revanches** com cada rival no melhor dele (a vitória dá a
+versão **Lenda** do carro, dourada e com todas as peças) e a **Nova Coroa+**,
+a lista de novo com rivais mais fortes e prêmios maiores. Detalhes em
+[docs/CARREIRA.md](docs/CARREIRA.md).
 
 ## Todos os recursos
 
@@ -200,17 +248,8 @@ Vencer um rival da carreira dá o carro dele; depois da coroa, cada um ganha a v
   **escamoteáveis** que levantam à noite, faróis redondos, aerofólio GT ou em
   arco, kit aerodinâmico e cambagem. No celular, a tela **GARAGEM** mostra os
   atributos e troca a pintura (carroceria, vinil e 6 padrões).
-- 🎯 **Modos**: **Drift**, nos mapas só de curvas (Orla, Grade Neon,
-  Garagem Espiral, Monte Kiri e Festival), em que **ganha quem fizer mais
-  pontos**; **Corrida**, nos mapas com retas (Pôr do Sol, Porto Brasa,
-  Zigue‑Zague e Monte Kiri), em que **ganha quem chegar primeiro**; **Tandem**,
-  duas baterias contra um rival trocando de líder e perseguidor, com um juiz que
-  dá nota de linha, ângulo e estilo (e proximidade para quem persegue); e
-  **Touge**, gato e rato na descida do Monte Kiri, em que o perseguidor ganha a
-  diferença e quem ultrapassa leva vantagem; **Pressão**, duas baterias com
-  uma barra que cai para quem fica para trás (zerou, perdeu); **Hora do Rush**, Drift
-  Attack no meio do trânsito; e **Sprint A→B**, do ponto A ao ponto B do
-  Centro, com atalho.
+- 🎯 **Sete modos**: Drift, Corrida, Tandem com juiz, Touge, Pressão, Hora do
+  Rush e Sprint A→B (veja [Modos de jogo](#modos-de-jogo)).
 - 🦶 **Iniciações**: clutch kick (tire e pise de novo no acelerador), pêndulo,
   freio de mão, freio e power over; as técnicas valem bônus no multiplicador.
 - 🚦 **Rivais no Drift**: de 1 a 5 carros que também derrapam e pontuam pela
@@ -261,8 +300,8 @@ Vencer um rival da carreira dá o carro dele; depois da coroa, cada um ganha a v
 </p>
 
 <p align="center">
-  <img src="docs/mapas.png" alt="Os 4 mapas: Por do Sol, Orla, Porto e Grade Neon" width="720">
-  <img src="docs/tracados.png" alt="Traçado dos 4 mapas" width="900">
+  <img src="docs/showcase/mapas.png" alt="Os 23 mapas" width="900">
+  <img src="docs/tracados.png" alt="Traçado dos 4 primeiros mapas" width="900">
   <img src="docs/montanhas.png" alt="Zigue-Zague, Monte Kiri e Garagem Espiral; noite, chuva, neblina e as câmeras de cima e de para-choque" width="900">
   <img src="docs/garagem.png" alt="Os 12 carros da garagem com classe e pintura, e o Trem de Drift com 6 carros na pista" width="900">
 </p>
@@ -337,7 +376,15 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 | ⚙ | ajustes: sensibilidade, curva, zona morta e volta ao centro do volante; ângulo máximo e "zerar" do inclinar; pedais analógicos ou liga/desliga; **ajudas** (Iniciante, Normal, Pro), **física** (2.0 ou clássica) e **câmera**, salvas no M5Stick; fundo animado, filtro CRT, fonte pixel, volume da música, música e filtro de linhas no M5Stick; diagnóstico (ping, pacotes, sensores) |
 | ⛶ | tela cheia |
 | logo DRIFT KING | abre o painel de desempenho do M5Stick (FPS e tempo de cada etapa) |
+| **NITRO** | aparece no modo Corrida: segure para queimar a barra que o drift encheu |
+| 📻 | troca de rádio (Touge FM, Phonk 808, Neon Wave, Fita K7, Rádio Garagem) |
 | START / REINICIAR | começa ou recomeça a corrida |
+
+Nos ajustes também dá para trocar o **layout**: **Clássico**, **Canhoto**
+(pedais à esquerda), **Arcade** (◀ ▶ no lugar do volante) e **Uma mão**. Um
+**gamepad** Bluetooth funciona sozinho ao apertar um botão (analógico
+esquerdo ou setas: volante; gatilhos: acelerador e freio; A ou RB: freio de
+mão; X ou LB: nitro; Y: câmera; Start: largada).
 
 Ao somar um combo, o celular mostra a **conta completa** (pontos do drift,
 bônus de comprimento, ângulo, velocidade e transições, multiplicador). Ele vibra

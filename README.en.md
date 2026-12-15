@@ -7,6 +7,9 @@
   <img alt="Arduino" src="https://img.shields.io/badge/Arduino-core%203.x-00b4ff?style=for-the-badge&logo=arduino&logoColor=white">
   <img alt="Software 3D" src="https://img.shields.io/badge/3D-software%20rendered-ff2aa8?style=for-the-badge">
   <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/raphntc/driftking-m5stick-s3/ci.yml?style=for-the-badge&label=CI"></a>
+  <img alt="23 maps" src="https://img.shields.io/badge/maps-23-ffd600?style=for-the-badge">
+  <img alt="12 cars" src="https://img.shields.io/badge/cars-12-ff2aa8?style=for-the-badge">
+  <img alt="7 modes" src="https://img.shields.io/badge/modes-7-00e676?style=for-the-badge">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3ee55e?style=for-the-badge">
 </p>
 
@@ -30,6 +33,8 @@
 - [See it in action](#see-it-in-action)
 - [The 23 maps](#the-23-maps)
 - [The 12 cars](#the-12-cars)
+- [Game modes](#game-modes)
+- [Career: the King's List](#career-the-kings-list)
 - [Features](#features)
 - [What you need](#what-you-need)
 - [Installing](#installing)
@@ -107,6 +112,47 @@ running on a PC) with `tools/showcase/make_all.sh`.
 All original, low‑poly and built from the same pattern ([docs/CARROS.md](docs/CARROS.md), in Portuguese).
 Beating a career rival gives you their car; after the crown each one gets a **Legend** version.
 
+## Game modes
+
+| Mode | How you win | Where |
+|---|---|---|
+| 🌀 **Drift** | most points in 3 laps; alone with a **ghost** and 3 stars per map, or against up to 5 rivals | 14 corner-heavy maps |
+| 🏁 **Race** | first across the line; up to 5 AI rivals and **nitro** charged by drifting | 12 maps with straights |
+| 🤝 **Tandem** | two heats swapping leader and chaser; a judge scores line, angle, style and proximity | 9 maps |
+| ⛰️ **Touge** | cat and mouse downhill: the chaser gains the gap, an overtake wins the edge | 6 mountain roads |
+| 📉 **Pressure** | a bar drains for whoever falls behind; empty bar, you lose | 8 road maps |
+| 🚕 **Rush Hour** | drift attack in traffic: near-misses score, crashes cost | 4 city maps |
+| 🅰️➡️🅱️ **Sprint A→B** | point to point against 3 rivals, with shortcuts and light traffic | Centro, Sete Curvas |
+
+Every mode takes a **time of day** (day, dusk, night) and **weather** (dry,
+rain, fog, snow), picked on the phone.
+
+## Career: the King's List
+
+Ten rivals, from #10 up to **The King**. Race each rival's league (4 events)
+for **REP** and credits, complete the **feats** they ask for and challenge
+them: the battle has 3 rounds and, if you win, **their car joins your garage**.
+Upgrades (engine, turbo, tyres, suspension, steering, differential) raise the
+car's rating up to its class limit. Progress is saved on the M5Stick, and the
+phone can **back it up** to a file.
+
+| # | Rival | Style | Car (the prize) | 3-round battle |
+|:-:|---|---|:-:|---|
+| 10 | **Duda "Careca"** | loud rookie, brakes late | <img src="docs/showcase/carros/02_lince.png" width="120" alt="Lince S"><br>Lince S | Race · Pôr do Sol → Drift · Orla → Race · Zigue-Zague |
+| 9 | **Mika Sato** | stylish, high angle | <img src="docs/showcase/carros/03_kitsune.png" width="120" alt="Kitsune G"><br>Kitsune G | Drift · Orla → Tandem · Festival → Drift · Grade Neon |
+| 8 | **Barbosa "Daimyo"** | heavy and steady, never crashes | <img src="docs/showcase/carros/04_daimyo.png" width="120" alt="Daimyo X"><br>Daimyo X | Race · Porto → Time attack · Pôr do Sol → Race · Zigue-Zague |
+| 7 | **Iara Vento** | tandem master, glued to your bumper | <img src="docs/showcase/carros/05_lincesx.png" width="120" alt="Lince SX"><br>Lince SX | Tandem · Orla → Tandem · Monte Kiri → Race · Zigue-Zague |
+| 6 | **Theo "Professor" Lange** | technical, perfect line | <img src="docs/showcase/carros/06_toro.png" width="120" alt="Toro E3"><br>Toro E3 | Tandem · Aeroporto → Drift · Grade Neon → Tandem · Orla |
+| 5 | **Nina Raio** | aggressive on straights, nitro to the limit | <img src="docs/showcase/carros/07_kumo.png" width="120" alt="Kumo R"><br>Kumo R | Race · Deserto → Pressure · Canavial → Race · Turnpike |
+| 4 | **Kenji Mori** | touge legend, runs at night | <img src="docs/showcase/carros/08_raijin.png" width="120" alt="Raijin 7"><br>Raijin 7 | Touge · Monte Kiri → Tandem · Iroha Duplo → Pressure · Turnpike |
+| 3 | **Tom "Orca"** | pure speed, defends position | <img src="docs/showcase/carros/09_orca.png" width="120" alt="Orca 4"><br>Orca 4 | Race · Porto → Race · Pátio de Trem → Drift · Aeroporto |
+| 2 | **Rex Bisão** | brute force, endless smoke | <img src="docs/showcase/carros/10_bisao.png" width="120" alt="Bisão GT"><br>Bisão GT | Drift · Lago Congelado → Pressure · Deserto → Race · Canavial |
+| 1 | **The King (O Rei)** | complete, changes style every round | <img src="docs/showcase/carros/11_fera.png" width="120" alt="Fera V8"><br>Fera V8 | Race · Turnpike → Tandem · Iroha Duplo → Pressure · Zigue-Zague |
+
+After the crown: **rematches** against each rival at their best (winning gives
+the gold, fully upgraded **Legend** version of their car) and **New Crown+**,
+the list again with tougher rivals and bigger prizes.
+
 ## Features
 
 - 🏎️ **Software 3D** on the 240×135 screen: double buffer with DMA, dithered sky, fog, night with headlights and reflections, rain, translucent smoke, TV-style cameras and a replay with photo mode.
@@ -169,6 +215,13 @@ arduino-cli compile -u -p /dev/ttyACM0 \
 | **CÂM** / **◀◀ TRÁS** | change camera / look back while held |
 | **MENU** | quick race, career, modes (mode → map → car, time and weather), garage, top 10 and settings |
 | ⚙ | settings: steering, pedals, assists, physics, camera, themes, music, diagnostics |
+| **NITRO** | in Race mode: hold to burn the bar your drifting filled |
+| 📻 | switch radio station |
+
+The settings also offer four **layouts** (classic, left-handed, arcade ◀ ▶,
+one hand). A Bluetooth **gamepad** takes over as soon as you press a button
+(left stick or d-pad: steer; triggers: throttle and brake; A or RB: handbrake;
+X or LB: nitro; Y: camera; Start: start).
 
 | M5Stick button | Click | Hold |
 |---|---|---|
