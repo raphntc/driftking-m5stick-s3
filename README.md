@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="DRIFT KING — drift 3D no M5StickS3 com controle pelo celular" width="100%">
+  <img src="docs/showcase/hero.gif" alt="DRIFT KING — drift 3D no M5StickS3 com controle pelo celular" width="100%">
 </p>
 
 <p align="center">
@@ -13,18 +13,24 @@
 <p align="center">
   <b>Jogo de drift em 3D que roda inteiro dentro de um M5StickS3.</b><br>
   O próprio M5Stick cria uma rede Wi‑Fi e vira o servidor do controle:
-  conecte o celular, abra a página e pilote. Sem internet, sem app.
+  conecte o celular, abra a página e pilote. Sem internet, sem app.<br>
+  <sub><a href="README.en.md">English version</a></sub>
 </p>
 
 <p align="center">
-  <img src="docs/loading.gif" alt="Tela de carregamento 3D" width="480">
+  <a href="docs/showcase/trailer.mp4"><img src="docs/showcase/trailer.gif" alt="Trailer do DriftKing: mapas, carros, noite, chuva, corrida e câmeras de TV" width="720"></a><br>
+  <sub>▶ trailer de 33 s, filmado pelo próprio jogo (clique para o <a href="docs/showcase/trailer.mp4">MP4</a>; sem áudio)</sub>
 </p>
 
 ---
 
 ## Índice
 
-- [Destaques](#destaques)
+- [Em 3 passos](#em-3-passos)
+- [Veja em ação](#veja-em-ação)
+- [Os 23 mapas](#os-23-mapas)
+- [Os 12 carros](#os-12-carros)
+- [Todos os recursos](#todos-os-recursos)
 - [Do que você precisa](#do-que-você-precisa)
 - [Instalação](#instalação)
 - [Como jogar](#como-jogar)
@@ -33,9 +39,78 @@
 - [Desenvolvimento e simulador](#desenvolvimento-e-simulador)
 - [Roadmap](#roadmap)
 - [Solução de problemas](#solução-de-problemas)
+- [Créditos](#créditos)
 - [Licença](#licença)
 
-## Destaques
+## Em 3 passos
+
+<p align="center">
+  <img src="docs/showcase/aparelho.png" alt="O M5StickS3 ao lado do celular, que é o volante e os pedais" width="760">
+</p>
+
+1. **Grave** o `DriftKing/DriftKing.ino` no M5StickS3 ([instalação](#instalação)).
+2. **Conecte** o celular no Wi‑Fi `DriftKing-XXXX` pelo QR code da tela; a página do controle abre em `http://192.168.4.1`.
+3. **Pilote**: celular na horizontal, volante na esquerda, pedais na direita, e segure o drift.
+
+## Veja em ação
+
+Tudo abaixo foi filmado pelo próprio jogo (o mesmo código do M5Stick, rodando no PC) com
+`tools/showcase/make_all.sh`.
+
+<table>
+<tr>
+<td align="center" width="50%"><img src="docs/showcase/combo.gif" alt="Combo de drift subindo o multiplicador"><br><b>Combo</b> · segure o drift e o multiplicador sobe até ×5</td>
+<td align="center" width="50%"><img src="docs/showcase/zona.gif" alt="Zona de drift e clipping point"><br><b>Zonas e clipping points</b> · passe perto dos cones para ganhar mais</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/fumaca.gif" alt="Fumaça dos pneus na cor do vinil"><br><b>Fumaça</b> · das duas rodas, mais grossa com ângulo; com ×5 fica na cor do vinil</td>
+<td align="center"><img src="docs/showcase/kiri.gif" alt="Descida do Monte Kiri à noite"><br><b>Touge</b> · Monte Kiri com valeta e medalhas</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/corrida.gif" alt="Corrida com 5 rivais"><br><b>Corrida</b> · até 5 rivais com IA, nitro carregado pelo drift</td>
+<td align="center"><img src="docs/showcase/chuva.gif" alt="Chuva à noite com reflexos"><br><b>Clima e hora</b> · chuva, neblina, noite com faróis</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/trem.gif" alt="Evento vivo: o trem cruzando"><br><b>Mapas vivos</b> · trem, ponte, guindaste e apagão</td>
+<td align="center"><img src="docs/showcase/farois.gif" alt="Faróis escamoteáveis subindo ao anoitecer"><br><b>Detalhes</b> · faróis escamoteáveis, rodas girando, luz de freio</td>
+</tr>
+</table>
+
+<p align="center">
+  <img src="docs/showcase/controle.gif" alt="O controle no celular: menu, garagem com pintura, volante, pedais e tema Painel 90" width="560"><br>
+  <sub>O controle no celular: menus, garagem com pintura ao vivo, volante, pedais e o tema <i>Painel 90</i></sub>
+</p>
+
+## Os 23 mapas
+
+<table>
+<tr><td align="center" width="25%"><img src="docs/showcase/mapas/sol.png" alt="Por do Sol"><br><b>Por do Sol</b><br><sub>Entardecer</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/orla.png" alt="Orla"><br><b>Orla</b><br><sub>Amanhecer na praia</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/porto.png" alt="Porto"><br><b>Porto</b><br><sub>Porto ao anoitecer</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/neon.png" alt="Grade Neon"><br><b>Grade Neon</b><br><sub>Grade Neon</sub></td></tr>
+<tr><td align="center" width="25%"><img src="docs/showcase/mapas/zigue.png" alt="Zigue-Zague"><br><b>Zigue-Zague</b><br><sub>Tarde na serra</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/kiri.png" alt="Monte Kiri"><br><b>Monte Kiri</b><br><sub>Noite no Monte Kiri</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/garagem.png" alt="Garagem Espiral"><br><b>Garagem Espiral</b><br><sub>Garagem à noite</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/festival.png" alt="Festival"><br><b>Festival</b><br><sub>Festival</sub></td></tr>
+<tr><td align="center" width="25%"><img src="docs/showcase/mapas/centro.png" alt="Centro"><br><b>Centro</b><br><sub>Centro à tarde</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/elevado.png" alt="Elevado"><br><b>Elevado</b><br><sub>Elevado ao anoitecer</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/cneon.png" alt="Cidade Neon"><br><b>Cidade Neon</b><br><sub>Cidade Neon</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/cana.png" alt="Canavial"><br><b>Canavial</b><br><sub>Canavial à tarde</sub></td></tr>
+<tr><td align="center" width="25%"><img src="docs/showcase/mapas/patio.png" alt="Pátio de Trem"><br><b>Pátio de Trem</b><br><sub>Pátio de trem ao anoitecer</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/aero.png" alt="Aeroporto"><br><b>Aeroporto</b><br><sub>Aeroporto abandonado</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/deserto.png" alt="Deserto"><br><b>Deserto</b><br><sub>Canyon do deserto</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/lago.png" alt="Lago Congelado"><br><b>Lago Congelado</b><br><sub>Lago congelado à noite</sub></td></tr>
+<tr><td align="center" width="25%"><img src="docs/showcase/mapas/iroha.png" alt="Iroha Duplo"><br><b>Iroha Duplo</b><br><sub>Outono em Iroha</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/turnpike.png" alt="Turnpike"><br><b>Turnpike</b><br><sub>Amanhecer na Turnpike</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/sete.png" alt="Sete Curvas"><br><b>Sete Curvas</b><br><sub>Sete Curvas</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/passo.png" alt="Passo Velho"><br><b>Passo Velho</b><br><sub>Passo Velho ao anoitecer</sub></td></tr>
+<tr><td align="center" width="25%"><img src="docs/showcase/mapas/quarto.png" alt="Quarto Gigante"><br><b>Quarto Gigante</b><br><sub>Quarto à tarde</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/dia.png" alt="Pista do Dia"><br><b>Pista do Dia</b><br><sub>Entardecer</sub></td><td align="center" width="25%"><img src="docs/showcase/mapas/rua.png" alt="Sua Rua"><br><b>Sua Rua</b><br><sub>Centro à tarde</sub></td></tr>
+</table>
+
+## Os 12 carros
+
+<p align="center">
+  <img src="docs/showcase/garagem.png" alt="Os 12 carros lado a lado" width="760">
+</p>
+
+<table>
+<tr><td align="center" width="25%"><img src="docs/showcase/carros/00_proto.png" alt="Protótipo DK"><br><b>Protótipo DK</b> · classe C<br><sub>o carro do primeiro dia</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/01_pardal.png" alt="Pardal R"><br><b>Pardal R</b> · classe D<br><sub>hatch leve anos 80</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/02_lince.png" alt="Lince S"><br><b>Lince S</b> · classe D<br><sub>cupê compacto anos 90</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/03_kitsune.png" alt="Kitsune G"><br><b>Kitsune G</b> · classe D<br><sub>cupê compacto moderno</sub></td></tr>
+<tr><td align="center" width="25%"><img src="docs/showcase/carros/04_daimyo.png" alt="Daimyo X"><br><b>Daimyo X</b> · classe C<br><sub>sedã de luxo 4 portas</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/05_lincesx.png" alt="Lince SX"><br><b>Lince SX</b> · classe C<br><sub>fastback anos 90 com faróis escamoteáveis</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/06_toro.png" alt="Toro E3"><br><b>Toro E3</b> · classe B<br><sub>cupê europeu 3 volumes</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/07_kumo.png" alt="Kumo R"><br><b>Kumo R</b> · classe B<br><sub>GT anos 90 quadradão</sub></td></tr>
+<tr><td align="center" width="25%"><img src="docs/showcase/carros/08_raijin.png" alt="Raijin 7"><br><b>Raijin 7</b> · classe A<br><sub>cupê curvilíneo rotativo</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/09_orca.png" alt="Orca 4"><br><b>Orca 4</b> · classe A<br><sub>GT curvilíneo anos 90</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/10_bisao.png" alt="Bisão GT"><br><b>Bisão GT</b> · classe S<br><sub>muscle fastback</sub></td><td align="center" width="25%"><img src="docs/showcase/carros/11_fera.png" alt="Fera V8"><br><b>Fera V8</b> · classe S<br><sub>esportivo moderno largo</sub></td></tr>
+</table>
+
+Todos originais, low‑poly e no mesmo padrão ([docs/CARROS.md](docs/CARROS.md)).
+Vencer um rival da carreira dá o carro dele; depois da coroa, cada um ganha a versão **Lenda**.
+
+## Todos os recursos
+
+<details>
+<summary><b>A lista completa (física, modos, carreira, gráficos, som, controle)</b></summary>
 
 - 🏎️ **Corrida em 3D** na telinha de 240×135, com câmera atrás do carro que
   segue a direção do movimento. No drift, o carro aparece de lado na sua frente.
@@ -176,6 +251,11 @@
   demonstração, TOP 10 e "como jogar".
 - 🧪 **Simulador no PC** que roda o jogo sem o hardware, para testes e capturas de tela.
 
+</details>
+
+<details>
+<summary><b>Mais imagens (telas, traçados, controle)</b></summary>
+
 <p align="center">
   <img src="docs/screens.png" alt="Telas do jogo: título com QR code, largada, drift, HUD e fim de corrida" width="720">
 </p>
@@ -191,6 +271,8 @@
   <img src="docs/controle.png" alt="Controle virtual no celular" width="600">
   <img src="docs/controle_menu.png" alt="Menu no celular" width="600">
 </p>
+
+</details>
 
 ## Do que você precisa
 
@@ -394,6 +476,7 @@ web/controller.html    fonte da página do controle
 web/music/*.json       faixas da trilha (formato de tracker próprio, servidas em /m/)
 tools/embed_html.py    gera controller_html.h (gzip) a partir de web/; --check no CI
 tools/banner/          gera docs/banner.png com o próprio renderizador
+tools/showcase/        filma a vitrine do README (mapas, GIFs, trailer, controle) e confere os links
 sim/                   simulador para PC: testes, capturas e showroom dos carros
 tools/ctltest/         teste automático do controle (servidor falso + Playwright)
 .github/workflows/     CI: firmware, simulador e controle a cada push
@@ -406,7 +489,8 @@ docs/                  imagens e planos (PLANO, ROADMAP, MAPAS, TRILHA…)
 ./sim/run.sh                         # testes + capturas + showroom (g++, python3, Pillow; qrcode é opcional)
 python3 tools/embed_html.py          # depois de editar web/controller.html ou web/music/
 ./tools/ctltest/run.sh               # testa o controle (Playwright + servidor falso)
-python3 tools/banner/make_banner.py  # regenera o banner do README
+python3 tools/banner/make_banner.py  # regenera o banner antigo
+./tools/showcase/make_all.sh         # refaz toda a vitrine do README (g++, Pillow, ffmpeg, Playwright)
 ```
 
 O simulador roda o jogo sem o hardware. Ele confere se a pista não se
@@ -465,25 +549,29 @@ Os recordes ficam salvos por mapa e por modo.
 
 ## Roadmap
 
-A **ordem de execução em 16 partes** está em **[docs/PLANO.md](docs/PLANO.md)**.
-O plano completo está em **[docs/ROADMAP.md](docs/ROADMAP.md)**, e o plano de
-mecânicas de jogo (física, pontuação, tandem, IA, desafios), baseado em pesquisa
-de jogos e das regras de drift real, em **[docs/MECANICAS.md](docs/MECANICAS.md)**. O modo carreira está em
-**[docs/CARREIRA.md](docs/CARREIRA.md)** e a modelagem dos carros em
-**[docs/CARROS.md](docs/CARROS.md)**. Resumo:
+As **16 partes** de **[docs/PLANO.md](docs/PLANO.md)** estão feitas (o que precisa do aparelho está anotado lá). O plano
+completo está em **[docs/ROADMAP.md](docs/ROADMAP.md)**; as mecânicas em
+**[docs/MECANICAS.md](docs/MECANICAS.md)**, a carreira em
+**[docs/CARREIRA.md](docs/CARREIRA.md)**, os carros em
+**[docs/CARROS.md](docs/CARROS.md)**, os mapas em **[docs/MAPAS.md](docs/MAPAS.md)**,
+o controle em **[docs/CONTROLE.md](docs/CONTROLE.md)**, os gráficos em
+**[docs/GRAFICOS.md](docs/GRAFICOS.md)** e a trilha em **[docs/TRILHA.md](docs/TRILHA.md)**.
 
-| Próximo | O que vem |
+| Área | Estado |
 |---|---|
-| 🧱 Fundação | pista como dado, vários carros, modos, menus no celular, saves, desempenho |
-| 🗺️ Mapas | 5 regiões (cidade costeira, serra, **touge japonês**, interior, fora do comum), **trânsito**, clima e hora do dia, eventos vivos, Pista do Dia e pista da sua rota GPX ([MAPAS.md](docs/MAPAS.md)) |
-| 🎮 Modos | Drift Solo com fantasma, Time Attack, Corrida, Batalha tandem, Carreira |
-| 🤖 Adversários | IA com linha de corrida, personalidade, ultrapassagem e drift em dupla |
-| 🏆 Carreira | Lista dos Reis: 10 rivais, vencer o rival dá o carro dele, garagem e peças |
-| 🚗 Carros | 11 carros originais inspirados nos clássicos do drift, mesmo padrão low‑poly, LOD |
-| 🕹️ Controle e visual | acelerador analógico, layouts, vibração, mini‑mapa, **papel de parede animado oldschool** (CRT, VHS, synthwave) ([CONTROLE.md](docs/CONTROLE.md)) |
-| 🎨 Gráficos | buffer duplo com DMA, céu sem faixas (pontilhado), noite com faróis e reflexos, fumaça transparente, sprites de fliperama, câmeras ([GRAFICOS.md](docs/GRAFICOS.md)) |
-| 🎵 Trilha sonora | músicas originais de eurobeat, phonk brasileiro e synthwave que **reagem ao combo**, tema por rival, rádios oldschool e sua própria música ([TRILHA.md](docs/TRILHA.md)) |
-| 🔊 Sensação | câmera tremendo nas batidas e vibração pelo ângulo do drift (o motor, o replay e as faíscas já estão no jogo) |
+| 🧱 Fundação | ✅ pista como dado, vários carros, modos, menus no celular, saves, buffer duplo com DMA |
+| 🗺️ Mapas | ✅ 23 mapas em 5 regiões, trânsito, clima e hora, eventos vivos, Pista do Dia e Sua Rua |
+| 🎮 Modos | ✅ Drift, Corrida, Tandem, Hora do Rush, Sprint, touge, Batalha de Pressão, Carreira |
+| 🤖 Adversários | ✅ IA com linha de corrida, personalidade, ultrapassagem e perseguição no tandem |
+| 🏆 Carreira | ✅ Lista dos Reis com 10 rivais e O Rei, peças, revanches, Lenda e Nova Coroa+ |
+| 🚗 Carros | ✅ 12 carros originais low‑poly com classes D→S e níveis de detalhe |
+| 🕹️ Controle | ✅ pedais analógicos, 4 layouts, gamepad, temas oldschool, backup da carreira |
+| 🎵 Som | ✅ músicas originais que reagem ao combo, tema por rival, rádios e som do motor |
+| 🎬 Vitrine | ✅ banner animado, trailer, GIFs das mecânicas e vídeo do controle gerados pelo jogo |
+
+Ficaram para depois (precisam do aparelho): medir o FPS em cada mapa, fotos
+e vídeo do aparelho de verdade, ESP‑NOW, atualização pelo Wi‑Fi (OTA) e um
+segundo celular.
 
 ## Solução de problemas
 
@@ -518,6 +606,17 @@ tempo cada etapa do quadro leva: céu, chão, objetos, efeitos, HUD, física, re
 espera do DMA e envio. A linha de baixo mostra se o buffer duplo com DMA está
 ligado e quanta RAM sobrou. Mande esses números para ajustarmos o desempenho.
 </details>
+
+## Créditos
+
+- **Jogo, código, carros, mapas e músicas:** originais deste projeto; nenhuma
+  marca, carro ou pista real é reproduzido (os arquétipos estão em
+  [docs/CARROS.md](docs/CARROS.md)).
+- **Bibliotecas:** [M5Unified/M5GFX](https://github.com/m5stack/M5Unified) e
+  [arduinoWebSockets](https://github.com/Links2004/arduinoWebSockets).
+- **Ferramentas:** Arduino‑ESP32, Pillow, ffmpeg e Playwright (testes e vitrine).
+- **Imagens do README:** filmadas pelo próprio jogo com `tools/showcase/`; a
+  foto do aparelho é uma montagem até existir uma foto real.
 
 ## Licença
 

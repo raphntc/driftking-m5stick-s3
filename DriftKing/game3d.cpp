@@ -1014,8 +1014,8 @@ void Game::drawWorld3D(Canvas& g) {
     if (s.dirt == 1) { col = {150, 128, 92}; lit = {190, 168, 128}; alpha = 0.6f; }
     else if (s.dirt == 2) { col = {176, 184, 196}; lit = col; alpha = 0.22f; }
     else if (s.dirt == 3) {  // the vinyl colour, a bit smoky, lit to a pastel on top
-      col = {(uint8_t)(paint.vinyl[0] * 3 / 4 + 40), (uint8_t)(paint.vinyl[1] * 3 / 4 + 40), (uint8_t)(paint.vinyl[2] * 3 / 4 + 40)};
-      lit = {(uint8_t)(paint.vinyl[0] / 2 + 120), (uint8_t)(paint.vinyl[1] / 2 + 120), (uint8_t)(paint.vinyl[2] / 2 + 120)};
+      col = {(float)(paint.vinyl[0] * 3 / 4 + 40), (float)(paint.vinyl[1] * 3 / 4 + 40), (float)(paint.vinyl[2] * 3 / 4 + 40)};
+      lit = {(float)(paint.vinyl[0] / 2 + 120), (float)(paint.vinyl[1] / 2 + 120), (float)(paint.vinyl[2] / 2 + 120)};
       alpha = night ? 0.85f : 0.95f;
     }
     else if (night) { col = {120, 122, 138}; lit = {170, 172, 190}; alpha = 0.8f; }

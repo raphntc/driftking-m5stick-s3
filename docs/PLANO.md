@@ -524,6 +524,18 @@ entregue em 2 metades (a e b) se ficar comprida.
 - **Pronto quando:** você abre o README no celular e no PC, o trailer e os
   banners carregam rápido, e aprova a página.
 - **Depende de:** 8 (refazer depois de 13 e 14).
+- **Feito na Parte 16:** `tools/showcase/showcase.cpp` filma o núcleo do jogo
+  (o mesmo código do M5Stick) e `make_all.py` monta tudo em `docs/showcase/`:
+  `hero.gif` (banner animado: Raijin 7 de lado na Orla ao entardecer, logo à
+  esquerda), um PNG por mapa e `mapas.png`, os carros e `garagem.png`, 8 GIFs
+  de mecânica (combo, zona, Monte Kiri, chuva, trem, fumaça colorida, corrida,
+  faróis escamoteáveis), o trailer de 33 s (16 tomadas com câmeras de TV e
+  letreiros; `trailer.mp4` sem áudio e `trailer.gif` 480×270) e a montagem do
+  aparelho. `phone.js` grava o controle com o Playwright e o servidor falso
+  (`controle.gif`). `make_all.sh` roda tudo e `check_links.py` confere os links
+  e o limite de 3 MB dos GIFs (também no CI, junto com a compilação da
+  vitrine). O MP4 (3 MB) ficou no repositório para o link do README funcionar;
+  se quiser, anexe-o a um lançamento no GitHub e troque o link.
 
 ---
 
@@ -558,7 +570,7 @@ Algumas partes podem ser adiantadas sem quebrar a ordem:
 - [x] Parte 13 · A Coroa (v1.0)
 - [x] Parte 14 · Som e acabamento (v1.1)
 - [x] Parte 15 · Extras (o que dá sem o aparelho; ESP‑NOW, OTA e 2º celular ficam para depois)
-- [ ] Parte 16 · Vitrine do projeto (README completo, banners e trailer)
+- [x] Parte 16 · Vitrine do projeto (falta você aprovar a página e trocar a montagem por uma foto real)
 
 **Próximo passo:** Parte 1 (precisa do M5Stick) e, em paralelo, Parte 2 (dá
 para fazer quase toda no simulador e no Playwright).

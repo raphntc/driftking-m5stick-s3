@@ -15,6 +15,10 @@ jobs:
       - run: pip install pillow qrcode
       - name: Simulador (testes do jogo, capturas e showroom)
         run: ./sim/run.sh
+      - name: README aponta só para arquivos que existem (e GIFs até 3 MB)
+        run: python3 tools/showcase/check_links.py README.md README.en.md
+      - name: Vitrine compila (tools/showcase)
+        run: g++ -O2 -std=c++17 -DDK_HOST_SIM -I DriftKing tools/showcase/showcase.cpp DriftKing/{game,game3d,render3d,carmesh,cars,content,scenery,career,duel,traffic,city,engine,replay,gen}.cpp -o /tmp/showcase && mkdir -p /tmp/sc/maps && /tmp/showcase /tmp/sc maps > /dev/null
       - uses: actions/upload-artifact@v4
         with:
           name: capturas
