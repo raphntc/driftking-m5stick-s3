@@ -6,7 +6,7 @@
   <img alt="ESP32-S3" src="https://img.shields.io/badge/ESP32--S3-M5StickS3-ff6a0a?style=for-the-badge">
   <img alt="Arduino" src="https://img.shields.io/badge/Arduino-core%203.x-00b4ff?style=for-the-badge&logo=arduino&logoColor=white">
   <img alt="3D por software" src="https://img.shields.io/badge/3D-por%20software-ff2aa8?style=for-the-badge">
-  <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/raphntc/driftking-m5stick-s3/ci.yml?style=for-the-badge&label=CI"></a>
+  <a href="../../actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/z3r4kdev/DRIFTKING-M5STICK-S3/ci.yml?style=for-the-badge&label=CI"></a>
   <img alt="23 mapas" src="https://img.shields.io/badge/mapas-23-ffd600?style=for-the-badge">
   <img alt="12 carros" src="https://img.shields.io/badge/carros-12-ff2aa8?style=for-the-badge">
   <img alt="7 modos" src="https://img.shields.io/badge/modos-7-00e676?style=for-the-badge">
